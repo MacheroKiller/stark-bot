@@ -233,6 +233,9 @@ export class UserService {
     whatsappId: string,
     value: number,
   ) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new Error(`Invalid message count: ${value}`);
+    }
     return getUserCollection().updateOne(
       { whatsappId, groupWhatsappId },
       {
