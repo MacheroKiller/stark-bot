@@ -5,6 +5,8 @@ import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../enums/commands.enum";
 import type { CommandHandler } from "../interfaces/command.interface";
 
+const MAX_MESSAGE_COUNT = 1_000_000;
+
 export class SetMessagesCommand implements CommandHandler {
   command = Commands.SETMESSAGES;
   description = "Manually sets a user's message counter (ADMIN)";
@@ -22,10 +24,24 @@ export class SetMessagesCommand implements CommandHandler {
     const mentionedJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
     const parts = message.trim().split(/\s+/);
-    const value = Number(parts[parts.length - 1]);
+    const rawValue = parts[parts.length - 1] ?? "";
 
-    if (!mentionedJid || Number.isNaN(value) || value < 0) {
-      await sendMessageToGroup(groupJid, "Usage: /setmessages @user <number>");
+    const usage = "Usage: /setmessages @user <whole number>";
+
+    // Digits only: rejects decimals (5.5 / 5,5), negatives, exponents (1e3),
+    // hex (0x10), "Infinity" and any other non-numeric text.
+    if (!mentionedJid || !/^\d+$/.test(rawValue)) {
+      await sendMessageToGroup(groupJid, usage);
+      return;
+    }
+
+    const value = Number(rawValue);
+
+    if (!Number.isSafeInteger(value) || value > MAX_MESSAGE_COUNT) {
+      await sendMessageToGroup(
+        groupJid,
+        `The value must be a whole number between 0 and ${MAX_MESSAGE_COUNT}.`,
+      );
       return;
     }
 
