@@ -3,6 +3,7 @@ import makeWASocket, {
   DEFAULT_CONNECTION_CONFIG,
   delay,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
   type WASocket,
 } from "baileys";
@@ -20,6 +21,8 @@ import { MessageUpsertEvents } from "./handlers/upsert.handler";
 export class WhatsAppClient {
   private sock!: WASocket;
   private readonly authFolder: string;
+  private reconnectAttempts = 0;
+  private reconnecting = false;
 
   constructor() {
     const sessionId = process.env.WHATSAPP_SESSION_ID || "stark-session";
@@ -40,23 +43,66 @@ export class WhatsAppClient {
   }
 
   async cleanSocket(): Promise<void> {
+    const old = this.sock;
+    if (!old) return;
+
+    // Remove listeners first so closing it doesn't trigger another reconnect.
+    for (const event of [
+      "creds.update",
+      "connection.update",
+      "messages.upsert",
+      "groups.upsert",
+      "group-participants.update",
+    ] as const) {
+      old.ev.removeAllListeners(event);
+    }
+
+    try {
+      old.end(undefined); // actually close the old connection
+    } catch {
+      /* already closed */
+    }
+
+    this.sock = null as any;
     logger.info("WhatsApp client socket cleaned.");
-    this.sock?.ev.removeAllListeners("creds.update");
-    this.sock?.ev.removeAllListeners("connection.update");
-    this.sock?.ev.removeAllListeners("messages.upsert");
-    this.sock = null as any; // Clear the socket reference
-    logger.info("WhatsApp client socket cleared.");
+  }
+
+  private async resolveVersion(): Promise<[number, number, number]> {
+    // 1) Manual override (env), useful while Baileys catches up.
+    const override = process.env.WA_VERSION_OVERRIDE; // e.g. "2,3000,1056633114"
+    if (override) {
+      const parsed = override.split(",").map(Number);
+      if (parsed.length === 3 && parsed.every(Number.isFinite)) {
+        logger.info(`Using WA version override: ${parsed.join(".")}`);
+        return parsed as [number, number, number];
+      }
+    }
+
+    // 2) Live lookup against WhatsApp Web itself.
+    try {
+      const live = await fetchLatestWaWebVersion({});
+      if (live?.version) {
+        logger.info(`WA version (live): ${live.version.join(".")}`);
+        return live.version as [number, number, number];
+      }
+      logger.warn("Live WA version lookup returned no version", {
+        error: live?.error,
+      });
+    } catch (error) {
+      logger.warn("Live WA version lookup failed", { error });
+    }
+
+    // 3) Last resort: the constant bundled in Baileys' repo (can be stale).
+    const { version } = await fetchLatestBaileysVersion();
+    logger.warn(`Falling back to bundled WA version: ${version.join(".")}`);
+    return version;
   }
 
   private async createSocket(): Promise<void> {
-    if (this.sock) {
-      await this.cleanSocket();
-    }
+    await this.cleanSocket(); // a single call
 
     const { state, saveCreds } = await useMultiFileAuthState(this.authFolder);
-    const { version } = await fetchLatestBaileysVersion();
-
-    await this.cleanSocket();
+    const version = await this.resolveVersion();
 
     this.sock = makeWASocket({
       version,
@@ -68,17 +114,32 @@ export class WhatsAppClient {
     });
 
     this.sock.ev.on("creds.update", saveCreds);
+    this.sock.ev.on("connection.update", (u) => {
+      if (u.connection === "open") this.reconnectAttempts = 0;
+    });
     registerConnectionEvents(this.sock, () => this.reconnect());
     MessageUpsertEvents(this.sock);
   }
 
   async reconnect(): Promise<void> {
-    logger.warn("Attempting to reconnect WhatsApp socket...");
+    if (this.reconnecting) return; // ignore duplicate triggers
+    this.reconnecting = true;
+
     try {
-      await delay(2000);
+      this.reconnectAttempts++;
+      const waitMs = Math.min(
+        2000 * 2 ** (this.reconnectAttempts - 1),
+        5 * 60_000,
+      );
+      logger.warn(
+        `Reconnecting in ${waitMs / 1000}s (attempt ${this.reconnectAttempts})`,
+      );
+      await delay(waitMs);
       await this.createSocket();
     } catch (err) {
       logger.error("❌ Error during reconnection: " + err);
+    } finally {
+      this.reconnecting = false;
     }
   }
 
@@ -89,5 +150,4 @@ export class WhatsAppClient {
     return this.sock;
   }
 }
-
 export const whatsappClient = new WhatsAppClient();
