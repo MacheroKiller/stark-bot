@@ -1,3 +1,4 @@
+import { CASINO_SVG_FONT, casinoSvgFontFaceCss } from "../svg-fonts";
 import {
   EUROPEAN_ORDER,
   POCKET_COUNT,
@@ -57,13 +58,14 @@ export function buildRouletteSvg(rotationDegrees: number): string {
         x="${lx.toFixed(2)}" y="${ly.toFixed(2)}"
         transform="rotate(${labelRot.toFixed(2)} ${lx.toFixed(2)} ${ly.toFixed(2)})"
         text-anchor="middle" dominant-baseline="middle"
-        font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="700"
+        font-family="${CASINO_SVG_FONT}" font-size="11" font-weight="700"
         fill="#f5f5f5"
       >${n}</text>`;
   }).join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${ROULETTE_SVG_SIZE}" height="${ROULETTE_SVG_SIZE}" viewBox="0 0 ${ROULETTE_SVG_SIZE} ${ROULETTE_SVG_SIZE}">
+  ${casinoSvgFontFaceCss()}
   <defs>
     <radialGradient id="felt" cx="50%" cy="45%" r="70%">
       <stop offset="0%" stop-color="#0f6b34"/>
@@ -90,7 +92,7 @@ export function buildRouletteSvg(rotationDegrees: number): string {
   <circle cx="${CX}" cy="58" r="7" fill="#f8f8f8" stroke="#333" stroke-width="1.5"/>
 
   <text x="${CX}" y="${ROULETTE_SVG_SIZE - 18}" text-anchor="middle"
-    font-family="Georgia, 'Times New Roman', serif" font-size="14" fill="#cfe8d4" opacity="0.9"
+    font-family="${CASINO_SVG_FONT}" font-size="14" fill="#cfe8d4" opacity="0.9"
     letter-spacing="3">ROULETTE</text>
 </svg>`;
 }

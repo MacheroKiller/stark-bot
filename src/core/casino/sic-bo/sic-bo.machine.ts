@@ -30,7 +30,7 @@ const BETTING_MS = 30_000;
 const LOCK_MS = 10_000;
 const ROUND_MS = BETTING_MS + LOCK_MS;
 /** Pause the table if nobody bets for this long. */
-const IDLE_MS = 3 * 60_000;
+const IDLE_MS = 1 * 60_000;
 
 type RoundTimers = {
   closeTimer: ReturnType<typeof setTimeout>;
@@ -40,7 +40,7 @@ type RoundTimers = {
 /**
  * In-memory Sic Bo runner per group.
  * 40s rounds: bets open 30s, locked 10s after "No more bets.", then roll/settle.
- * After 3 minutes with no bets, suspends until a `/sb` resumes it.
+ * After 1 minute with no bets, suspends until a `/sb` resumes it.
  */
 export class SicBoMachine {
   private readonly running = new Set<string>();
@@ -125,7 +125,7 @@ export class SicBoMachine {
 
     void sendMessageToGroup(
       groupJid,
-      "⏸️ Sic Bo paused (no bets for 3 min). Place a `/sb` bet to resume.",
+      "⏸️ Sic Bo paused (no bets for 1 min). Place a `/sb` bet to resume.",
     ).catch((error) => {
       logger.error("Sic Bo pause message failed", { groupJid, error });
     });

@@ -1,3 +1,4 @@
+import { CASINO_SVG_FONT, casinoSvgFontFaceCss } from "../svg-fonts";
 import type { CoinSide } from "./coin";
 
 export const COINFLIP_SVG_WIDTH = 320;
@@ -39,10 +40,10 @@ function coinFaceMarkup(side: CoinSide, scaleY: number): string {
     <ellipse cx="0" cy="0" rx="${(COIN_R * 0.78).toFixed(2)}" ry="${(COIN_R * 0.78 * absScale).toFixed(2)}"
       fill="none" stroke="${accent}" stroke-width="2.5" opacity="0.85"/>
     <text x="0" y="${(-6 * absScale).toFixed(2)}" text-anchor="middle" dominant-baseline="middle"
-      font-family="Georgia, 'Times New Roman', serif" font-size="${(42 * absScale).toFixed(2)}"
+      font-family="${CASINO_SVG_FONT}" font-size="${(42 * absScale).toFixed(2)}"
       font-weight="700" fill="${accent}">${glyph}</text>
     <text x="0" y="${(28 * absScale).toFixed(2)}" text-anchor="middle" dominant-baseline="middle"
-      font-family="Arial, Helvetica, sans-serif" font-size="${(11 * absScale).toFixed(2)}"
+      font-family="${CASINO_SVG_FONT}" font-size="${(11 * absScale).toFixed(2)}"
       font-weight="700" letter-spacing="2" fill="#5c4a12">${label}</text>
   `;
 }
@@ -61,6 +62,7 @@ export function buildCoinflipSvg(pose: CoinflipFramePose): string {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${COINFLIP_SVG_WIDTH}" height="${COINFLIP_SVG_HEIGHT}" viewBox="0 0 ${COINFLIP_SVG_WIDTH} ${COINFLIP_SVG_HEIGHT}">
+  ${casinoSvgFontFaceCss()}
   <defs>
     <radialGradient id="felt" cx="50%" cy="40%" r="75%">
       <stop offset="0%" stop-color="#0f6b34"/>
@@ -85,7 +87,7 @@ export function buildCoinflipSvg(pose: CoinflipFramePose): string {
   </g>
 
   <text x="${CX}" y="${COINFLIP_SVG_HEIGHT - 14}" text-anchor="middle"
-    font-family="Georgia, 'Times New Roman', serif" font-size="13" fill="#cfe8d4" opacity="0.9"
+    font-family="${CASINO_SVG_FONT}" font-size="13" fill="#cfe8d4" opacity="0.9"
     letter-spacing="3">COINFLIP</text>
 </svg>`;
 }
