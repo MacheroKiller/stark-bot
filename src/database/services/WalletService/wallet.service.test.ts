@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 const findOneAndUpdate = mock();
 const findOne = mock();
+const bulkWrite = mock();
 
 mock.module("../../models/wallet.model", () => ({
   getWalletCollection: () => ({
     findOneAndUpdate,
     findOne,
+    bulkWrite,
   }),
 }));
 
@@ -78,6 +80,48 @@ describe("WalletService.credit", () => {
     expect(findOneAndUpdate.mock.calls[1]?.[1]).toEqual(
       expect.objectContaining({ $inc: { balance: 100 } }),
     );
+  });
+});
+
+describe("WalletService.setBalance / setBalancesForUsers", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+    bulkWrite.mockReset();
+  });
+
+  test("setBalance upserts absolute balance", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      groupWhatsappId: GROUP,
+      whatsappId: USER,
+      balance: 1000,
+    });
+
+    const service = new WalletService();
+    const wallet = await service.setBalance(GROUP, USER, 1000);
+
+    expect(wallet.balance).toBe(1000);
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { groupWhatsappId: GROUP, whatsappId: USER },
+      expect.objectContaining({
+        $set: expect.objectContaining({ balance: 1000 }),
+        $setOnInsert: expect.objectContaining({
+          groupWhatsappId: GROUP,
+          whatsappId: USER,
+        }),
+      }),
+      expect.objectContaining({ upsert: true, returnDocument: "after" }),
+    );
+  });
+
+  test("setBalancesForUsers bulkWrite upserts each user", async () => {
+    bulkWrite.mockResolvedValue({ ok: 1 });
+
+    const service = new WalletService();
+    await service.setBalancesForUsers(GROUP, [USER, "222@lid", USER], 1000);
+
+    expect(bulkWrite).toHaveBeenCalledTimes(1);
+    const ops = bulkWrite.mock.calls[0]?.[0] as unknown[];
+    expect(ops).toHaveLength(2);
   });
 });
 

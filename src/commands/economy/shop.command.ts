@@ -1,7 +1,19 @@
 import type { proto } from "baileys";
 import {
+  canBuyLuxury,
+  formatLuxuryPrice,
+  getLuxuriesByCategory,
+  getLuxuryByCategoryIndex,
+  LUXURIES,
+  luxurySellPrice,
+  ownsLuxury,
+  type Luxury,
+} from "../../core/player/luxuries.catalog";
+import {
   buildShopDrinkMenu,
   buildShopDrugMenu,
+  buildShopLuxuryCategoryMenu,
+  buildShopLuxuryMenu,
   buildShopMenu,
   buildShopSwordTierList,
   buildShopSwordTiersMenu,
@@ -34,10 +46,14 @@ const USAGE = [
   "• `/shop drink` — licores",
   "• `/shop buy drink <1-5>` — comprar licor",
   "• `/shop drug` — drogas",
-  "• `/shop buy drug <1-3>` — comprar droga",
+  "• `/shop buy drug <1-4>` — comprar droga",
   "• `/shop sword` — espadas (niveles)",
   "• `/shop sword <1-10>` — listar un nivel",
   "• `/shop buy sword <nivel> <n>` — comprar siguiente espada (orden fijo)",
+  "• `/shop luxury` — lujos (dinero que no se roba)",
+  "• `/shop luxury <categoria>` — objetos de una clase",
+  "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
+  "• `/shop sell luxury <categoria> <n>` — vender (recuperas el 90%)",
 ].join("\n");
 
 function parseSwordTier(raw: string | undefined): WeaponTier | null {
@@ -56,11 +72,12 @@ function parseIndex(raw: string | undefined): number | null {
 
 export class ShopCommand implements CommandHandler {
   command = Commands.SHOP;
-  description = "Shop: /shop · drinks, drugs and swords";
+  description = "Shop: /shop · drinks, drugs, swords and luxuries";
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),
     private readonly userService: UserService = new UserService(),
+    private readonly luxuries: readonly Luxury[] = LUXURIES,
   ) {}
 
   async execute(
@@ -114,6 +131,46 @@ export class ShopCommand implements CommandHandler {
     ) {
       await this.handleBuyDrug(groupSender, userSender, parts[2]);
       return;
+    }
+
+    if (
+      parts.length === 4 &&
+      parts[0] === "buy" &&
+      (parts[1] === "luxury" || parts[1] === "lujos" || parts[1] === "lujo")
+    ) {
+      await this.handleBuyLuxury(
+        groupSender,
+        userSender,
+        parts[2],
+        parts[3],
+      );
+      return;
+    }
+
+    if (
+      parts.length === 4 &&
+      parts[0] === "sell" &&
+      (parts[1] === "luxury" || parts[1] === "lujos" || parts[1] === "lujo")
+    ) {
+      await this.handleSellLuxury(
+        groupSender,
+        userSender,
+        parts[2],
+        parts[3],
+      );
+      return;
+    }
+
+    if (parts[0] === "luxury" || parts[0] === "lujos" || parts[0] === "lujo") {
+      if (parts.length === 1) {
+        await this.showLuxuryMenu(groupSender, userSender);
+        return;
+      }
+
+      if (parts.length === 2) {
+        await this.showLuxuryCategory(groupSender, userSender, parts[1]!);
+        return;
+      }
     }
 
     if (
@@ -206,7 +263,7 @@ export class ShopCommand implements CommandHandler {
     if (!drug) {
       await sendMessageToGroup(
         groupJid,
-        "Uso: `/shop buy drug <1-3>`\nEjemplo: `/shop buy drug 1`",
+        "Uso: `/shop buy drug <1-4>`\nEjemplo: `/shop buy drug 4`",
       );
       return;
     }
@@ -320,6 +377,171 @@ export class ShopCommand implements CommandHandler {
         `💰 Precio: *${formatWeaponPrice(weapon.price)}*`,
         `✋ Ahora está en tu mano (reemplaza lo anterior).`,
         `Balance: *${debited.balance}*`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async showLuxuryMenu(
+    groupJid: string,
+    userJid: string,
+  ): Promise<void> {
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    await sendMessageToGroup(
+      groupJid,
+      buildShopLuxuryMenu(this.luxuries, player.ownedLuxuryIds ?? []),
+    );
+  }
+
+  private async showLuxuryCategory(
+    groupJid: string,
+    userJid: string,
+    category: string,
+  ): Promise<void> {
+    const items = getLuxuriesByCategory(category, this.luxuries);
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    const owned = player.ownedLuxuryIds ?? [];
+
+    if (items.length === 0) {
+      await sendMessageToGroup(
+        groupJid,
+        `No hay lujos en *${category}*.\n\n` +
+          buildShopLuxuryMenu(this.luxuries, owned),
+      );
+      return;
+    }
+
+    await sendMessageToGroup(
+      groupJid,
+      buildShopLuxuryCategoryMenu(category, this.luxuries, owned),
+    );
+  }
+
+  private async handleBuyLuxury(
+    groupJid: string,
+    userJid: string,
+    rawCategory: string | undefined,
+    rawIndex: string | undefined,
+  ): Promise<void> {
+    const index = parseIndex(rawIndex);
+    const luxury =
+      rawCategory && index
+        ? getLuxuryByCategoryIndex(rawCategory, index, this.luxuries)
+        : undefined;
+
+    if (!luxury || !rawCategory) {
+      await sendMessageToGroup(
+        groupJid,
+        "Uso: `/shop buy luxury <categoria> <n>`\nEjemplo: `/shop buy luxury moto 1`",
+      );
+      return;
+    }
+
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    if (!canBuyLuxury(player.ownedLuxuryIds, luxury.id)) {
+      await sendMessageToGroup(
+        groupJid,
+        `🔒 @${removeLidSuffix(userJid)} ya tiene *${luxury.name}*. Solo puedes tener uno.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const debited = await this.walletService.debit(
+      groupJid,
+      userJid,
+      luxury.price,
+    );
+
+    if (!debited) {
+      await sendMessageToGroup(
+        groupJid,
+        `💸 @${removeLidSuffix(userJid)} no tiene suficiente balance para *${luxury.name}* (*${formatLuxuryPrice(luxury.price)}*).`,
+        [userJid],
+      );
+      return;
+    }
+
+    const added = await this.userService.addLuxury(groupJid, userJid, luxury.id);
+    if (!added) {
+      await this.walletService.credit(groupJid, userJid, luxury.price);
+      await sendMessageToGroup(
+        groupJid,
+        `🔒 @${removeLidSuffix(userJid)} ya tiene *${luxury.name}*. Solo puedes tener uno.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const sell = luxurySellPrice(luxury.price);
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `💎 @${removeLidSuffix(userJid)} compró *${luxury.name}*`,
+        `💰 Precio: *${formatLuxuryPrice(luxury.price)}*`,
+        `🔒 Protegido: no se roba. Vender: \`/shop sell luxury ${rawCategory} ${index}\` (*${formatLuxuryPrice(sell)}*)`,
+        `Balance: *${debited.balance}*`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async handleSellLuxury(
+    groupJid: string,
+    userJid: string,
+    rawCategory: string | undefined,
+    rawIndex: string | undefined,
+  ): Promise<void> {
+    const index = parseIndex(rawIndex);
+    const luxury =
+      rawCategory && index
+        ? getLuxuryByCategoryIndex(rawCategory, index, this.luxuries)
+        : undefined;
+
+    if (!luxury || !rawCategory) {
+      await sendMessageToGroup(
+        groupJid,
+        "Uso: `/shop sell luxury <categoria> <n>`\nEjemplo: `/shop sell luxury moto 1`",
+      );
+      return;
+    }
+
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    if (!ownsLuxury(player.ownedLuxuryIds, luxury.id)) {
+      await sendMessageToGroup(
+        groupJid,
+        `💎 @${removeLidSuffix(userJid)} no tiene *${luxury.name}* para vender.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const removed = await this.userService.removeLuxury(
+      groupJid,
+      userJid,
+      luxury.id,
+    );
+    if (!removed) {
+      await sendMessageToGroup(
+        groupJid,
+        `💎 @${removeLidSuffix(userJid)} no tiene *${luxury.name}* para vender.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const payout = luxurySellPrice(luxury.price);
+    const credited =
+      payout > 0
+        ? await this.walletService.credit(groupJid, userJid, payout)
+        : null;
+
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `💎 @${removeLidSuffix(userJid)} vendió *${luxury.name}*`,
+        `💰 Recuperas *${formatLuxuryPrice(payout)}* (90%)`,
+        credited ? `Balance: *${credited.balance}*` : `Balance sin cambio.`,
       ].join("\n"),
       [userJid],
     );

@@ -12,15 +12,15 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "💊 *Drug usage*",
-  "• `/drug <1-3>` — usar una droga de tu bolsa (efecto 2 min)",
+  "💊 *Uso de drogas*",
+  "• `/drug <1-4>` — usar una droga de tu bolsa",
   "• `/shop drug` — ver drogas y precios",
-  "• `/shop buy drug <1-3>` — comprar",
+  "• `/shop buy drug <1-4>` — comprar",
 ].join("\n");
 
 export class DrugCommand implements CommandHandler {
   command = Commands.DRUG;
-  description = "Use a timed drug buff from your bag";
+  description = "Usar un buff de droga con duración desde tu bolsa";
 
   constructor(private readonly userService: UserService = new UserService()) {}
 
@@ -33,7 +33,7 @@ export class DrugCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -68,13 +68,18 @@ export class DrugCommand implements CommandHandler {
       return;
     }
 
-    drugBuffs.activate(groupSender, userSender, drug.effect);
+    drugBuffs.activate(
+      groupSender,
+      userSender,
+      drug.effect,
+      drug.durationMs,
+    );
 
     await sendMessageToGroup(
       groupSender,
       [
         `💊 @${removeLidSuffix(userSender)} usó *${drug.name}*`,
-        `⏱ Efecto activo por *${formatDrugDuration()}*`,
+        `⏱ Activo por *${formatDrugDuration(drug.durationMs)}*`,
         `_${drug.description}_`,
       ].join("\n"),
       [userSender],

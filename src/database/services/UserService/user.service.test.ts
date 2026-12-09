@@ -63,6 +63,7 @@ describe("UserService.findOrCreateAndIncrement", () => {
           hp: 100,
           inventory: { hand: [], potions: [], drugs: [] },
           ownedWeaponIds: [],
+          ownedLuxuryIds: [],
         },
       }),
       expect.objectContaining({ upsert: true }),
@@ -84,6 +85,7 @@ describe("UserService.findOrCreatePlayer", () => {
       hp: 100,
       inventory: { hand: [], potions: [], drugs: [] },
       ownedWeaponIds: [],
+      ownedLuxuryIds: [],
     };
     findOneAndUpdate.mockResolvedValueOnce(created);
 
@@ -100,6 +102,7 @@ describe("UserService.findOrCreatePlayer", () => {
           hp: 100,
           inventory: { hand: [], potions: [], drugs: [] },
           ownedWeaponIds: [],
+          ownedLuxuryIds: [],
           totalMessagesSent: 0,
         },
       },
@@ -121,6 +124,7 @@ describe("UserService.findOrCreatePlayer", () => {
       hp: 100,
       inventory: { hand: [], potions: [], drugs: [] },
       ownedWeaponIds: [],
+      ownedLuxuryIds: [],
     };
     findOneAndUpdate
       .mockResolvedValueOnce(legacy)
@@ -132,7 +136,14 @@ describe("UserService.findOrCreatePlayer", () => {
     expect(findOneAndUpdate).toHaveBeenCalledTimes(2);
     expect(findOneAndUpdate.mock.calls[1]).toEqual([
       { whatsappId: "123", groupWhatsappId: "456" },
-      { $set: { hp: 100, inventory: { hand: [], potions: [], drugs: [] }, ownedWeaponIds: [] } },
+      {
+        $set: {
+          hp: 100,
+          inventory: { hand: [], potions: [], drugs: [] },
+          ownedWeaponIds: [],
+          ownedLuxuryIds: [],
+        },
+      },
       { returnDocument: "after" },
     ]);
     expect(result).toEqual(patched);
@@ -328,6 +339,7 @@ describe("UserService.setAdminStatus", () => {
               hp: 100,
               inventory: { hand: [], potions: [], drugs: [] },
               ownedWeaponIds: [],
+              ownedLuxuryIds: [],
             },
             $set: { isAdmin: true },
           },
@@ -345,6 +357,7 @@ describe("UserService.setAdminStatus", () => {
               hp: 100,
               inventory: { hand: [], potions: [], drugs: [] },
               ownedWeaponIds: [],
+              ownedLuxuryIds: [],
             },
             $set: { isAdmin: false },
           },
@@ -600,10 +613,69 @@ describe("UserService.resetTotalMessagesSent", () => {
             hp: 100,
             inventory: { hand: [], potions: [], drugs: [] },
             ownedWeaponIds: [],
+            ownedLuxuryIds: [],
           },
         },
         { upsert: true },
       );
+    });
+  });
+});
+
+const playerFields = {
+  hp: 100,
+  inventory: { hand: [], potions: [], drugs: [] },
+  ownedWeaponIds: [] as string[],
+  ownedLuxuryIds: [] as string[],
+};
+
+describe("UserService luxuries", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("addLuxury no duplica un id", async () => {
+    findOneAndUpdate.mockResolvedValueOnce({
+      ...playerFields,
+      ownedLuxuryIds: ["r1"],
+    });
+
+    const service = new UserService();
+    const result = await service.addLuxury("g", "u", "r1");
+
+    expect(result).toBeNull();
+    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("addLuxury hace $addToSet si no lo tiene", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({ ...playerFields })
+      .mockResolvedValueOnce({ ...playerFields, ownedLuxuryIds: ["r1"] });
+
+    const service = new UserService();
+    const result = await service.addLuxury("g", "u", "r1");
+
+    expect(result?.ownedLuxuryIds).toEqual(["r1"]);
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $addToSet: { ownedLuxuryIds: "r1" },
+    });
+  });
+
+  test("removeLuxury hace $pull", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({ ...playerFields, ownedLuxuryIds: ["r1"] })
+      .mockResolvedValueOnce({ ...playerFields });
+
+    const service = new UserService();
+    await service.removeLuxury("g", "u", "r1");
+
+    expect(findOneAndUpdate.mock.calls[1]![0]).toEqual({
+      whatsappId: "u",
+      groupWhatsappId: "g",
+      ownedLuxuryIds: "r1",
+    });
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $pull: { ownedLuxuryIds: "r1" },
     });
   });
 });

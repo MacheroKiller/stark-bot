@@ -17,9 +17,13 @@ import { PaydayCommand } from "./economy/payday.command";
 import { ShopCommand } from "./economy/shop.command";
 import { ApproveCommand } from "./moderation/approve.command";
 import { BanCommand } from "./moderation/ban.command";
+import { MimicCommand } from "./moderation/mimic.command";
+import { MuteCommand } from "./moderation/mute.command";
 import { PurgeCommand } from "./moderation/purge.command";
 import { RejectCommand } from "./moderation/reject.command";
 import { ResetCommand } from "./moderation/reset.command";
+import { UnmimicCommand } from "./moderation/unmimic.command";
+import { UnmuteCommand } from "./moderation/unmute.command";
 import { AttackCommand } from "./utility/attack.command";
 import { DrinkCommand } from "./utility/drink.command";
 import { DrugCommand } from "./utility/drug.command";
@@ -37,6 +41,10 @@ export const handlers: CommandHandler[] = [
   new TopCommand(),
   new FindCommand(),
   new BanCommand(),
+  new MuteCommand(),
+  new UnmuteCommand(),
+  new MimicCommand(),
+  new UnmimicCommand(),
   new FindTopCommand(),
   new ResetCommand(),
   new HelpCommand(),

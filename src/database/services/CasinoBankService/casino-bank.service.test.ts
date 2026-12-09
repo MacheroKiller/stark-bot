@@ -77,6 +77,38 @@ describe("CasinoBankService.getOrCreate", () => {
   });
 });
 
+describe("CasinoBankService.resetWithCapital", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("sets balance and zeroes all game nets", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      ...emptyBank,
+      balance: 100_000_000,
+    });
+
+    const service = new CasinoBankService();
+    const bank = await service.resetWithCapital(100_000_000);
+
+    expect(bank.balance).toBe(100_000_000);
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: CASINO_BANK_ID },
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          balance: 100_000_000,
+          games: {
+            sicBo: { net: 0 },
+            roulette: { net: 0 },
+            coinflip: { net: 0 },
+          },
+        }),
+      }),
+      expect.objectContaining({ upsert: true, returnDocument: "after" }),
+    );
+  });
+});
+
 describe("CasinoBankService.creditFromGame / debitForGame", () => {
   beforeEach(() => {
     findOneAndUpdate.mockReset();

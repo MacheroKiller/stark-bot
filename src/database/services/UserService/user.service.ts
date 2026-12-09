@@ -22,6 +22,7 @@ function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
     hp: DEFAULT_PLAYER_HP,
     inventory: { hand: [], potions: [], drugs: [] },
     ownedWeaponIds: [] as string[],
+    ownedLuxuryIds: [] as string[],
   };
 }
 
@@ -100,13 +101,15 @@ export class UserService {
     const needsDrugs =
       !user.inventory || !Array.isArray(user.inventory.drugs);
     const needsOwnedWeapons = !Array.isArray(user.ownedWeaponIds);
+    const needsOwnedLuxuries = !Array.isArray(user.ownedLuxuryIds);
 
     if (
       !needsHp &&
       !needsHand &&
       !needsPotions &&
       !needsDrugs &&
-      !needsOwnedWeapons
+      !needsOwnedWeapons &&
+      !needsOwnedLuxuries
     ) {
       return user;
     }
@@ -121,6 +124,7 @@ export class UserService {
       if (needsDrugs) patch["inventory.drugs"] = [];
     }
     if (needsOwnedWeapons) patch.ownedWeaponIds = [];
+    if (needsOwnedLuxuries) patch.ownedLuxuryIds = [];
 
     const patched = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
@@ -571,5 +575,52 @@ export class UserService {
     }
 
     return user;
+  }
+
+  /**
+   * Unlocks a luxury id once.
+   * @returns Updated user, or `null` if that id is already owned.
+   */
+  async addLuxury(
+    groupWhatsappId: string,
+    whatsappId: string,
+    luxuryId: string,
+  ): Promise<User | null> {
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    if ((player.ownedLuxuryIds ?? []).includes(luxuryId)) {
+      return null;
+    }
+
+    return getUserCollection().findOneAndUpdate(
+      {
+        whatsappId,
+        groupWhatsappId,
+        ownedLuxuryIds: { $ne: luxuryId },
+      },
+      { $addToSet: { ownedLuxuryIds: luxuryId } },
+      { returnDocument: "after" },
+    );
+  }
+
+  /**
+   * Removes a luxury id the player owns.
+   * @returns Updated user, or `null` if they do not have it.
+   */
+  async removeLuxury(
+    groupWhatsappId: string,
+    whatsappId: string,
+    luxuryId: string,
+  ): Promise<User | null> {
+    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+
+    return getUserCollection().findOneAndUpdate(
+      {
+        whatsappId,
+        groupWhatsappId,
+        ownedLuxuryIds: luxuryId,
+      },
+      { $pull: { ownedLuxuryIds: luxuryId } },
+      { returnDocument: "after" },
+    );
   }
 }

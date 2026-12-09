@@ -14,10 +14,14 @@ import {
 import logger from "../../../shared/utils/logger/logger";
 import { UserService } from "../../../database/services/UserService/user.service";
 import { getOwnerJids, isOwner } from "../../../shared/utils/owner/owner";
-import { sendMessageToGroup } from "../send-message";
+import {
+  deleteMessageInGroup,
+  sendMessageToGroup,
+} from "../send-message";
 import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
+import { mimicVowels } from "../../../shared/utils/text/mimic-vowels";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -76,6 +80,35 @@ export function MessageUpsertEvents(sock: WASocket) {
             );
           }
           continue;
+        }
+
+        if (
+          isFromGroup &&
+          groupService.isMuted(group, context.senderJid)
+        ) {
+          await deleteMessageInGroup(
+            context.groupJid,
+            msg.key,
+            context.senderJid,
+          );
+          continue;
+        }
+
+        if (
+          isFromGroup &&
+          !isCommand &&
+          trimmedText &&
+          groupService.isMimicked(group, context.senderJid)
+        ) {
+          const mimicked = mimicVowels(trimmedText);
+          if (mimicked) {
+            await sendMessageToGroup(
+              context.groupJid,
+              mimicked,
+              undefined,
+              msg,
+            );
+          }
         }
 
         if (isFromGroup && !group.isAnnouncementOnly) {
