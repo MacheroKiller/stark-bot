@@ -1,5 +1,29 @@
-import type { User } from "../../interfaces/user.interface";
+import type {
+  InventoryItem,
+  User,
+} from "../../interfaces/user.interface";
+import { DEFAULT_PLAYER_HP } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
+import { clampHp, roundHp } from "../../../core/player/body-parts";
+
+function emptyInventory() {
+  return {
+    hand: [] as const,
+    potions: [] as { id: string; qty: number }[],
+    drugs: [] as { id: string; qty: number }[],
+  };
+}
+
+function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
+  return {
+    whatsappId,
+    groupWhatsappId,
+    isAdmin: false,
+    hp: DEFAULT_PLAYER_HP,
+    inventory: { hand: [], potions: [], drugs: [] },
+    ownedWeaponIds: [] as string[],
+  };
+}
 
 /**
  * Service responsible for managing users stored in the database.
@@ -9,6 +33,7 @@ import { getUserCollection } from "../../models/user.model";
  * - Track the total number of messages sent.
  * - Retrieve user rankings.
  * - Manage administrator status.
+ * - Ensure player fields (hp / inventory) exist.
  */
 export class UserService {
   /**
@@ -26,11 +51,7 @@ export class UserService {
     return getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
       {
-        $setOnInsert: {
-          whatsappId,
-          groupWhatsappId,
-          isAdmin: false,
-        },
+        $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
         $inc: {
           totalMessagesSent: 1,
         },
@@ -40,6 +61,80 @@ export class UserService {
         returnDocument: "after",
       },
     );
+  }
+
+  /**
+   * Returns the player document for a user in a group.
+   *
+   * - Creates the user with default HP / empty hand if missing.
+   * - Backfills `hp` and `inventory` for legacy users that lack them.
+   */
+  async findOrCreatePlayer(
+    groupWhatsappId: string,
+    whatsappId: string,
+  ): Promise<User> {
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      {
+        $setOnInsert: {
+          ...playerInsertDefaults(whatsappId, groupWhatsappId),
+          totalMessagesSent: 0,
+        },
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+      },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to findOrCreatePlayer for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    const needsHp = typeof user.hp !== "number";
+    const needsHand = !user.inventory || !Array.isArray(user.inventory.hand);
+    const needsPotions =
+      !user.inventory || !Array.isArray(user.inventory.potions);
+    const needsDrugs =
+      !user.inventory || !Array.isArray(user.inventory.drugs);
+    const needsOwnedWeapons = !Array.isArray(user.ownedWeaponIds);
+
+    if (
+      !needsHp &&
+      !needsHand &&
+      !needsPotions &&
+      !needsDrugs &&
+      !needsOwnedWeapons
+    ) {
+      return user;
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (needsHp) patch.hp = DEFAULT_PLAYER_HP;
+    if (needsHand && needsPotions && needsDrugs) {
+      patch.inventory = emptyInventory();
+    } else {
+      if (needsHand) patch["inventory.hand"] = [];
+      if (needsPotions) patch["inventory.potions"] = [];
+      if (needsDrugs) patch["inventory.drugs"] = [];
+    }
+    if (needsOwnedWeapons) patch.ownedWeaponIds = [];
+
+    const patched = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: patch },
+      { returnDocument: "after" },
+    );
+
+    if (!patched) {
+      throw new Error(
+        `Failed to backfill player fields for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return patched;
   }
 
   /**
@@ -174,7 +269,7 @@ export class UserService {
       updateOne: {
         filter: { whatsappId, groupWhatsappId },
         update: {
-          $setOnInsert: { whatsappId, groupWhatsappId },
+          $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
           $set: { isAdmin },
         },
         upsert: true,
@@ -240,9 +335,241 @@ export class UserService {
       { whatsappId, groupWhatsappId },
       {
         $set: { totalMessagesSent: value },
-        $setOnInsert: { whatsappId, groupWhatsappId, isAdmin: false },
+        $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
       },
       { upsert: true },
     );
+  }
+
+  /**
+   * Replaces the player's hand with a single weapon item
+   * and unlocks it in progressive purchase history.
+   */
+  async setHandWeapon(
+    groupWhatsappId: string,
+    whatsappId: string,
+    item: InventoryItem,
+  ): Promise<User> {
+    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      {
+        $set: {
+          "inventory.hand": [item],
+        },
+        $addToSet: {
+          ownedWeaponIds: item.id,
+        },
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to setHandWeapon for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /**
+   * Subtracts HP (1 decimal) and clamps at 0.
+   * @returns Updated user.
+   */
+  async damageHp(
+    groupWhatsappId: string,
+    whatsappId: string,
+    amount: number,
+  ): Promise<User> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error(`Invalid damage amount: ${amount}`);
+    }
+
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const nextHp = clampHp(roundHp(player.hp - amount));
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { hp: nextHp } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to damageHp for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /**
+   * Adds HP (1 decimal) and clamps at max (100).
+   */
+  async healHp(
+    groupWhatsappId: string,
+    whatsappId: string,
+    amount: number,
+  ): Promise<User> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error(`Invalid heal amount: ${amount}`);
+    }
+
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const nextHp = clampHp(roundHp(player.hp + amount));
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { hp: nextHp } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to healHp for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /** Adds `qty` of a potion id to the player's potion bag. */
+  async addPotion(
+    groupWhatsappId: string,
+    whatsappId: string,
+    potionId: string,
+    qty = 1,
+  ): Promise<User> {
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
+      throw new Error(`Invalid potion qty: ${qty}`);
+    }
+
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const potions = [...(player.inventory.potions ?? [])];
+    const existing = potions.find((p) => p.id === potionId);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      potions.push({ id: potionId, qty });
+    }
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { "inventory.potions": potions } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to addPotion for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /**
+   * Consumes 1 potion by id.
+   * @returns Updated user, or `null` if the player does not have it.
+   */
+  async consumePotion(
+    groupWhatsappId: string,
+    whatsappId: string,
+    potionId: string,
+  ): Promise<User | null> {
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const potions = [...(player.inventory.potions ?? [])];
+    const existing = potions.find((p) => p.id === potionId);
+    if (!existing || existing.qty < 1) {
+      return null;
+    }
+
+    existing.qty -= 1;
+    const next = potions.filter((p) => p.qty > 0);
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { "inventory.potions": next } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to consumePotion for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /** Adds `qty` of a drug id to the player's drug bag. */
+  async addDrug(
+    groupWhatsappId: string,
+    whatsappId: string,
+    drugId: string,
+    qty = 1,
+  ): Promise<User> {
+    if (!Number.isSafeInteger(qty) || qty <= 0) {
+      throw new Error(`Invalid drug qty: ${qty}`);
+    }
+
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const drugs = [...(player.inventory.drugs ?? [])];
+    const existing = drugs.find((d) => d.id === drugId);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      drugs.push({ id: drugId, qty });
+    }
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { "inventory.drugs": drugs } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to addDrug for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /**
+   * Consumes 1 drug by id.
+   * @returns Updated user, or `null` if the player does not have it.
+   */
+  async consumeDrug(
+    groupWhatsappId: string,
+    whatsappId: string,
+    drugId: string,
+  ): Promise<User | null> {
+    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
+    const drugs = [...(player.inventory.drugs ?? [])];
+    const existing = drugs.find((d) => d.id === drugId);
+    if (!existing || existing.qty < 1) {
+      return null;
+    }
+
+    existing.qty -= 1;
+    const next = drugs.filter((d) => d.qty > 0);
+
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      { $set: { "inventory.drugs": next } },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to consumeDrug for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
   }
 }

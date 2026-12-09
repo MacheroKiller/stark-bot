@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { UserService } from "../../database/services/UserService/user.service";
+
+const sendMessageToGroup = mock();
+const findOrCreatePlayer = mock();
+const consumePotion = mock();
+const healHp = mock();
+
+mock.module("../../core/whatsapp/send-message", () => ({
+  sendMessageToGroup,
+}));
+
+const { DrinkCommand } = await import("./drink.command");
+
+const GROUP = "123-456@g.us";
+const SENDER = "573001234567@s.whatsapp.net";
+
+const fakeUsers = {
+  findOrCreatePlayer,
+  consumePotion,
+  healHp,
+} as unknown as UserService;
+
+describe("DrinkCommand", () => {
+  beforeEach(() => {
+    sendMessageToGroup.mockReset();
+    findOrCreatePlayer.mockReset();
+    consumePotion.mockReset();
+    healHp.mockReset();
+  });
+
+  test("usage si falta índice", async () => {
+    const command = new DrinkCommand(fakeUsers);
+    await command.execute("/drink", GROUP, SENDER);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("/drink <1-5>"),
+    );
+  });
+
+  test("no gasta bebida si HP está full", async () => {
+    findOrCreatePlayer.mockResolvedValue({ hp: 100, inventory: { potions: [] } });
+    const command = new DrinkCommand(fakeUsers);
+    await command.execute("/drink 1", GROUP, SENDER);
+
+    expect(consumePotion).not.toHaveBeenCalled();
+    expect(healHp).not.toHaveBeenCalled();
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("full HP"),
+      [SENDER],
+    );
+  });
+
+  test("sin poción en bolsa", async () => {
+    findOrCreatePlayer.mockResolvedValue({ hp: 50, inventory: { potions: [] } });
+    consumePotion.mockResolvedValue(null);
+    const command = new DrinkCommand(fakeUsers);
+    await command.execute("/drink 1", GROUP, SENDER);
+
+    expect(consumePotion).toHaveBeenCalledWith(GROUP, SENDER, "jugo-hit");
+    expect(healHp).not.toHaveBeenCalled();
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("no tiene"),
+      [SENDER],
+    );
+  });
+
+  test("bebe y cura", async () => {
+    findOrCreatePlayer.mockResolvedValue({ hp: 50, inventory: { potions: [] } });
+    consumePotion.mockResolvedValue({ hp: 50 });
+    healHp.mockResolvedValue({ hp: 50.1 });
+
+    const command = new DrinkCommand(fakeUsers);
+    await command.execute("/drink 1", GROUP, SENDER);
+
+    expect(healHp).toHaveBeenCalledWith(GROUP, SENDER, 0.1);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringMatching(/Jugo Hit[\s\S]*HP: \*50\.1\*/),
+      [SENDER],
+    );
+  });
+});

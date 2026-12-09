@@ -1,4 +1,4 @@
-import { type WAMessage, type WASocket } from "baileys";
+import { type WAMessage, type WAMessageKey, type WASocket } from "baileys";
 import logger from "../../shared/utils/logger/logger";
 import { whatsappClient } from "./client";
 
@@ -48,5 +48,97 @@ export async function sendMessageToGroup(
     );
   } catch (err: any) {
     logger.error(`❌ Failed to send message: ${err?.message || err}`);
+  }
+}
+
+/**
+ * Reacts to an existing message (e.g. ✅ / ❌ on a bet).
+ */
+export async function reactToMessage(
+  whatsappId: string,
+  key: WAMessageKey,
+  emoji: string,
+): Promise<void> {
+  socket = whatsappClient.getSocket();
+
+  if (!whatsappId || !key?.id) {
+    logger.error("❌ Invalid whatsappId or message key for reaction");
+    return;
+  }
+
+  try {
+    await socket.sendMessage(whatsappId, {
+      react: {
+        text: emoji,
+        key,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to send reaction: ${message}`);
+  }
+}
+
+/**
+ * Sends an image (PNG/JPEG buffer) to a WhatsApp chat/group.
+ * Caption may include @mentions when `mention` JIDs are provided.
+ */
+export async function sendImageToGroup(
+  whatsappId: string,
+  image: Buffer,
+  caption?: string,
+  mention?: string[],
+) {
+  socket = whatsappClient.getSocket();
+
+  if (!whatsappId || !image?.length) {
+    logger.error("❌ Invalid whatsappId or image buffer");
+    return;
+  }
+
+  try {
+    await simulateTyping(whatsappId, 800);
+    await socket.sendMessage(whatsappId, {
+      image,
+      caption: caption ?? "",
+      mentions: mention ?? [],
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to send image: ${message}`);
+    throw err;
+  }
+}
+
+/**
+ * Sends a WhatsApp “GIF” (muted H.264 MP4 + gifPlayback) to a chat/group.
+ * Raw .gif files are not supported by WhatsApp clients.
+ */
+export async function sendGifToGroup(
+  whatsappId: string,
+  mp4: Buffer,
+  caption?: string,
+  mention?: string[],
+) {
+  socket = whatsappClient.getSocket();
+
+  if (!whatsappId || !mp4?.length) {
+    logger.error("❌ Invalid whatsappId or gif/mp4 buffer");
+    return;
+  }
+
+  try {
+    await simulateTyping(whatsappId, 800);
+    await socket.sendMessage(whatsappId, {
+      video: mp4,
+      mimetype: "video/mp4",
+      gifPlayback: true,
+      caption: caption ?? "",
+      mentions: mention ?? [],
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to send gif: ${message}`);
+    throw err;
   }
 }

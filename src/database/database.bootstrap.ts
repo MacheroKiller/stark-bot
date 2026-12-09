@@ -2,6 +2,7 @@ import type { ILogger } from "../shared/utils/logger/logger";
 import { getMongoClient } from "./mongo";
 import { getGroupSummaryConfigCollection } from "./models/groupSummaryConfig.model";
 import { getMessageLogCollection } from "./models/messageLog.model";
+import { getWalletCollection } from "./models/wallet.model";
 import { getWeeklySummaryReportCollection } from "./models/weeklySummaryReport.model";
 
 /** Raw message text is kept this long, then Mongo deletes it by itself. */
@@ -53,6 +54,12 @@ async function ensureIndexes(logger: ILogger): Promise<void> {
     groupWhatsappId: 1,
     generatedAt: -1,
   });
+
+  // One wallet per user per group.
+  await getWalletCollection().createIndex(
+    { groupWhatsappId: 1, whatsappId: 1 },
+    { unique: true },
+  );
 
   logger.info("✅ Database indexes ensured");
 }

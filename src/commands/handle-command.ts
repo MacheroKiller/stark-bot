@@ -6,7 +6,7 @@ import { sendMessageToGroup } from "../core/whatsapp/send-message";
 import { UserService } from "../database/services/UserService/user.service";
 import { isOwner } from "../shared/utils/owner/owner";
 import { GroupService } from "../database/services/GroupService/group.service";
-import { Commands } from "./enums/commands.enum";
+import { Commands } from "./commands.enum";
 import { GlobalCommandConfigService } from "../database/services/GlobalCommandConfigService/globalCommandConfig.service";
 
 const GLOBAL_DISABLE_EXEMPT: string[] = [
@@ -15,6 +15,8 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
   Commands.GROUPCONFIG,
   Commands.GLOBALDISABLE,
   Commands.GLOBALENABLE,
+  Commands.CASINO,
+  Commands.PAY,
 ];
 
 export interface ContextMessageDTO {

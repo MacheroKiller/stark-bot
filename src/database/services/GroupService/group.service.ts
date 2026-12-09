@@ -73,4 +73,16 @@ export class GroupService {
       { returnDocument: "after" },
     );
   }
+
+  async setCasinoEnabled(whatsappId: string, enabled: boolean) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $set: { casinoEnabled: enabled } },
+      { returnDocument: "after" },
+    );
+  }
+
+  isCasinoEnabled(group: Group | null | undefined): boolean {
+    return group?.casinoEnabled === true;
+  }
 }

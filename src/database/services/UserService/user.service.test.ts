@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { ObjectId } from "mongodb";
+import type { User } from "../../interfaces/user.interface";
 
 const findOneAndUpdate = mock();
 const bulkWrite = mock();
@@ -53,9 +54,88 @@ describe("UserService.findOrCreateAndIncrement", () => {
 
     expect(findOneAndUpdate).toHaveBeenCalledWith(
       { whatsappId: "123", groupWhatsappId: "456" },
-      expect.objectContaining({ $inc: { totalMessagesSent: 1 } }),
+      expect.objectContaining({
+        $inc: { totalMessagesSent: 1 },
+        $setOnInsert: {
+          whatsappId: "123",
+          groupWhatsappId: "456",
+          isAdmin: false,
+          hp: 100,
+          inventory: { hand: [], potions: [], drugs: [] },
+          ownedWeaponIds: [],
+        },
+      }),
       expect.objectContaining({ upsert: true }),
     );
+  });
+});
+
+describe("UserService.findOrCreatePlayer", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("crea el jugador con hp 100 e inventario de mano vacío", async () => {
+    const created = {
+      whatsappId: "123",
+      groupWhatsappId: "456",
+      isAdmin: false,
+      totalMessagesSent: 0,
+      hp: 100,
+      inventory: { hand: [], potions: [], drugs: [] },
+      ownedWeaponIds: [],
+    };
+    findOneAndUpdate.mockResolvedValueOnce(created);
+
+    const service = new UserService();
+    const result = await service.findOrCreatePlayer("456", "123");
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123", groupWhatsappId: "456" },
+      {
+        $setOnInsert: {
+          whatsappId: "123",
+          groupWhatsappId: "456",
+          isAdmin: false,
+          hp: 100,
+          inventory: { hand: [], potions: [], drugs: [] },
+          ownedWeaponIds: [],
+          totalMessagesSent: 0,
+        },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+    expect(result).toEqual(created);
+    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("backfilla hp e inventory en usuarios legacy", async () => {
+    const legacy = {
+      whatsappId: "123",
+      groupWhatsappId: "456",
+      isAdmin: false,
+      totalMessagesSent: 10,
+    };
+    const patched = {
+      ...legacy,
+      hp: 100,
+      inventory: { hand: [], potions: [], drugs: [] },
+      ownedWeaponIds: [],
+    };
+    findOneAndUpdate
+      .mockResolvedValueOnce(legacy)
+      .mockResolvedValueOnce(patched);
+
+    const service = new UserService();
+    const result = await service.findOrCreatePlayer("456", "123");
+
+    expect(findOneAndUpdate).toHaveBeenCalledTimes(2);
+    expect(findOneAndUpdate.mock.calls[1]).toEqual([
+      { whatsappId: "123", groupWhatsappId: "456" },
+      { $set: { hp: 100, inventory: { hand: [], potions: [], drugs: [] }, ownedWeaponIds: [] } },
+      { returnDocument: "after" },
+    ]);
+    expect(result).toEqual(patched);
   });
 });
 
@@ -128,7 +208,7 @@ describe("UserService.findUserByPosition", () => {
 
     expect(cursor.limit).toHaveBeenCalledWith(1);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       _id: fakeUserId,
       whatsappId: "123",
       groupWhatsappId: "group-1",
@@ -160,7 +240,7 @@ describe("UserService.getTopMessageSenders", () => {
         isAdmin: false,
         totalMessagesSent: 99,
       },
-    ];
+    ] as User[];
     toArray.mockResolvedValue(fakeUsers);
 
     const service = new UserService();
@@ -194,7 +274,7 @@ describe("UserService.findUser", () => {
       groupWhatsappId: "456",
       isAdmin: false,
       totalMessagesSent: 0,
-    };
+    } as User;
     findOne.mockResolvedValue(fakeUser);
 
     const service = new UserService();
@@ -241,7 +321,14 @@ describe("UserService.setAdminStatus", () => {
         updateOne: {
           filter: { whatsappId: "111", groupWhatsappId: "grupo-A" },
           update: {
-            $setOnInsert: { whatsappId: "111", groupWhatsappId: "grupo-A" },
+            $setOnInsert: {
+              whatsappId: "111",
+              groupWhatsappId: "grupo-A",
+              isAdmin: false,
+              hp: 100,
+              inventory: { hand: [], potions: [], drugs: [] },
+              ownedWeaponIds: [],
+            },
             $set: { isAdmin: true },
           },
           upsert: true,
@@ -251,7 +338,14 @@ describe("UserService.setAdminStatus", () => {
         updateOne: {
           filter: { whatsappId: "222", groupWhatsappId: "grupo-A" },
           update: {
-            $setOnInsert: { whatsappId: "222", groupWhatsappId: "grupo-A" },
+            $setOnInsert: {
+              whatsappId: "222",
+              groupWhatsappId: "grupo-A",
+              isAdmin: false,
+              hp: 100,
+              inventory: { hand: [], potions: [], drugs: [] },
+              ownedWeaponIds: [],
+            },
             $set: { isAdmin: false },
           },
           upsert: true,
@@ -284,7 +378,7 @@ describe("UserService.findUserList", () => {
         totalMessagesSent: 5,
         isAdmin: true,
       },
-    ];
+    ] as User[];
 
     toArray.mockResolvedValue(users);
 
@@ -409,7 +503,7 @@ describe("UserService.resetTotalMessagesSent", () => {
           totalMessagesSent: 2,
           isAdmin: false,
         },
-      ];
+      ] as User[];
       toArray.mockResolvedValue(inactiveUsers);
 
       const service = new UserService();
@@ -503,6 +597,9 @@ describe("UserService.resetTotalMessagesSent", () => {
             whatsappId: "111",
             groupWhatsappId: "grupo-A",
             isAdmin: false,
+            hp: 100,
+            inventory: { hand: [], potions: [], drugs: [] },
+            ownedWeaponIds: [],
           },
         },
         { upsert: true },
