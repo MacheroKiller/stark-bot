@@ -29,7 +29,7 @@ const BETTING_MS = 30_000;
 const LOCK_MS = 10_000;
 const ROUND_MS = BETTING_MS + LOCK_MS;
 /** Pause the table if nobody bets for this long. */
-const IDLE_MS = 3 * 60_000;
+const IDLE_MS = 1 * 60_000;
 
 type RoundTimers = {
   closeTimer: ReturnType<typeof setTimeout>;
@@ -39,7 +39,7 @@ type RoundTimers = {
 /**
  * In-memory Roulette runner per group.
  * 40s rounds: bets open 30s, locked 10s after "No more bets.", then spin/settle.
- * After 3 minutes with no bets, suspends until a `/r` resumes it.
+ * After 1 minute with no bets, suspends until a `/r` resumes it.
  */
 export class RouletteMachine {
   private readonly running = new Set<string>();
@@ -124,7 +124,7 @@ export class RouletteMachine {
 
     void sendMessageToGroup(
       groupJid,
-      "⏸️ Roulette paused (no bets for 3 min). Place a `/r` bet to resume.",
+      "⏸️ Roulette paused (no bets for 1 min). Place a `/r` bet to resume.",
     ).catch((error) => {
       logger.error("Roulette pause message failed", { groupJid, error });
     });

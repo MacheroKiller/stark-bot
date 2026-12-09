@@ -1,3 +1,4 @@
+import { CASINO_SVG_FONT, casinoSvgFontFaceCss } from "../svg-fonts";
 import type { DieValue } from "./dice";
 
 /** Pip centers in a 100×100 die face. */
@@ -96,6 +97,7 @@ export function buildSicBoSvg(
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480">
+  ${casinoSvgFontFaceCss()}
   <defs>
     <radialGradient id="felt" cx="50%" cy="45%" r="65%">
       <stop offset="0%" stop-color="#0f7a3a"/>
@@ -119,7 +121,7 @@ export function buildSicBoSvg(
   <rect x="40" y="40" width="640" height="400" rx="22" fill="none" stroke="#c9a227" stroke-width="3" opacity="0.55"/>
 
   <rect x="230" y="28" width="260" height="46" rx="10" fill="#082616" stroke="#d4af37" stroke-width="2"/>
-  <text x="360" y="58" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" font-weight="700" fill="#f5e6a8" letter-spacing="4">SIC BO</text>
+  <text x="360" y="58" text-anchor="middle" font-family="${CASINO_SVG_FONT}" font-size="26" font-weight="700" fill="#f5e6a8" letter-spacing="4">SIC BO</text>
 
   <ellipse cx="360" cy="268" rx="250" ry="150" fill="url(#bowl)"/>
   <ellipse cx="360" cy="268" rx="250" ry="150" fill="none" stroke="url(#rim)" stroke-width="14"/>
@@ -128,6 +130,6 @@ export function buildSicBoSvg(
 
   ${diceMarkup}
 
-  <text x="360" y="450" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#cfe8d4" opacity="0.85">Shake · Roll · Fortune</text>
+  <text x="360" y="450" text-anchor="middle" font-family="${CASINO_SVG_FONT}" font-size="16" fill="#cfe8d4" opacity="0.85">Shake · Roll · Fortune</text>
 </svg>`;
 }
