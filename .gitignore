@@ -465,3 +465,6 @@ FodyWeavers.xsd
 *.msp
 
 .vscode/settings.json
+
+# Local Cursor rules / project agent config (not shared)
+.cursor/
