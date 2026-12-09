@@ -9,6 +9,7 @@ import {
 import {
   applyGainMultiplier,
   drugBuffs,
+  lostStakeSaved,
 } from "../../player/drug-buffs";
 import {
   casinoWinStreak,
@@ -219,6 +220,23 @@ export class SicBoMachine {
       const odds = getSicBoOdds(bet, dice);
       if (odds == null) {
         casinoWinStreak.recordLoss(groupJid, bet.userJid);
+        if (lostStakeSaved(groupJid, bet.userJid)) {
+          try {
+            await this.casinoBankService.debitForGame("sicBo", bet.amount);
+            await this.walletService.credit(groupJid, bet.userJid, bet.amount);
+            winnerLines.push(
+              `@${removeLidSuffix(bet.userJid)} stake returned ${bet.amount} (Happy Brownies)`,
+            );
+            mentions.push(bet.userJid);
+          } catch (error) {
+            logger.error("Sic Bo Happy Brownies refund failed", {
+              groupJid,
+              userJid: bet.userJid,
+              stake: bet.amount,
+              error,
+            });
+          }
+        }
         continue;
       }
 

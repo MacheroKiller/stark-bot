@@ -76,6 +76,75 @@ export class WalletService {
   }
 
   /**
+   * Sets absolute balance (upsert). Used by `/casino enable` seeding.
+   * Allows 0; rejects negatives / non-integers.
+   */
+  async setBalance(
+    groupWhatsappId: string,
+    whatsappId: string,
+    balance: number,
+  ): Promise<Wallet> {
+    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+      throw new Error(`Invalid balance: ${balance}`);
+    }
+
+    const now = new Date();
+    const wallet = await getWalletCollection().findOneAndUpdate(
+      { groupWhatsappId, whatsappId },
+      {
+        $set: { balance, updatedAt: now },
+        $setOnInsert: {
+          groupWhatsappId,
+          whatsappId,
+          createdAt: now,
+        },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+
+    if (!wallet) {
+      throw new Error(
+        `Failed to setBalance for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return wallet;
+  }
+
+  /** Bulk absolute balance set for many users in one group. */
+  async setBalancesForUsers(
+    groupWhatsappId: string,
+    whatsappIds: readonly string[],
+    balance: number,
+  ): Promise<void> {
+    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+      throw new Error(`Invalid balance: ${balance}`);
+    }
+
+    const unique = [...new Set(whatsappIds.filter(Boolean))];
+    if (unique.length === 0) return;
+
+    const now = new Date();
+    await getWalletCollection().bulkWrite(
+      unique.map((whatsappId) => ({
+        updateOne: {
+          filter: { groupWhatsappId, whatsappId },
+          update: {
+            $set: { balance, updatedAt: now },
+            $setOnInsert: {
+              groupWhatsappId,
+              whatsappId,
+              createdAt: now,
+            },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    );
+  }
+
+  /**
    * One-time join bonus: creates the wallet with `amount` if it does not exist.
    * If a wallet already exists, leaves it unchanged and returns `granted: false`.
    */

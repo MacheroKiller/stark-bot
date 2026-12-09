@@ -39,4 +39,9 @@ export interface User {
    * Empty means the player may only buy the first catalog weapon.
    */
   ownedWeaponIds: string[];
+  /**
+   * Luxury ids bought once each. Not stolen by /attack.
+   * Several ids may share a category; the same id cannot repeat.
+   */
+  ownedLuxuryIds: string[];
 }

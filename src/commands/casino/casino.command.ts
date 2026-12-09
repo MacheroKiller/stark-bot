@@ -2,14 +2,22 @@ import type { proto } from "baileys";
 import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
 import { rouletteMachine } from "../../core/casino/roulette";
 import { sicBoMachine } from "../../core/casino/sic-bo";
+import { whatsappClient } from "../../core/whatsapp/client";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
+import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { isGroupJid } from "../../shared/utils/jid/jid";
+import logger from "../../shared/utils/logger/logger";
 import { isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+
+/** House capital injected on every `/casino enable` (full bank reset). */
+const CASINO_ENABLE_BANK = 100_000_000;
+/** Starting cash for every current group participant on enable. */
+const CASINO_ENABLE_PLAYER_CASH = 1_000;
 
 const USAGE = [
   "🎰 *Casino usage*",
@@ -31,6 +39,7 @@ export class CasinoCommand implements CommandHandler {
   private readonly groupService = new GroupService();
   private readonly userService = new UserService();
   private readonly casinoBankService = new CasinoBankService();
+  private readonly walletService = new WalletService();
 
   async execute(
     message: string,
@@ -148,19 +157,40 @@ export class CasinoCommand implements CommandHandler {
       return;
     }
 
-    await this.groupService.setCasinoEnabled(groupJid, enabled);
-
-    if (!enabled) {
-      sicBoMachine.stop(groupJid);
-      rouletteMachine.stop(groupJid);
+    if (enabled) {
+      await this.seedCasinoEconomy(groupJid);
+      await this.groupService.setCasinoEnabled(groupJid, true);
+      await sendMessageToGroup(groupJid, "🎰 Casino activado.");
+      return;
     }
 
-    await sendMessageToGroup(
-      groupJid,
-      enabled
-        ? "🎰 Casino enabled in this group."
-        : "Casino disabled in this group.",
-    );
+    await this.groupService.setCasinoEnabled(groupJid, false);
+    sicBoMachine.stop(groupJid);
+    rouletteMachine.stop(groupJid);
+    await sendMessageToGroup(groupJid, "Casino disabled in this group.");
+  }
+
+  /**
+   * Reset global bank + set every live group participant wallet to starting cash.
+   * Intentionally silent aside from the single enable reply.
+   */
+  private async seedCasinoEconomy(groupJid: string): Promise<void> {
+    await this.casinoBankService.resetWithCapital(CASINO_ENABLE_BANK);
+
+    try {
+      const meta = await whatsappClient.getSocket().groupMetadata(groupJid);
+      const participantIds = (meta.participants ?? [])
+        .map((p) => p.id)
+        .filter((id): id is string => Boolean(id));
+
+      await this.walletService.setBalancesForUsers(
+        groupJid,
+        participantIds,
+        CASINO_ENABLE_PLAYER_CASH,
+      );
+    } catch (error) {
+      logger.error("Casino enable wallet seed failed", { groupJid, error });
+    }
   }
 
   private async handleSicBoToggle(

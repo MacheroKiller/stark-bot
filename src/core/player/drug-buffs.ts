@@ -1,5 +1,6 @@
 import {
   DRUG_BUFF_DURATION_MS,
+  HAPPY_BROWNIE_STAKE_SAVE_CHANCE,
   type DrugEffect,
 } from "./drugs.catalog";
 
@@ -75,6 +76,19 @@ export function applyGainMultiplier(
 ): number {
   if (!Number.isFinite(amount) || amount <= 0) return amount;
   return pericoActive ? amount * 2 : amount;
+}
+
+/**
+ * Happy Brownies: tiny chance to keep a lost casino stake.
+ * No buff, or a missed roll, means the stake stays lost.
+ */
+export function lostStakeSaved(
+  groupJid: string,
+  userJid: string,
+  rng: () => number = Math.random,
+): boolean {
+  if (!drugBuffs.has(groupJid, userJid, "keep_stake")) return false;
+  return rng() < HAPPY_BROWNIE_STAKE_SAVE_CHANCE;
 }
 
 /** Multiplies hit chance by 5 (capped at 100%) when Popper is active. */

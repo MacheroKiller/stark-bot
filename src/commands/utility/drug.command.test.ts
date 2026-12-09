@@ -30,7 +30,7 @@ describe("DrugCommand", () => {
     await command.execute("/drug", GROUP, SENDER);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringContaining("/drug <1-3>"),
+      expect.stringContaining("/drug <1-4>"),
     );
   });
 
@@ -57,6 +57,20 @@ describe("DrugCommand", () => {
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
       expect.stringMatching(/Perico[\s\S]*2 min/),
+      [SENDER],
+    );
+  });
+
+  test("happy brownies dura 1 min", async () => {
+    consumeDrug.mockResolvedValue({});
+    const command = new DrugCommand(fakeUsers);
+    await command.execute("/drug 4", GROUP, SENDER);
+
+    expect(consumeDrug).toHaveBeenCalledWith(GROUP, SENDER, "happy-brownies");
+    expect(drugBuffs.has(GROUP, SENDER, "keep_stake")).toBe(true);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringMatching(/Happy Brownies[\s\S]*1 min/),
       [SENDER],
     );
   });

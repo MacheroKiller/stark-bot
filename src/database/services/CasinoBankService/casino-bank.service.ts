@@ -97,6 +97,37 @@ export class CasinoBankService {
     return bank;
   }
 
+  /**
+   * Full house reset: set balance to `amount` and zero all game nets.
+   * Used by `/casino enable` (set, not increment).
+   */
+  async resetWithCapital(amount: number): Promise<CasinoBank> {
+    assertPositiveAmount(amount);
+    const now = new Date();
+
+    const bank = await getCasinoBankCollection().findOneAndUpdate(
+      { _id: CASINO_BANK_ID },
+      {
+        $set: {
+          balance: amount,
+          games: { ...EMPTY_GAME_LEDGERS },
+          updatedAt: now,
+        },
+        $setOnInsert: {
+          _id: CASINO_BANK_ID,
+          createdAt: now,
+        },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+
+    if (!bank) {
+      throw new Error("Casino bank missing on resetWithCapital");
+    }
+
+    return bank;
+  }
+
   /** Player stake (or other intake) attributed to a game. */
   async creditFromGame(
     gameId: CasinoGameId,

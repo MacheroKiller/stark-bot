@@ -17,6 +17,7 @@ import {
 import {
   applyGainMultiplier,
   drugBuffs,
+  lostStakeSaved,
 } from "../../core/player/drug-buffs";
 import {
   reactToMessage,
@@ -181,19 +182,43 @@ export class CfCommand implements CommandHandler {
       }
     } else {
       casinoWinStreak.recordLoss(groupSender, userSender);
-      outcomeLine = `LOSE −${stake}`;
-      try {
-        const wallet = await this.walletService.findWallet(
-          groupSender,
-          userSender,
-        );
-        balance = wallet?.balance;
-      } catch (error) {
-        logger.error("Coinflip balance lookup failed", {
-          groupSender,
-          userSender,
-          error,
-        });
+      const saved = lostStakeSaved(groupSender, userSender);
+      if (saved) {
+        try {
+          await this.casinoBankService.debitForGame(GAME_ID, stake);
+          const wallet = await this.walletService.credit(
+            groupSender,
+            userSender,
+            stake,
+          );
+          balance = wallet.balance;
+          outcomeLine = `LOSE · stake returned ${stake} (Happy Brownies)`;
+        } catch (error) {
+          logger.error("Coinflip Happy Brownies refund failed", {
+            groupSender,
+            userSender,
+            stake,
+            error,
+          });
+          outcomeLine = `LOSE −${stake}`;
+        }
+      } else {
+        outcomeLine = `LOSE −${stake}`;
+      }
+      if (balance == null) {
+        try {
+          const wallet = await this.walletService.findWallet(
+            groupSender,
+            userSender,
+          );
+          balance = wallet?.balance;
+        } catch (error) {
+          logger.error("Coinflip balance lookup failed", {
+            groupSender,
+            userSender,
+            error,
+          });
+        }
       }
     }
 

@@ -4,10 +4,13 @@ import type { WalletService } from "../../database/services/WalletService/wallet
 
 const sendMessageToGroup = mock();
 const debit = mock();
+const credit = mock();
 const setHandWeapon = mock();
 const findOrCreatePlayer = mock();
 const addPotion = mock();
 const addDrug = mock();
+const addLuxury = mock();
+const removeLuxury = mock();
 
 mock.module("../../core/whatsapp/send-message", () => ({
   sendMessageToGroup,
@@ -18,33 +21,58 @@ const { ShopCommand } = await import("./shop.command");
 const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 
-const fakeWallet = { debit } as unknown as WalletService;
+const fakeWallet = { debit, credit } as unknown as WalletService;
 const fakeUsers = {
   setHandWeapon,
   findOrCreatePlayer,
   addPotion,
   addDrug,
+  addLuxury,
+  removeLuxury,
 } as unknown as UserService;
+
+const LUXURY_FIXTURE = [
+  {
+    id: "r1",
+    name: "R1",
+    category: "moto",
+    price: 1_000,
+    description: "Una sola.",
+  },
+  {
+    id: "ninja",
+    name: "Ninja",
+    category: "moto",
+    price: 800,
+    description: "Otra moto.",
+  },
+];
 
 describe("ShopCommand", () => {
   beforeEach(() => {
     sendMessageToGroup.mockReset();
     debit.mockReset();
+    credit.mockReset();
     setHandWeapon.mockReset();
     findOrCreatePlayer.mockReset();
     addPotion.mockReset();
     addDrug.mockReset();
-    findOrCreatePlayer.mockResolvedValue({ ownedWeaponIds: [] });
+    addLuxury.mockReset();
+    removeLuxury.mockReset();
+    findOrCreatePlayer.mockResolvedValue({
+      ownedWeaponIds: [],
+      ownedLuxuryIds: [],
+    });
   });
 
-  test("/shop muestra menú con bebidas, drogas y espadas", async () => {
+  test("/shop muestra menú con bebidas, drogas, espadas y lujos", async () => {
     const command = new ShopCommand();
     await command.execute("/shop", GROUP, SENDER);
 
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
       expect.stringMatching(
-        /Shop[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword/,
+        /Shop[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury/,
       ),
     );
   });
@@ -91,6 +119,8 @@ describe("ShopCommand", () => {
     expect(message).toContain("Perico");
     expect(message).toContain("Tusi");
     expect(message).toContain("Popper");
+    expect(message).toContain("Happy Brownies");
+    expect(message).toContain("2,000");
     expect(message).toContain("500,000");
   });
 
@@ -137,5 +167,73 @@ describe("ShopCommand", () => {
       expect.stringMatching(/no puede saltarse[\s\S]*chancla/),
       [SENDER],
     );
+  });
+
+  test("/shop luxury con catálogo vacío", async () => {
+    const command = new ShopCommand(fakeWallet, fakeUsers, []);
+    await command.execute("/shop luxury", GROUP, SENDER);
+
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("Aún no hay lujos");
+  });
+
+  test("/shop buy luxury compra y debita", async () => {
+    debit.mockResolvedValue({ balance: 500 });
+    addLuxury.mockResolvedValue({ ownedLuxuryIds: ["r1"] });
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop buy luxury moto 1", GROUP, SENDER);
+
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 1_000);
+    expect(addLuxury).toHaveBeenCalledWith(GROUP, SENDER, "r1");
+  });
+
+  test("/shop buy luxury sin fondos", async () => {
+    debit.mockResolvedValue(null);
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop buy luxury moto 1", GROUP, SENDER);
+
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 1_000);
+    expect(addLuxury).not.toHaveBeenCalled();
+  });
+
+  test("/shop buy luxury rechaza recomprar el mismo objeto", async () => {
+    findOrCreatePlayer.mockResolvedValue({ ownedLuxuryIds: ["r1"] });
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop buy luxury moto 1", GROUP, SENDER);
+
+    expect(debit).not.toHaveBeenCalled();
+    expect(addLuxury).not.toHaveBeenCalled();
+  });
+
+  test("/shop buy luxury permite otro objeto de la misma clase", async () => {
+    findOrCreatePlayer.mockResolvedValue({ ownedLuxuryIds: ["r1"] });
+    debit.mockResolvedValue({ balance: 200 });
+    addLuxury.mockResolvedValue({ ownedLuxuryIds: ["r1", "ninja"] });
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop buy luxury moto 2", GROUP, SENDER);
+
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 800);
+    expect(addLuxury).toHaveBeenCalledWith(GROUP, SENDER, "ninja");
+  });
+
+  test("/shop sell luxury acredita el 90%", async () => {
+    findOrCreatePlayer.mockResolvedValue({ ownedLuxuryIds: ["r1"] });
+    removeLuxury.mockResolvedValue({ ownedLuxuryIds: [] });
+    credit.mockResolvedValue({ balance: 900 });
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop sell luxury moto 1", GROUP, SENDER);
+
+    expect(removeLuxury).toHaveBeenCalledWith(GROUP, SENDER, "r1");
+    expect(credit).toHaveBeenCalledWith(GROUP, SENDER, 900);
+    expect(debit).not.toHaveBeenCalled();
+  });
+
+  test("/shop sell luxury no vende lo que no tienes", async () => {
+    findOrCreatePlayer.mockResolvedValue({ ownedLuxuryIds: [] });
+    const command = new ShopCommand(fakeWallet, fakeUsers, LUXURY_FIXTURE);
+    await command.execute("/shop sell luxury moto 1", GROUP, SENDER);
+
+    expect(removeLuxury).not.toHaveBeenCalled();
+    expect(credit).not.toHaveBeenCalled();
   });
 });

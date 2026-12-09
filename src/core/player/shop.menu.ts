@@ -9,6 +9,15 @@ import {
   formatPotionPrice,
 } from "./potions.catalog";
 import {
+  formatLuxuryPrice,
+  getLuxuriesByCategory,
+  getLuxuryCategories,
+  luxurySellPrice,
+  ownsLuxury,
+  protectedLuxuryValue,
+  type Luxury,
+} from "./luxuries.catalog";
+import {
   WEAPONS,
   formatWeaponPrice,
   getWeaponsByTier,
@@ -26,14 +35,85 @@ export function buildShopMenu(): string {
     "",
     "💊 *Drogas*",
     "• `/shop drug` — ver drogas y efectos",
-    "• `/shop buy drug <1-3>` — comprar droga",
-    "• `/drug <1-3>` — usar (efecto 2 min)",
+    "• `/shop buy drug <1-4>` — comprar droga",
+    "• `/drug <1-4>` — usar una",
     "",
     "⚔️ *Espadas*",
     "• `/shop sword` — ver niveles de espadas",
     "• `/shop sword <1-10>` — listar un nivel",
     "• `/shop buy sword <nivel> <n>` — comprar (orden progresivo, sin saltar)",
+    "",
+    "💎 *Lujos*",
+    "• `/shop luxury` — clases (dinero que no se roba)",
+    "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
+    "• `/shop sell luxury <categoria> <n>` — vender (recuperas el 90%)",
   ].join("\n");
+}
+
+export function buildShopLuxuryMenu(
+  catalog: readonly Luxury[],
+  ownedIds: readonly string[],
+): string {
+  const categories = getLuxuryCategories(catalog);
+  const lines = [
+    "💎 *Lujos*",
+    "_Dinero seguro: /attack no lo roba. Vender devuelve el 90%._",
+    "",
+  ];
+
+  if (categories.length === 0) {
+    lines.push("Aún no hay lujos a la venta.", "", "• `/shop` — volver al menú");
+    return lines.join("\n");
+  }
+
+  for (const category of categories) {
+    const count = getLuxuriesByCategory(category, catalog).length;
+    lines.push(`• \`/shop luxury ${category}\` — *${category}* (${count})`);
+  }
+
+  lines.push(
+    "",
+    `🔒 Valor protegido: *${formatLuxuryPrice(protectedLuxuryValue(ownedIds, catalog))}*`,
+    "",
+    "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
+    "• `/shop sell luxury <categoria> <n>` — vender (90%)",
+    "• `/shop` — volver al menú",
+  );
+  return lines.join("\n");
+}
+
+export function buildShopLuxuryCategoryMenu(
+  category: string,
+  catalog: readonly Luxury[],
+  ownedIds: readonly string[],
+): string {
+  const items = getLuxuriesByCategory(category, catalog);
+  const lines = [
+    `💎 *Lujos · ${category}*`,
+    "_Uno de cada objeto. Varios de la misma clase sí._",
+    "",
+  ];
+
+  for (const [index, item] of items.entries()) {
+    const owned = ownsLuxury(ownedIds, item.id);
+    const linesForItem = [
+      `*${index + 1}.* ${item.name}${owned ? " · ✅ tuyo" : ""}`,
+      `   💰 *${formatLuxuryPrice(item.price)}* · vender *${formatLuxuryPrice(luxurySellPrice(item.price))}*`,
+    ];
+    if (item.description) {
+      linesForItem.push(`   _${item.description}_`);
+    }
+    linesForItem.push("");
+    lines.push(...linesForItem);
+  }
+
+  lines.push(
+    `• \`/shop buy luxury ${category} <n>\` — comprar`,
+    `• \`/shop sell luxury ${category} <n>\` — vender`,
+    "• `/shop luxury` — otras clases",
+    "• `/shop` — menú de tienda",
+  );
+  return lines.join("\n");
 }
 
 export function buildShopDrinkMenu(): string {
@@ -63,22 +143,22 @@ export function buildShopDrinkMenu(): string {
 export function buildShopDrugMenu(): string {
   const lines = [
     "💊 *Drogas*",
-    `_Efectos duran ${formatDrugDuration()}. Bolsa aparte de la mano._`,
+    "_Buffs con tiempo. No van a la mano (bolsa aparte)._",
     "",
   ];
 
   for (const [index, drug] of DRUGS.entries()) {
     lines.push(
       `*${index + 1}.* ${drug.name}`,
-      `   💰 *${formatDrugPrice(drug.price)}*`,
+      `   💰 *${formatDrugPrice(drug.price)}* · ⏱ *${formatDrugDuration(drug.durationMs)}*`,
       `   _${drug.description}_`,
       "",
     );
   }
 
   lines.push(
-    "• `/shop buy drug <1-3>` — comprar",
-    "• `/drug <1-3>` — usar",
+    "• `/shop buy drug <1-4>` — comprar",
+    "• `/drug <1-4>` — usar",
     "• `/shop` — volver al menú",
   );
   return lines.join("\n");
