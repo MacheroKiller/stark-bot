@@ -15,14 +15,17 @@ export function registerConnectionEvents(
     "connection.update",
     async ({ connection, lastDisconnect, qr }) => {
       if (qr) {
+        await QRCode.toFile("./auth/qr.png", qr);
         console.log(
           await QRCode.toString(qr, {
             type: "terminal",
+            small: true,
             margin: 1,
           }),
         );
-
-        await QRCode.toFile("./auth/qr.png", qr);
+        logger.info(
+          "Scan the QR (terminal above) or open auth/qr.png in your file explorer",
+        );
       }
 
       if (connection === "close") {

@@ -5,7 +5,12 @@ import {
 } from "../../../commands/handle-command";
 import type { Group } from "../../../database/interfaces/group.interface";
 import { GroupService } from "../../../database/services/GroupService/group.service";
-import { extractChatJid, isGroupJid } from "../../../shared/utils/jid/jid";
+import { WalletService } from "../../../database/services/WalletService/wallet.service";
+import {
+  extractChatJid,
+  isGroupJid,
+  removeLidSuffix,
+} from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
 import { UserService } from "../../../database/services/UserService/user.service";
 import { getOwnerJids, isOwner } from "../../../shared/utils/owner/owner";
@@ -13,6 +18,9 @@ import { sendMessageToGroup } from "../send-message";
 import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
+
+/** Starting cash granted once when a user joins an approved group. */
+const JOIN_CASH_BONUS = 1_000;
 
 /**
  * Listens for incoming WhatsApp messages.
@@ -23,6 +31,7 @@ export function MessageUpsertEvents(sock: WASocket) {
   const groupService = new GroupService();
   const handleCommand = new HandleCommand();
   const userService = new UserService();
+  const walletService = new WalletService();
   const groupSummaryConfigService = new GroupSummaryConfigService();
   const messageHistoryService = new MessageHistoryService();
 
@@ -104,6 +113,7 @@ export function MessageUpsertEvents(sock: WASocket) {
           name: groupInfo.subject,
           status: "pending",
           requestedAt: new Date(),
+          casinoEnabled: false,
         };
 
         await groupService.findOrCreate(groupBuild); // Registrar nuevo
@@ -134,6 +144,8 @@ export function MessageUpsertEvents(sock: WASocket) {
     "group-participants.update",
     async ({ id: groupJid, participants, action }) => {
       try {
+        if (!isGroupAllowedInCurrentEnv(groupJid)) return;
+
         const idUserList = participants.map((whatssapId) => whatssapId.id);
 
         if (action === "promote" || action === "demote") {
@@ -155,11 +167,56 @@ export function MessageUpsertEvents(sock: WASocket) {
           );
           return;
         }
+
+        if (action === "add") {
+          await grantJoinCashBonus(
+            groupJid,
+            idUserList,
+            groupService,
+            walletService,
+          );
+        }
       } catch (error) {
         logger.error("Error procesando group-participants.update", { error });
       }
     },
   );
+}
+
+async function grantJoinCashBonus(
+  groupJid: string,
+  userJids: string[],
+  groupService: GroupService,
+  walletService: WalletService,
+): Promise<void> {
+  const group = await groupService.findByWhatsappId(groupJid);
+  if (!group || group.status !== "approved") return;
+
+  const grantedMentions: string[] = [];
+  const lines: string[] = [];
+
+  for (const userJid of userJids) {
+    try {
+      const { granted } = await walletService.tryGrantJoinBonus(
+        groupJid,
+        userJid,
+        JOIN_CASH_BONUS,
+      );
+      if (!granted) continue;
+
+      grantedMentions.push(userJid);
+      lines.push(
+        `💰 @${removeLidSuffix(userJid)} received *${JOIN_CASH_BONUS}* welcome cash.`,
+      );
+      logger.info("Join cash bonus granted", { groupJid, userJid });
+    } catch (error) {
+      logger.error("Join cash bonus failed", { groupJid, userJid, error });
+    }
+  }
+
+  if (lines.length === 0) return;
+
+  await sendMessageToGroup(groupJid, lines.join("\n"), grantedMentions);
 }
 
 async function notifyOwnersOfPendingGroup(

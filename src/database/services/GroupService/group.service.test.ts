@@ -194,3 +194,75 @@ describe("GroupService.updateStatus", () => {
     });
   });
 });
+
+describe("GroupService.setCasinoEnabled", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("sets casinoEnabled to true", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      whatsappId: "123-456@g.us",
+      casinoEnabled: true,
+    });
+
+    const service = new GroupService();
+    await service.setCasinoEnabled("123-456@g.us", true);
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123-456@g.us" },
+      { $set: { casinoEnabled: true } },
+      { returnDocument: "after" },
+    );
+  });
+
+  test("sets casinoEnabled to false", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      whatsappId: "123-456@g.us",
+      casinoEnabled: false,
+    });
+
+    const service = new GroupService();
+    await service.setCasinoEnabled("123-456@g.us", false);
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123-456@g.us" },
+      { $set: { casinoEnabled: false } },
+      { returnDocument: "after" },
+    );
+  });
+});
+
+describe("GroupService.isCasinoEnabled", () => {
+  const service = new GroupService();
+
+  test("true only when casinoEnabled === true", () => {
+    expect(
+      service.isCasinoEnabled({
+        whatsappId: "g",
+        name: "n",
+        status: "approved",
+        casinoEnabled: true,
+      }),
+    ).toBe(true);
+  });
+
+  test("false by default when missing or false", () => {
+    expect(
+      service.isCasinoEnabled({
+        whatsappId: "g",
+        name: "n",
+        status: "approved",
+      }),
+    ).toBe(false);
+    expect(
+      service.isCasinoEnabled({
+        whatsappId: "g",
+        name: "n",
+        status: "approved",
+        casinoEnabled: false,
+      }),
+    ).toBe(false);
+    expect(service.isCasinoEnabled(null)).toBe(false);
+  });
+});

@@ -1,0 +1,276 @@
+import type { proto } from "baileys";
+import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
+import { rouletteMachine } from "../../core/casino/roulette";
+import { sicBoMachine } from "../../core/casino/sic-bo";
+import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
+import { GroupService } from "../../database/services/GroupService/group.service";
+import { UserService } from "../../database/services/UserService/user.service";
+import { isGroupJid } from "../../shared/utils/jid/jid";
+import { isOwner } from "../../shared/utils/owner/owner";
+import { Commands } from "../commands.enum";
+import type { CommandHandler } from "../command.interface";
+
+const USAGE = [
+  "🎰 *Casino usage*",
+  "• `/casino rules` — games menu",
+  "• `/casino enable` | `/casino disable` — owner (toggle casino)",
+  "• `/casino balance` — owner (global bank + per-game PnL)",
+  "• `/casino sic bo enable` | `disable` — admin (start/stop Sic Bo)",
+  "• `/casino roulette enable` | `disable` — admin (start/stop Roulette)",
+  "• `/cf head|tail <amount>` — Coinflip (always on)",
+].join("\n");
+
+export class CasinoCommand implements CommandHandler {
+  command = Commands.CASINO;
+  description =
+    "Casino: /casino rules for games; owner toggles casino / balance; admins start/stop Sic Bo or Roulette";
+  // Auth is handled inside execute (owner vs admin subcommands).
+  locked = true;
+
+  private readonly groupService = new GroupService();
+  private readonly userService = new UserService();
+  private readonly casinoBankService = new CasinoBankService();
+
+  async execute(
+    message: string,
+    groupSender: string,
+    userSender: string,
+    _msgObj?: proto.IWebMessageInfo,
+  ): Promise<void> {
+    if (!isGroupJid(groupSender)) {
+      await sendMessageToGroup(
+        groupSender,
+        "This command only works inside a group.\n" + USAGE,
+      );
+      return;
+    }
+
+    const parts = message.trim().split(/\s+/).slice(1).map((p) => p.toLowerCase());
+
+    if (parts.length === 1 && parts[0] === "rules") {
+      await sendMessageToGroup(groupSender, buildCasinoGamesMenu());
+      return;
+    }
+
+    if (parts.length === 1 && parts[0] === "balance") {
+      await this.handleBalance(groupSender, userSender);
+      return;
+    }
+
+    if (parts.length === 1 && (parts[0] === "enable" || parts[0] === "disable")) {
+      await this.handleCasinoToggle(groupSender, userSender, parts[0] === "enable");
+      return;
+    }
+
+    if (
+      parts.length === 3 &&
+      parts[0] === "sic" &&
+      parts[1] === "bo" &&
+      (parts[2] === "enable" || parts[2] === "disable")
+    ) {
+      await this.handleSicBoToggle(
+        groupSender,
+        userSender,
+        parts[2] === "enable",
+      );
+      return;
+    }
+
+    if (
+      parts.length === 2 &&
+      parts[0] === "roulette" &&
+      (parts[1] === "enable" || parts[1] === "disable")
+    ) {
+      await this.handleRouletteToggle(
+        groupSender,
+        userSender,
+        parts[1] === "enable",
+      );
+      return;
+    }
+
+    await sendMessageToGroup(groupSender, USAGE);
+  }
+
+  private async handleBalance(
+    groupJid: string,
+    userSender: string,
+  ): Promise<void> {
+    if (!isOwner(userSender)) {
+      await sendMessageToGroup(
+        groupJid,
+        "Only the bot owner can view the casino balance.",
+      );
+      return;
+    }
+
+    const bank = await this.casinoBankService.getOrCreate();
+    await sendMessageToGroup(
+      groupJid,
+      [
+        "🏦 *Casino balance*",
+        `💰 *Bank:* ${bank.balance}`,
+        `🎲 *Sic Bo:* ${bank.games.sicBo.net}`,
+        `🎡 *Roulette:* ${bank.games.roulette.net}`,
+        `🪙 *Coinflip:* ${bank.games.coinflip?.net ?? 0}`,
+      ].join("\n"),
+    );
+  }
+
+  private async handleCasinoToggle(
+    groupJid: string,
+    userSender: string,
+    enabled: boolean,
+  ): Promise<void> {
+    if (!isOwner(userSender)) {
+      await sendMessageToGroup(
+        groupJid,
+        "Only the bot owner can enable/disable casino for a group.",
+      );
+      return;
+    }
+
+    const group = await this.groupService.findByWhatsappId(groupJid);
+    if (!group) {
+      await sendMessageToGroup(
+        groupJid,
+        "This group is not registered with the bot.",
+      );
+      return;
+    }
+
+    if (group.casinoEnabled === enabled) {
+      await sendMessageToGroup(
+        groupJid,
+        `Casino is already ${enabled ? "enabled" : "disabled"} in this group.`,
+      );
+      return;
+    }
+
+    await this.groupService.setCasinoEnabled(groupJid, enabled);
+
+    if (!enabled) {
+      sicBoMachine.stop(groupJid);
+      rouletteMachine.stop(groupJid);
+    }
+
+    await sendMessageToGroup(
+      groupJid,
+      enabled
+        ? "🎰 Casino enabled in this group."
+        : "Casino disabled in this group.",
+    );
+  }
+
+  private async handleSicBoToggle(
+    groupJid: string,
+    userSender: string,
+    enabled: boolean,
+  ): Promise<void> {
+    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
+    if (!allowed) {
+      await sendMessageToGroup(
+        groupJid,
+        "Only group admins can start/stop Sic Bo.",
+      );
+      return;
+    }
+
+    const group = await this.groupService.findByWhatsappId(groupJid);
+    if (!group) {
+      await sendMessageToGroup(
+        groupJid,
+        "This group is not registered with the bot.",
+      );
+      return;
+    }
+
+    if (!this.groupService.isCasinoEnabled(group)) {
+      await sendMessageToGroup(
+        groupJid,
+        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+      );
+      return;
+    }
+
+    if (enabled) {
+      const started = sicBoMachine.start(groupJid);
+      await sendMessageToGroup(
+        groupJid,
+        started
+          ? "🎲 Sic Bo machine started (30s betting · 10s lock after No more bets)."
+          : "Sic Bo machine is already running.",
+      );
+      return;
+    }
+
+    const stopped = sicBoMachine.stop(groupJid);
+    await sendMessageToGroup(
+      groupJid,
+      stopped
+        ? "Sic Bo machine stopped."
+        : "Sic Bo machine is not running.",
+    );
+  }
+
+  private async handleRouletteToggle(
+    groupJid: string,
+    userSender: string,
+    enabled: boolean,
+  ): Promise<void> {
+    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
+    if (!allowed) {
+      await sendMessageToGroup(
+        groupJid,
+        "Only group admins can start/stop Roulette.",
+      );
+      return;
+    }
+
+    const group = await this.groupService.findByWhatsappId(groupJid);
+    if (!group) {
+      await sendMessageToGroup(
+        groupJid,
+        "This group is not registered with the bot.",
+      );
+      return;
+    }
+
+    if (!this.groupService.isCasinoEnabled(group)) {
+      await sendMessageToGroup(
+        groupJid,
+        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+      );
+      return;
+    }
+
+    if (enabled) {
+      const started = rouletteMachine.start(groupJid);
+      await sendMessageToGroup(
+        groupJid,
+        started
+          ? "🎡 Roulette machine started (30s betting · 10s lock after No more bets)."
+          : "Roulette machine is already running.",
+      );
+      return;
+    }
+
+    const stopped = rouletteMachine.stop(groupJid);
+    await sendMessageToGroup(
+      groupJid,
+      stopped
+        ? "Roulette machine stopped."
+        : "Roulette machine is not running.",
+    );
+  }
+
+  private async isGroupAdminOrOwner(
+    groupJid: string,
+    userSender: string,
+  ): Promise<boolean> {
+    if (isOwner(userSender)) return true;
+    const user = await this.userService.findUser(groupJid, userSender);
+    return user?.isAdmin === true;
+  }
+}

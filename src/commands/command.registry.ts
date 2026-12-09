@@ -1,20 +1,36 @@
-import { ApproveCommand } from "./approve/approve.command";
-import { BanCommand } from "./ban/ban.command";
-import { FindCommand } from "./find/find.command";
-import { FindTopCommand } from "./findTop/findTop.command";
-import { GlobalDisableCommand } from "./globalDisable/globalDisable.command";
-import { GlobalEnableCommand } from "./globalEnable/globalEnable.command";
-import { GroupConfigCommand } from "./groupConfig/groupConfig.command";
-import { HelpCommand } from "./help/help.command";
-import type { CommandHandler } from "./interfaces/command.interface";
-import { JobCommand } from "./job/job.command";
-import { PingCommand } from "./ping/ping.command";
-import { PurgeCommand } from "./purge/purge.command";
-import { RejectCommand } from "./reject/reject.command";
-import { ResetCommand } from "./reset/reset.command";
-import { SetMessagesCommand } from "./setMessages/setMessages.command";
-import { SetSummaryPromptCommand } from "./setSummaryPrompt/setSummaryPrompt.command";
-import { TopCommand } from "./top/top.command";
+import type { CommandHandler } from "./command.interface";
+import { CasinoCommand } from "./casino/casino.command";
+import { CfCommand } from "./casino/cf.command";
+import { CoinflipCommand } from "./casino/coinflip.command";
+import { RCommand } from "./casino/r.command";
+import { RouletteCommand } from "./casino/roulette.command";
+import { SbCommand } from "./casino/sb.command";
+import { SicCommand } from "./casino/sic.command";
+import { GlobalDisableCommand } from "./config/globalDisable.command";
+import { GlobalEnableCommand } from "./config/globalEnable.command";
+import { GroupConfigCommand } from "./config/groupConfig.command";
+import { SetMessagesCommand } from "./config/setMessages.command";
+import { SetSummaryPromptCommand } from "./config/setSummaryPrompt.command";
+import { BalanceCommand } from "./economy/balance.command";
+import { PayCommand } from "./economy/pay.command";
+import { PaydayCommand } from "./economy/payday.command";
+import { ShopCommand } from "./economy/shop.command";
+import { ApproveCommand } from "./moderation/approve.command";
+import { BanCommand } from "./moderation/ban.command";
+import { PurgeCommand } from "./moderation/purge.command";
+import { RejectCommand } from "./moderation/reject.command";
+import { ResetCommand } from "./moderation/reset.command";
+import { AttackCommand } from "./utility/attack.command";
+import { DrinkCommand } from "./utility/drink.command";
+import { DrugCommand } from "./utility/drug.command";
+import { FindCommand } from "./utility/find.command";
+import { FindTopCommand } from "./utility/findTop.command";
+import { HelpCommand } from "./utility/help.command";
+import { HpCommand } from "./utility/hp.command";
+import { JobCommand } from "./utility/job.command";
+import { PingCommand } from "./utility/ping.command";
+import { PlayerCommand } from "./utility/player.command";
+import { TopCommand } from "./utility/top.command";
 
 export const handlers: CommandHandler[] = [
   new PingCommand(),
@@ -33,4 +49,20 @@ export const handlers: CommandHandler[] = [
   new GroupConfigCommand(),
   new SetMessagesCommand(),
   new SetSummaryPromptCommand(),
+  new CasinoCommand(),
+  new SicCommand(),
+  new SbCommand(),
+  new RouletteCommand(),
+  new RCommand(),
+  new CoinflipCommand(),
+  new CfCommand(),
+  new PayCommand(),
+  new PaydayCommand(),
+  new BalanceCommand(),
+  new ShopCommand(),
+  new HpCommand(),
+  new AttackCommand(),
+  new DrinkCommand(),
+  new DrugCommand(),
+  new PlayerCommand(),
 ];

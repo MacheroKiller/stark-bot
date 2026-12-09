@@ -1,0 +1,71 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { UserService } from "../../database/services/UserService/user.service";
+import { drugBuffs } from "../../core/player/drug-buffs";
+
+const sendMessageToGroup = mock();
+const consumeDrug = mock();
+
+mock.module("../../core/whatsapp/send-message", () => ({
+  sendMessageToGroup,
+}));
+
+const { DrugCommand } = await import("./drug.command");
+
+const GROUP = "123-456@g.us";
+const SENDER = "573001234567@s.whatsapp.net";
+
+const fakeUsers = {
+  consumeDrug,
+} as unknown as UserService;
+
+describe("DrugCommand", () => {
+  beforeEach(() => {
+    sendMessageToGroup.mockReset();
+    consumeDrug.mockReset();
+    drugBuffs.clear();
+  });
+
+  test("usage si falta índice", async () => {
+    const command = new DrugCommand(fakeUsers);
+    await command.execute("/drug", GROUP, SENDER);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("/drug <1-3>"),
+    );
+  });
+
+  test("sin droga en bolsa", async () => {
+    consumeDrug.mockResolvedValue(null);
+    const command = new DrugCommand(fakeUsers);
+    await command.execute("/drug 1", GROUP, SENDER);
+
+    expect(consumeDrug).toHaveBeenCalledWith(GROUP, SENDER, "perico");
+    expect(drugBuffs.has(GROUP, SENDER, "gain_x2")).toBe(false);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("no tiene"),
+      [SENDER],
+    );
+  });
+
+  test("activa buff de perico", async () => {
+    consumeDrug.mockResolvedValue({});
+    const command = new DrugCommand(fakeUsers);
+    await command.execute("/drug 1", GROUP, SENDER);
+
+    expect(drugBuffs.has(GROUP, SENDER, "gain_x2")).toBe(true);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringMatching(/Perico[\s\S]*2 min/),
+      [SENDER],
+    );
+  });
+
+  test("activa buff de tusi", async () => {
+    consumeDrug.mockResolvedValue({});
+    const command = new DrugCommand(fakeUsers);
+    await command.execute("/drug 2", GROUP, SENDER);
+
+    expect(drugBuffs.has(GROUP, SENDER, "untouchable")).toBe(true);
+  });
+});

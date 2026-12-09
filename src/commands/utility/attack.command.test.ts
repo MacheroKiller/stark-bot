@@ -1,0 +1,272 @@
+import { beforeEach, describe, expect, mock, test } from "bun:test";
+import type { UserService } from "../../database/services/UserService/user.service";
+import type { WalletService } from "../../database/services/WalletService/wallet.service";
+
+const sendMessageToGroup = mock();
+const findOrCreatePlayer = mock();
+const damageHp = mock();
+const findOrCreate = mock();
+const debit = mock();
+const credit = mock();
+const tryAcquire = mock();
+const remainingMs = mock();
+const release = mock();
+const resolveAttack = mock();
+
+mock.module("../../core/whatsapp/send-message", () => ({
+  sendMessageToGroup,
+}));
+
+mock.module("../../core/player/attack.cooldown", () => ({
+  attackCooldown: { tryAcquire, remainingMs, release },
+  ATTACK_COOLDOWN_MS: 15_000,
+}));
+
+mock.module("../../core/player/attack.engine", () => ({
+  resolveAttack,
+}));
+
+const { AttackCommand } = await import("./attack.command");
+
+const GROUP = "123-456@g.us";
+const ATTACKER = "573001111111@s.whatsapp.net";
+const VICTIM = "573002222222@s.whatsapp.net";
+
+const fakeUserService = {
+  findOrCreatePlayer,
+  damageHp,
+} as unknown as UserService;
+
+const fakeWalletService = {
+  findOrCreate,
+  debit,
+  credit,
+} as unknown as WalletService;
+
+function msgWithMention(jid: string) {
+  return {
+    message: {
+      extendedTextMessage: {
+        contextInfo: { mentionedJid: [jid] },
+      },
+    },
+  } as any;
+}
+
+describe("AttackCommand", () => {
+  beforeEach(() => {
+    sendMessageToGroup.mockReset();
+    findOrCreatePlayer.mockReset();
+    damageHp.mockReset();
+    findOrCreate.mockReset();
+    debit.mockReset();
+    credit.mockReset();
+    tryAcquire.mockReset();
+    remainingMs.mockReset();
+    release.mockReset();
+    resolveAttack.mockReset();
+    tryAcquire.mockReturnValue(true);
+  });
+
+  test("pide mención si falta target", async () => {
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute("/attack", GROUP, ATTACKER);
+
+    expect(tryAcquire).not.toHaveBeenCalled();
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("/attack @user"),
+    );
+  });
+
+  test("rechaza autoataque", async () => {
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @me",
+      GROUP,
+      ATTACKER,
+      msgWithMention(ATTACKER),
+    );
+
+    expect(tryAcquire).not.toHaveBeenCalled();
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("ti mismo"),
+    );
+  });
+
+  test("sin espada libera cooldown y rechaza", async () => {
+    findOrCreatePlayer.mockResolvedValue({
+      inventory: { hand: [] },
+      hp: 100,
+    });
+
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(release).toHaveBeenCalledWith(GROUP, ATTACKER);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("no tiene una espada"),
+      [ATTACKER],
+    );
+  });
+
+  test("miss con contraataque fallido queda en empate", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      });
+    findOrCreate.mockResolvedValue({ balance: 500 });
+    resolveAttack.mockReturnValue({
+      kind: "miss",
+      counter: { happened: false, reason: "failed" },
+    });
+
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(damageHp).not.toHaveBeenCalled();
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("también falló");
+    expect(message).toContain("Empate");
+  });
+
+  test("miss sin arma en víctima no contraataca", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: { hand: [] },
+        hp: 100,
+      });
+    findOrCreate.mockResolvedValue({ balance: 500 });
+    resolveAttack.mockReturnValue({
+      kind: "miss",
+      counter: { happened: false, reason: "unarmed" },
+    });
+
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(resolveAttack).toHaveBeenCalledWith(
+      expect.objectContaining({ defenderTier: null }),
+    );
+    expect(damageHp).not.toHaveBeenCalled();
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("no tenía arma");
+    expect(message).toContain("Empate");
+  });
+
+  test("miss con contraataque aplica daño al atacante", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{
+            id: "la-espada-del-infinito-sword-of-a-thousand-truths",
+            name: "La Espada del Infinito / Sword of a Thousand Truths",
+          }],
+        },
+        hp: 100,
+      });
+    findOrCreate.mockResolvedValue({ balance: 500 });
+    resolveAttack.mockReturnValue({
+      kind: "miss",
+      counter: {
+        happened: true,
+        counterPart: { id: "arm", name: "el brazo", damage: 1, weight: 1 },
+        counterDamage: 1,
+      },
+    });
+    damageHp.mockResolvedValue({ hp: 99 });
+
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(damageHp).toHaveBeenCalledWith(GROUP, ATTACKER, 1);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringMatching(/contraatacó[\s\S]*el brazo/),
+      [ATTACKER, VICTIM],
+    );
+  });
+
+  test("hit puede robar sin quitar vida", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: { hand: [] },
+        hp: 100,
+      });
+    findOrCreate.mockResolvedValue({ balance: 1000 });
+    resolveAttack.mockReturnValue({
+      kind: "hit",
+      stoleMoney: true,
+      stealAmount: 50,
+      dealtHp: false,
+      hitPart: null,
+      hitDamage: 0,
+    });
+    debit.mockResolvedValue({ balance: 950 });
+    credit.mockResolvedValue({ balance: 1050 });
+
+    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(debit).toHaveBeenCalledWith(GROUP, VICTIM, 50);
+    expect(credit).toHaveBeenCalledWith(GROUP, ATTACKER, 50);
+    expect(damageHp).not.toHaveBeenCalled();
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("Robó *50*");
+    expect(message).toContain("No logró quitar vida");
+  });
+});

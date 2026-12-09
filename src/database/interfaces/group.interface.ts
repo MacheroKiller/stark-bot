@@ -18,4 +18,5 @@ export interface Group {
   commandOverrides?: Record<string, CommandOverride>;
   lastResetAt?: Date;
   isAnnouncementOnly?: boolean;
+  casinoEnabled?: boolean; //Casino 
 }
