@@ -1,5 +1,9 @@
 import type { proto } from "baileys";
-import { resolveAttack } from "../../core/player/attack.engine";
+import {
+  resolveAttack as defaultResolveAttack,
+  type ResolveAttackInput,
+  type HitOutcome,
+} from "../../core/player/attack.engine";
 import { attackCooldown } from "../../core/player/attack.cooldown";
 import {
   applyGainMultiplier,
@@ -14,6 +18,8 @@ import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
+type ResolveAttackFn = (input: ResolveAttackInput) => HitOutcome;
+
 const USAGE = [
   "⚔️ *Attack usage*",
   "• `/attack @user` — attack with the sword in your hand",
@@ -27,6 +33,7 @@ export class AttackCommand implements CommandHandler {
   constructor(
     private readonly userService: UserService = new UserService(),
     private readonly walletService: WalletService = new WalletService(),
+    private readonly resolveAttack: ResolveAttackFn = defaultResolveAttack,
   ) {}
 
   async execute(
@@ -114,7 +121,7 @@ export class AttackCommand implements CommandHandler {
     );
 
     const popperActive = drugBuffs.has(groupSender, userSender, "attack_x5");
-    const outcome = resolveAttack({
+    const outcome = this.resolveAttack({
       attackerTier: weapon.tier,
       victimBalance: victimWallet.balance,
       defenderTier,

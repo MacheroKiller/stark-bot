@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { drugBuffs } from "../../core/player/drug-buffs";
 import type { UserService } from "../../database/services/UserService/user.service";
 import type { WalletService } from "../../database/services/WalletService/wallet.service";
 
@@ -22,10 +23,6 @@ mock.module("../../core/player/attack.cooldown", () => ({
   ATTACK_COOLDOWN_MS: 15_000,
 }));
 
-mock.module("../../core/player/attack.engine", () => ({
-  resolveAttack,
-}));
-
 const { AttackCommand } = await import("./attack.command");
 
 const GROUP = "123-456@g.us";
@@ -42,6 +39,14 @@ const fakeWalletService = {
   debit,
   credit,
 } as unknown as WalletService;
+
+function newCommand() {
+  return new AttackCommand(
+    fakeUserService,
+    fakeWalletService,
+    resolveAttack,
+  );
+}
 
 function msgWithMention(jid: string) {
   return {
@@ -66,10 +71,11 @@ describe("AttackCommand", () => {
     release.mockReset();
     resolveAttack.mockReset();
     tryAcquire.mockReturnValue(true);
+    drugBuffs.clear();
   });
 
   test("pide mención si falta target", async () => {
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute("/attack", GROUP, ATTACKER);
 
     expect(tryAcquire).not.toHaveBeenCalled();
@@ -80,7 +86,7 @@ describe("AttackCommand", () => {
   });
 
   test("rechaza autoataque", async () => {
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @me",
       GROUP,
@@ -101,7 +107,7 @@ describe("AttackCommand", () => {
       hp: 100,
     });
 
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @x",
       GROUP,
@@ -137,7 +143,7 @@ describe("AttackCommand", () => {
       counter: { happened: false, reason: "failed" },
     });
 
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @x",
       GROUP,
@@ -169,7 +175,7 @@ describe("AttackCommand", () => {
       counter: { happened: false, reason: "unarmed" },
     });
 
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @x",
       GROUP,
@@ -214,7 +220,7 @@ describe("AttackCommand", () => {
     });
     damageHp.mockResolvedValue({ hp: 99 });
 
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @x",
       GROUP,
@@ -254,7 +260,7 @@ describe("AttackCommand", () => {
     debit.mockResolvedValue({ balance: 950 });
     credit.mockResolvedValue({ balance: 1050 });
 
-    const command = new AttackCommand(fakeUserService, fakeWalletService);
+    const command = newCommand();
     await command.execute(
       "/attack @x",
       GROUP,
