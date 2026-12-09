@@ -18,5 +18,9 @@ export interface Group {
   commandOverrides?: Record<string, CommandOverride>;
   lastResetAt?: Date;
   isAnnouncementOnly?: boolean;
-  casinoEnabled?: boolean; //Casino 
+  casinoEnabled?: boolean; //Casino
+  /** JIDs whose messages the bot deletes in this group. */
+  mutedJids?: string[];
+  /** JIDs whose text the bot echoes with vowels replaced by i. */
+  mimickedJids?: string[];
 }

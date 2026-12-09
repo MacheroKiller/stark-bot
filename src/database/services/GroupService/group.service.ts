@@ -85,4 +85,44 @@ export class GroupService {
   isCasinoEnabled(group: Group | null | undefined): boolean {
     return group?.casinoEnabled === true;
   }
+
+  isMuted(group: Group | null | undefined, whatsappId: string): boolean {
+    return group?.mutedJids?.includes(whatsappId) === true;
+  }
+
+  isMimicked(group: Group | null | undefined, whatsappId: string): boolean {
+    return group?.mimickedJids?.includes(whatsappId) === true;
+  }
+
+  async addMuted(whatsappId: string, userJid: string) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $addToSet: { mutedJids: userJid } },
+      { returnDocument: "after" },
+    );
+  }
+
+  async removeMuted(whatsappId: string, userJid: string) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $pull: { mutedJids: userJid } },
+      { returnDocument: "after" },
+    );
+  }
+
+  async addMimicked(whatsappId: string, userJid: string) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $addToSet: { mimickedJids: userJid } },
+      { returnDocument: "after" },
+    );
+  }
+
+  async removeMimicked(whatsappId: string, userJid: string) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $pull: { mimickedJids: userJid } },
+      { returnDocument: "after" },
+    );
+  }
 }

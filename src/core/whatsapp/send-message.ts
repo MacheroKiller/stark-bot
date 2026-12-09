@@ -52,6 +52,37 @@ export async function sendMessageToGroup(
 }
 
 /**
+ * Deletes a group message for everyone (bot must be admin).
+ * Ensures `participant` is set when deleting another user's message.
+ */
+export async function deleteMessageInGroup(
+  groupJid: string,
+  key: WAMessageKey,
+  participantJid?: string,
+): Promise<void> {
+  socket = whatsappClient.getSocket();
+
+  if (!groupJid || !key?.id) {
+    logger.error("❌ Invalid groupJid or message key for delete");
+    return;
+  }
+
+  const deleteKey: WAMessageKey = {
+    remoteJid: key.remoteJid ?? groupJid,
+    fromMe: key.fromMe ?? false,
+    id: key.id,
+    participant: key.participant ?? participantJid,
+  };
+
+  try {
+    await socket.sendMessage(groupJid, { delete: deleteKey });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to delete message: ${message}`);
+  }
+}
+
+/**
  * Reacts to an existing message (e.g. ✅ / ❌ on a bet).
  */
 export async function reactToMessage(

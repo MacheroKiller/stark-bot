@@ -233,6 +233,59 @@ describe("GroupService.setCasinoEnabled", () => {
   });
 });
 
+describe("GroupService mute / mimic", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("addMuted uses $addToSet", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      whatsappId: "123-456@g.us",
+      mutedJids: ["u@lid"],
+    });
+
+    const service = new GroupService();
+    await service.addMuted("123-456@g.us", "u@lid");
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123-456@g.us" },
+      { $addToSet: { mutedJids: "u@lid" } },
+      { returnDocument: "after" },
+    );
+  });
+
+  test("removeMimicked uses $pull", async () => {
+    findOneAndUpdate.mockResolvedValue({
+      whatsappId: "123-456@g.us",
+      mimickedJids: [],
+    });
+
+    const service = new GroupService();
+    await service.removeMimicked("123-456@g.us", "u@lid");
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123-456@g.us" },
+      { $pull: { mimickedJids: "u@lid" } },
+      { returnDocument: "after" },
+    );
+  });
+
+  test("isMuted / isMimicked helpers", () => {
+    const service = new GroupService();
+    const group = {
+      whatsappId: "g",
+      name: "n",
+      status: "approved" as const,
+      mutedJids: ["a@lid"],
+      mimickedJids: ["b@lid"],
+    };
+    expect(service.isMuted(group, "a@lid")).toBe(true);
+    expect(service.isMuted(group, "b@lid")).toBe(false);
+    expect(service.isMimicked(group, "b@lid")).toBe(true);
+    expect(service.isMimicked(null, "b@lid")).toBe(false);
+  });
+});
+
 describe("GroupService.isCasinoEnabled", () => {
   const service = new GroupService();
 
