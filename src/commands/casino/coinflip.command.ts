@@ -6,8 +6,9 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "🪙 *Coinflip usage*",
-  "• `/coinflip rules` — game rules and commands",
+  "*Coinflip*",
+  "",
+  "`/coinflip rules` — reglas y comandos",
 ].join("\n");
 
 /**
@@ -27,7 +28,7 @@ export class CoinflipCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }

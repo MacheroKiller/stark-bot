@@ -9,6 +9,7 @@ const damageHp = mock();
 const findOrCreate = mock();
 const debit = mock();
 const credit = mock();
+const takeAllBalance = mock();
 const tryAcquire = mock();
 const remainingMs = mock();
 const release = mock();
@@ -38,6 +39,7 @@ const fakeWalletService = {
   findOrCreate,
   debit,
   credit,
+  takeAllBalance,
 } as unknown as WalletService;
 
 function newCommand() {
@@ -66,6 +68,7 @@ describe("AttackCommand", () => {
     findOrCreate.mockReset();
     debit.mockReset();
     credit.mockReset();
+    takeAllBalance.mockReset();
     tryAcquire.mockReset();
     remainingMs.mockReset();
     release.mockReset();
@@ -236,7 +239,7 @@ describe("AttackCommand", () => {
     );
   });
 
-  test("hit puede robar sin quitar vida", async () => {
+  test("hit puede robar y quitar vida", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
@@ -253,12 +256,13 @@ describe("AttackCommand", () => {
       kind: "hit",
       stoleMoney: true,
       stealAmount: 50,
-      dealtHp: false,
-      hitPart: null,
-      hitDamage: 0,
+      dealtHp: true,
+      hitPart: { id: "arm", name: "el brazo", damage: 1, weight: 1 },
+      hitDamage: 1,
     });
     debit.mockResolvedValue({ balance: 950 });
     credit.mockResolvedValue({ balance: 1050 });
+    damageHp.mockResolvedValue({ hp: 99 });
 
     const command = newCommand();
     await command.execute(
@@ -270,9 +274,129 @@ describe("AttackCommand", () => {
 
     expect(debit).toHaveBeenCalledWith(GROUP, VICTIM, 50);
     expect(credit).toHaveBeenCalledWith(GROUP, ATTACKER, 50);
-    expect(damageHp).not.toHaveBeenCalled();
+    expect(damageHp).toHaveBeenCalledWith(GROUP, VICTIM, 1);
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
-    expect(message).toContain("Robó *50*");
-    expect(message).toContain("No logró quitar vida");
+    expect(message).toContain("Robó *$ 50*");
+    expect(message).toContain("el brazo");
+    expect(takeAllBalance).not.toHaveBeenCalled();
+  });
+
+  test("si deja sin vida roba todo el dinero", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: { hand: [] },
+        hp: 1,
+      });
+    findOrCreate.mockResolvedValue({ balance: 1000 });
+    resolveAttack.mockReturnValue({
+      kind: "hit",
+      stoleMoney: true,
+      stealAmount: 50,
+      dealtHp: true,
+      hitPart: { id: "arm", name: "el brazo", damage: 1, weight: 1 },
+      hitDamage: 1,
+    });
+    damageHp.mockResolvedValue({ hp: 0 });
+    takeAllBalance.mockResolvedValue(1000);
+    credit.mockResolvedValue({ balance: 2000 });
+
+    const command = newCommand();
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(damageHp).toHaveBeenCalledWith(GROUP, VICTIM, 1);
+    expect(takeAllBalance).toHaveBeenCalledWith(GROUP, VICTIM);
+    expect(credit).toHaveBeenCalledWith(GROUP, ATTACKER, 1000);
+    expect(debit).not.toHaveBeenCalled();
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("Robó todo el dinero: *$ 1.000*");
+    expect(message).toContain("quedó sin vida");
+    expect(message).toContain("siguiente día");
+  });
+
+  test("no ataca a quien está sin vida", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 100,
+      })
+      .mockResolvedValueOnce({
+        inventory: { hand: [] },
+        hp: 0,
+      });
+
+    const command = newCommand();
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(resolveAttack).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledWith(GROUP, ATTACKER);
+    expect(sendMessageToGroup).toHaveBeenCalledWith(
+      GROUP,
+      expect.stringContaining("está sin vida"),
+      [ATTACKER, VICTIM],
+    );
+  });
+
+  test("contraataque que deja sin vida roba todo el dinero del atacante", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+        },
+        hp: 1,
+      })
+      .mockResolvedValueOnce({
+        inventory: {
+          hand: [{
+            id: "la-espada-del-infinito-sword-of-a-thousand-truths",
+            name: "La Espada del Infinito / Sword of a Thousand Truths",
+          }],
+        },
+        hp: 100,
+      });
+    findOrCreate.mockResolvedValue({ balance: 500 });
+    resolveAttack.mockReturnValue({
+      kind: "miss",
+      counter: {
+        happened: true,
+        counterPart: { id: "arm", name: "el brazo", damage: 1, weight: 1 },
+        counterDamage: 1,
+      },
+    });
+    damageHp.mockResolvedValue({ hp: 0 });
+    takeAllBalance.mockResolvedValue(800);
+    credit.mockResolvedValue({ balance: 1300 });
+
+    const command = newCommand();
+    await command.execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(damageHp).toHaveBeenCalledWith(GROUP, ATTACKER, 1);
+    expect(takeAllBalance).toHaveBeenCalledWith(GROUP, ATTACKER);
+    expect(credit).toHaveBeenCalledWith(GROUP, VICTIM, 800);
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("Robó todo el dinero: *$ 800*");
+    expect(message).toContain("quedó sin vida");
   });
 });

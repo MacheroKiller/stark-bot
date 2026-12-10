@@ -3,6 +3,8 @@
  * Stored in inventory.drugs; active effects live in {@link drugBuffs}.
  */
 
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
+
 export type DrugEffect = "gain_x2" | "untouchable" | "attack_x5" | "keep_stake";
 
 export interface Drug {
@@ -19,22 +21,31 @@ export interface Drug {
 export const DRUG_BUFF_DURATION_MS = 2 * 60 * 1000;
 
 /** Chance Happy Brownies returns a lost casino stake. */
-export const HAPPY_BROWNIE_STAKE_SAVE_CHANCE = 0.05;
+export const HAPPY_BROWNIE_STAKE_SAVE_CHANCE = 0.15;
+
+/** Perico bonus on a gain, before the cap. */
+export const PERICO_GAIN_BONUS_RATE = 0.5;
+/** Maximum extra cash Perico can add to a single gain. */
+export const PERICO_GAIN_BONUS_CAP = 10_000;
+/** Extra hit chance from Popper, in absolute points. */
+export const POPPER_HIT_BONUS = 0.25;
+/** Popper cannot push hit chance above this. */
+export const POPPER_HIT_CAP = 0.95;
 
 export const DRUGS: readonly Drug[] = [
   {
     id: "perico",
     name: "Perico",
     effect: "gain_x2",
-    price: 200_000,
+    price: 5_000,
     durationMs: DRUG_BUFF_DURATION_MS,
-    description: "x2 ganancias (casino, payday, robos) por 2 min.",
+    description: "+50% de ganancias (casino, payday, robos) por 2 min. Bono máximo 10,000.",
   },
   {
     id: "tusi",
     name: "Tusi",
     effect: "untouchable",
-    price: 500_000,
+    price: 4_000,
     durationMs: DRUG_BUFF_DURATION_MS,
     description: "Inmune a ataques y venganza del casino por 2 min.",
   },
@@ -42,17 +53,17 @@ export const DRUGS: readonly Drug[] = [
     id: "popper",
     name: "Popper",
     effect: "attack_x5",
-    price: 350_000,
+    price: 3_000,
     durationMs: DRUG_BUFF_DURATION_MS,
-    description: "x5 probabilidad de acierto al atacar por 2 min.",
+    description: "+25 puntos de acierto al atacar por 2 min. Tope 95%.",
   },
   {
     id: "happy-brownies",
     name: "Happy Brownies",
     effect: "keep_stake",
-    price: 2_000,
+    price: 500,
     durationMs: 60_000,
-    description: "5% de chance de conservar la apuesta si pierdes. 1 min.",
+    description: "15% de chance de conservar la apuesta si pierdes. 1 min.",
   },
 ] as const;
 
@@ -67,7 +78,7 @@ export function getDrugByIndex(index: number): Drug | undefined {
 }
 
 export function formatDrugPrice(price: number): string {
-  return price.toLocaleString("en-US");
+  return formatCopCurrency(price);
 }
 
 export function formatDrugDuration(durationMs: number): string {

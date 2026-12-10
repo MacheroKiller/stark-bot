@@ -268,6 +268,32 @@ export class WalletService {
   }
 
   /**
+   * Moves the whole balance out of a wallet.
+   * @returns Amount taken (0 if the wallet was empty).
+   */
+  async takeAllBalance(
+    groupWhatsappId: string,
+    whatsappId: string,
+  ): Promise<number> {
+    await this.findOrCreate(groupWhatsappId, whatsappId);
+
+    const before = await getWalletCollection().findOneAndUpdate(
+      {
+        groupWhatsappId,
+        whatsappId,
+        balance: { $gt: 0 },
+      },
+      {
+        $set: { balance: 0, updatedAt: new Date() },
+      },
+      { returnDocument: "before" },
+    );
+
+    if (!before || before.balance <= 0) return 0;
+    return before.balance;
+  }
+
+  /**
    * Removes funds only if the wallet has enough balance.
    * @returns Updated wallet, or `null` if balance would go below 0.
    */

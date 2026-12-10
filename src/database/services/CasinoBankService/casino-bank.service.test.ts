@@ -15,7 +15,12 @@ const { CasinoBankService, CASINO_BANK_ID } = await import(
 const emptyBank = {
   _id: CASINO_BANK_ID,
   balance: 0,
-  games: { sicBo: { net: 0 }, roulette: { net: 0 }, coinflip: { net: 0 } },
+  games: {
+    sicBo: { net: 0 },
+    roulette: { net: 0 },
+    coinflip: { net: 0 },
+    blackjack: { net: 0 },
+  },
 };
 
 describe("CasinoBankService.getOrCreate", () => {
@@ -39,6 +44,7 @@ describe("CasinoBankService.getOrCreate", () => {
             sicBo: { net: 0 },
             roulette: { net: 0 },
             coinflip: { net: 0 },
+            blackjack: { net: 0 },
           },
         }),
       }),
@@ -50,11 +56,16 @@ describe("CasinoBankService.getOrCreate", () => {
     const legacyBank = {
       _id: CASINO_BANK_ID,
       balance: 10,
-      games: { sicBo: { net: 10 }, coinflip: { net: 0 } },
+      games: { sicBo: { net: 10 }, coinflip: { net: 0 }, blackjack: { net: 0 } },
     };
     const migrated = {
       ...legacyBank,
-      games: { sicBo: { net: 10 }, roulette: { net: 0 }, coinflip: { net: 0 } },
+      games: {
+        sicBo: { net: 10 },
+        roulette: { net: 0 },
+        coinflip: { net: 0 },
+        blackjack: { net: 0 },
+      },
     };
 
     findOneAndUpdate
@@ -101,6 +112,7 @@ describe("CasinoBankService.resetWithCapital", () => {
             sicBo: { net: 0 },
             roulette: { net: 0 },
             coinflip: { net: 0 },
+            blackjack: { net: 0 },
           },
         }),
       }),
@@ -120,7 +132,12 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
       .mockResolvedValueOnce({
         ...emptyBank,
         balance: 50,
-        games: { sicBo: { net: 50 }, roulette: { net: 0 }, coinflip: { net: 0 } },
+        games: {
+          sicBo: { net: 50 },
+          roulette: { net: 0 },
+          coinflip: { net: 0 },
+          blackjack: { net: 0 },
+        },
       });
 
     const service = new CasinoBankService();
@@ -142,7 +159,12 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
       .mockResolvedValueOnce({
         ...emptyBank,
         balance: 25,
-        games: { sicBo: { net: 0 }, roulette: { net: 25 }, coinflip: { net: 0 } },
+        games: {
+          sicBo: { net: 0 },
+          roulette: { net: 25 },
+          coinflip: { net: 0 },
+          blackjack: { net: 0 },
+        },
       });
 
     const service = new CasinoBankService();
@@ -168,6 +190,7 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
           sicBo: { net: 0 },
           roulette: { net: 0 },
           coinflip: { net: 15 },
+          blackjack: { net: 0 },
         },
       });
 
@@ -194,6 +217,7 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
           sicBo: { net: -100 },
           roulette: { net: 0 },
           coinflip: { net: 0 },
+          blackjack: { net: 0 },
         },
       });
 

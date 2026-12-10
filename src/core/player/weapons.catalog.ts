@@ -1,8 +1,10 @@
 /**
  * Top 100 pop-culture weapons by tier.
- * Prices are tuned so join bonus (1000) cannot buy even tier-1 junk;
- * top swords require long-term play / casino.
+ * Shop prices come from {@link TIER_PRICE_RANGE}, interpolated by position in the tier.
+ * Buying any weapon of tier N unlocks tier N+1.
  */
+
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 
 export type WeaponTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
@@ -15,7 +17,7 @@ export interface Weapon {
   description: string;
 }
 
-export const WEAPONS: readonly Weapon[] = [
+const WEAPON_DEFS: readonly Weapon[] = [
   // --- Nivel 1: Basura absoluta (Armas de broma o humillación) ---
   {
     id: "la-chancla-de-mama-cultura-pop-memes",
@@ -735,7 +737,53 @@ export const WEAPONS: readonly Weapon[] = [
     price: 50_000_000_000,
     description: "Una espada tan absurdamente poderosa que rompe las reglas del propio juego, drena toda la energía del rival al instante y vuelve inútil cualquier defensa existente. Es literalmente hacer trampa dentro del universo.",
   },
-] as const;
+];
+
+/** Price band for each tier. Position 0 is the cheapest weapon of the tier. */
+export const TIER_PRICE_RANGE: Record<WeaponTier, { min: number; max: number }> =
+  {
+    1: { min: 700, max: 1_600 },
+    2: { min: 2_800, max: 4_800 },
+    3: { min: 6_500, max: 11_000 },
+    4: { min: 14_000, max: 24_000 },
+    5: { min: 30_000, max: 52_000 },
+    6: { min: 65_000, max: 110_000 },
+    7: { min: 140_000, max: 240_000 },
+    8: { min: 300_000, max: 520_000 },
+    9: { min: 650_000, max: 1_150_000 },
+    10: { min: 1_500_000, max: 2_800_000 },
+  };
+
+function priceForTierPosition(
+  tier: WeaponTier,
+  indexInTier: number,
+  countInTier: number,
+): number {
+  const range = TIER_PRICE_RANGE[tier];
+  if (countInTier <= 1) return range.min;
+  const t = indexInTier / (countInTier - 1);
+  return Math.round(range.min + (range.max - range.min) * t);
+}
+
+export const WEAPONS: readonly Weapon[] = (() => {
+  const counts = new Map<WeaponTier, number>();
+  const seen = new Map<WeaponTier, number>();
+  for (const weapon of WEAPON_DEFS) {
+    counts.set(weapon.tier, (counts.get(weapon.tier) ?? 0) + 1);
+  }
+  return WEAPON_DEFS.map((weapon) => {
+    const index = seen.get(weapon.tier) ?? 0;
+    seen.set(weapon.tier, index + 1);
+    return {
+      ...weapon,
+      price: priceForTierPosition(
+        weapon.tier,
+        index,
+        counts.get(weapon.tier) ?? 1,
+      ),
+    };
+  });
+})();
 
 export function getWeaponById(id: string): Weapon | undefined {
   return WEAPONS.find((weapon) => weapon.id === id);
@@ -749,28 +797,57 @@ export function getWeaponCatalogIndex(id: string): number {
   return WEAPONS.findIndex((weapon) => weapon.id === id);
 }
 
+export function getMaxOwnedTier(ownedWeaponIds: readonly string[]): number {
+  const owned = new Set(ownedWeaponIds);
+  let max = 0;
+  for (const weapon of WEAPONS) {
+    if (owned.has(weapon.id) && weapon.tier > max) max = weapon.tier;
+  }
+  return max;
+}
+
+/** Highest tier the player may buy. Tier 1 is always open; owning tier N opens N+1. */
+export function getHighestUnlockedTier(
+  ownedWeaponIds: readonly string[],
+): WeaponTier {
+  const unlocked = Math.min(10, Math.max(1, getMaxOwnedTier(ownedWeaponIds) + 1));
+  return unlocked as WeaponTier;
+}
+
 /**
- * Next weapon the player may buy in catalog order, or `null` if all are owned.
+ * Next affordable unlock hint: first unowned weapon the player may buy,
+ * or `null` if every weapon is owned.
  */
 export function getNextUnlockableWeapon(
   ownedWeaponIds: readonly string[],
 ): Weapon | null {
   const owned = new Set(ownedWeaponIds);
   for (const weapon of WEAPONS) {
-    if (!owned.has(weapon.id)) return weapon;
+    if (!owned.has(weapon.id) && canBuyWeapon(ownedWeaponIds, weapon.id)) {
+      return weapon;
+    }
   }
   return null;
 }
 
-/** True only if this is exactly the next weapon in progressive unlock order. */
+export function ownsWeapon(
+  ownedWeaponIds: readonly string[],
+  weaponId: string,
+): boolean {
+  return ownedWeaponIds.includes(weaponId);
+}
+
+/** Unowned weapons of the current max tier or the next unlocked tier. */
 export function canBuyWeapon(
   ownedWeaponIds: readonly string[],
   weaponId: string,
 ): boolean {
-  const next = getNextUnlockableWeapon(ownedWeaponIds);
-  return next?.id === weaponId;
+  const weapon = getWeaponById(weaponId);
+  if (!weapon) return false;
+  if (ownsWeapon(ownedWeaponIds, weaponId)) return false;
+  return weapon.tier <= getHighestUnlockedTier(ownedWeaponIds);
 }
 
 export function formatWeaponPrice(price: number): string {
-  return price.toLocaleString("en-US");
+  return formatCopCurrency(price);
 }

@@ -22,7 +22,7 @@ describe("PlayerCommand", () => {
 
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringMatching(/Player[\s\S]*\/hp me[\s\S]*\/player help/),
+      expect.stringMatching(/Jugador[\s\S]*\/hp me[\s\S]*\/help player/),
     );
   });
 
@@ -42,7 +42,7 @@ describe("PlayerCommand", () => {
 
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       SENDER,
-      expect.stringContaining("only works inside a group"),
+      expect.stringContaining("solo funciona en un grupo"),
     );
   });
 });

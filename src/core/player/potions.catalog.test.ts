@@ -10,13 +10,15 @@ describe("potions catalog", () => {
     expect(POTIONS).toHaveLength(5);
   });
 
-  test("la más fuerte cura un corazón (10 HP)", () => {
-    expect(Math.max(...POTIONS.map((p) => p.heal))).toBe(10);
-    expect(getPotionById("smirnoff-tamarindo")?.heal).toBe(10);
+  test("la más fuerte cura la vida completa", () => {
+    expect(Math.max(...POTIONS.map((p) => p.heal))).toBe(100);
+    expect(getPotionById("smirnoff-tamarindo")?.heal).toBe(100);
+    expect(getPotionById("jugo-hit")?.heal).toBe(5);
   });
 
-  test("la más cara cuesta 150000", () => {
-    expect(Math.max(...POTIONS.map((p) => p.price))).toBe(150_000);
+  test("la más cara cuesta 7000", () => {
+    expect(Math.max(...POTIONS.map((p) => p.price))).toBe(7_000);
+    expect(getPotionById("jugo-hit")?.price).toBe(150);
   });
 
   test("getPotionByIndex es 1-based", () => {

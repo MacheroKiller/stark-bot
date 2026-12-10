@@ -2,6 +2,8 @@
  * Shop liquors that heal HP. Kept separate from the weapon hand slot.
  */
 
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
+
 export interface Potion {
   id: string;
   name: string;
@@ -15,37 +17,37 @@ export const POTIONS: readonly Potion[] = [
   {
     id: "jugo-hit",
     name: "Jugo Hit",
-    heal: 0.1,
-    price: 500,
-    description: "Un trago rápido. Cura lo de un dedo.",
+    heal: 5,
+    price: 150,
+    description: "Un trago rápido. Recupera medio corazón.",
   },
   {
     id: "ron-medellin",
     name: "Ron Medellín",
-    heal: 0.5,
-    price: 2_000,
-    description: "Endulza el golpe. Media mano de vida.",
+    heal: 10,
+    price: 400,
+    description: "Endulza el golpe. Recupera un corazón.",
   },
   {
     id: "aguardiente-antioqueno",
     name: "Aguardiente Antioqueño",
-    heal: 1,
-    price: 8_000,
-    description: "Pega fuerte. Recupera 1 HP.",
+    heal: 25,
+    price: 1_200,
+    description: "Pega fuerte. Recupera dos corazones y medio.",
   },
   {
     id: "whisky-buchanans",
     name: "Whisky Buchanan's",
-    heal: 5,
-    price: 40_000,
-    description: "Media dosis de lujo. Medio corazón.",
+    heal: 50,
+    price: 3_000,
+    description: "Dosis de lujo. Recupera cinco corazones.",
   },
   {
     id: "smirnoff-tamarindo",
     name: "Smirnoff de tamarindo",
-    heal: 10,
-    price: 150_000,
-    description: "La más cara. Cura un corazón completo.",
+    heal: 100,
+    price: 7_000,
+    description: "La más cara. Recupera la vida completa.",
   },
 ] as const;
 
@@ -60,10 +62,18 @@ export function getPotionByIndex(index: number): Potion | undefined {
 }
 
 export function formatPotionPrice(price: number): string {
-  return price.toLocaleString("en-US");
+  return formatCopCurrency(price);
 }
 
 export function formatPotionHeal(heal: number): string {
-  if (heal === 10) return "10 HP (1 corazón)";
+  if (heal >= 100) return "100 HP (vida completa)";
+  const hearts = heal / 10;
+  if (Number.isInteger(hearts) && hearts >= 1) {
+    return `${heal} HP (${hearts} ${hearts === 1 ? "corazón" : "corazones"})`;
+  }
+  if (hearts > 0) {
+    const label = hearts === 0.5 ? "medio corazón" : `${hearts} corazones`;
+    return `${heal} HP (${label})`;
+  }
   return `${heal} HP`;
 }

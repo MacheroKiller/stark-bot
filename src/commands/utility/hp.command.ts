@@ -7,10 +7,12 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "❤️ *HP usage*",
-  "• `/hp me` — your HP",
-  "• `/hp @user` — another player's HP",
-  "• `/player help` — player commands menu",
+  "*Vida*",
+  "",
+  "`/hp me` — tu vida",
+  "`/hp @user` — vida de otro jugador",
+  "",
+  "Más ayuda: `/help player`",
 ].join("\n");
 
 const HEART_SLOTS = 10;
@@ -42,7 +44,7 @@ export class HpCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -66,9 +68,16 @@ export class HpCommand implements CommandHandler {
       targetJid,
     );
 
+    const regenNote =
+      player.hpRegenUntil &&
+      new Date(player.hpRegenUntil).getTime() > Date.now() &&
+      player.hp < DEFAULT_PLAYER_HP
+        ? "\nLa vida se regenera hasta el siguiente día."
+        : "";
+
     await sendMessageToGroup(
       groupSender,
-      `@${removeLidSuffix(targetJid)}\n${formatHpHearts(player.hp)}`,
+      `@${removeLidSuffix(targetJid)}\n${formatHpHearts(player.hp)}${regenNote}`,
       [targetJid],
     );
   }

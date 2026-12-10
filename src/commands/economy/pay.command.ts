@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
@@ -6,9 +7,12 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "💰 *Usage:*",
-  "• `/pay @user <amount>`",
-  "• `/pay me <amount>`",
+  "*Pago*",
+  "",
+  "`/pay @user <amount>` — acreditar saldo",
+  "`/pay me <amount>` — acreditarte saldo",
+  "",
+  "Más ayuda: `/help owner`",
 ].join("\n");
 
 export class PayCommand implements CommandHandler {
@@ -28,7 +32,7 @@ export class PayCommand implements CommandHandler {
     if (!isGroupJid(groupJid)) {
       await sendMessageToGroup(
         groupJid,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -65,7 +69,7 @@ export class PayCommand implements CommandHandler {
 
     await sendMessageToGroup(
       groupJid,
-      `💰 Paid @${removeLidSuffix(targetJid)} *${amount}*. New balance: *${wallet.balance}*.`,
+      `💰 Paid @${removeLidSuffix(targetJid)} *${formatCopCurrency(amount)}*. New balance: *${formatCopCurrency(wallet.balance)}*.`,
       [targetJid],
     );
   }

@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
   resolveAttack as defaultResolveAttack,
   type ResolveAttackInput,
@@ -10,7 +11,10 @@ import {
   drugBuffs,
 } from "../../core/player/drug-buffs";
 import { formatHpHearts } from "./hp.command";
-import { getWeaponById } from "../../core/player/weapons.catalog";
+import {
+  getWeaponById,
+  getWeaponCatalogIndex,
+} from "../../core/player/weapons.catalog";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
@@ -21,9 +25,11 @@ import type { CommandHandler } from "../command.interface";
 type ResolveAttackFn = (input: ResolveAttackInput) => HitOutcome;
 
 const USAGE = [
-  "⚔️ *Attack usage*",
-  "• `/attack @user` — attack with the sword in your hand",
-  "• `/shop buy sword <nivel> <n>` — buy a sword first",
+  "*Ataque*",
+  "",
+  "`/attack @user` — atacar con la espada en la mano",
+  "",
+  "Más ayuda: `/help player`",
 ].join("\n");
 
 export class AttackCommand implements CommandHandler {
@@ -45,7 +51,7 @@ export class AttackCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -92,6 +98,17 @@ export class AttackCommand implements CommandHandler {
       groupSender,
       userSender,
     );
+
+    if (attacker.hp <= 0) {
+      attackCooldown.release(groupSender, userSender);
+      await sendMessageToGroup(
+        groupSender,
+        `💀 @${removeLidSuffix(userSender)} está sin vida. Se regenera hasta el siguiente día.`,
+        [userSender],
+      );
+      return;
+    }
+
     const handItem = attacker.inventory.hand[0];
     const weapon = handItem ? getWeaponById(handItem.id) : undefined;
 
@@ -99,7 +116,7 @@ export class AttackCommand implements CommandHandler {
       attackCooldown.release(groupSender, userSender);
       await sendMessageToGroup(
         groupSender,
-        `⚔️ @${removeLidSuffix(userSender)} no tiene una espada en la mano. Compra una con \`/shop buy sword <nivel> <n>\`.`,
+        `⚔️ @${removeLidSuffix(userSender)} no tiene una espada en la mano. Compra una con \`/shop buy sword <tier> <n>\`.`,
         [userSender],
       );
       return;
@@ -109,6 +126,16 @@ export class AttackCommand implements CommandHandler {
       groupSender,
       targetJid,
     );
+
+    if (victim.hp <= 0) {
+      attackCooldown.release(groupSender, userSender);
+      await sendMessageToGroup(
+        groupSender,
+        `💀 @${removeLidSuffix(targetJid)} está sin vida. Se regenera hasta el siguiente día.`,
+        [userSender, targetJid],
+      );
+      return;
+    }
     const victimHand = victim.inventory.hand[0];
     const defenderWeapon = victimHand
       ? getWeaponById(victimHand.id)
@@ -123,9 +150,14 @@ export class AttackCommand implements CommandHandler {
     const popperActive = drugBuffs.has(groupSender, userSender, "attack_x5");
     const outcome = this.resolveAttack({
       attackerTier: weapon.tier,
+      attackerIndex: getWeaponCatalogIndex(weapon.id),
       victimBalance: victimWallet.balance,
       defenderTier,
-      hitSuccessMultiplier: popperActive ? 5 : 1,
+      defenderIndex: defenderWeapon
+        ? getWeaponCatalogIndex(defenderWeapon.id)
+        : null,
+      hitSuccessBonus: popperActive ? 0.25 : 0,
+      hitSuccessCap: popperActive ? 0.95 : 1,
     });
 
     const attackerTag = `@${removeLidSuffix(userSender)}`;
@@ -160,13 +192,31 @@ export class AttackCommand implements CommandHandler {
         outcome.counter.counterDamage,
       );
       const defName = defenderWeapon?.name ?? "su arma";
+      const knockedOut = damaged.hp <= 0 && attacker.hp > 0;
 
       lines.push(
         `💥 ${victimTag} contraatacó con *${defName}* en *${outcome.counter.counterPart.name}* (−${outcome.counter.counterDamage} HP).`,
+      );
+
+      if (knockedOut) {
+        await this.appendFullSteal(
+          lines,
+          groupSender,
+          userSender,
+          targetJid,
+        );
+      }
+
+      lines.push(
         "",
         `${attackerTag}`,
         formatHpHearts(damaged.hp),
       );
+      if (knockedOut) {
+        lines.push(
+          `💀 ${attackerTag} quedó sin vida. Se regenera hasta el siguiente día.`,
+        );
+      }
 
       await sendMessageToGroup(groupSender, lines.join("\n"), mentions);
       return;
@@ -176,7 +226,24 @@ export class AttackCommand implements CommandHandler {
       `⚔️ ${attackerTag} atacó a ${victimTag} con *${weapon.name}*!`,
     ];
 
-    if (outcome.stoleMoney && outcome.stealAmount > 0) {
+    const damaged =
+      outcome.dealtHp && outcome.hitPart
+        ? await this.userService.damageHp(
+            groupSender,
+            targetJid,
+            outcome.hitDamage,
+          )
+        : null;
+    const knockedOut = Boolean(damaged && damaged.hp <= 0 && victim.hp > 0);
+
+    if (knockedOut) {
+      await this.appendFullSteal(
+        lines,
+        groupSender,
+        targetJid,
+        userSender,
+      );
+    } else if (outcome.stoleMoney && outcome.stealAmount > 0) {
       const debited = await this.walletService.debit(
         groupSender,
         targetJid,
@@ -192,8 +259,8 @@ export class AttackCommand implements CommandHandler {
         );
         lines.push(
           perico
-            ? `💰 Robó *${outcome.stealAmount}* → *${gain}* con Perico (balance: *${credited.balance}*).`
-            : `💰 Robó *${outcome.stealAmount}* (balance atacante: *${credited.balance}*).`,
+            ? `💰 Robó *${formatCopCurrency(outcome.stealAmount)}* → *${formatCopCurrency(gain)}* con Perico (balance: *${formatCopCurrency(credited.balance)}*).`
+            : `💰 Robó *${formatCopCurrency(outcome.stealAmount)}* (balance atacante: *${formatCopCurrency(credited.balance)}*).`,
         );
       } else {
         lines.push("💰 Intentó robar, pero la víctima no tenía fondos.");
@@ -202,22 +269,44 @@ export class AttackCommand implements CommandHandler {
       lines.push("💰 No logró robar dinero.");
     }
 
-    if (outcome.dealtHp && outcome.hitPart) {
-      const damaged = await this.userService.damageHp(
-        groupSender,
-        targetJid,
-        outcome.hitDamage,
-      );
+    if (damaged && outcome.hitPart) {
       lines.push(
         `🩸 Golpe en *${outcome.hitPart.name}* (−${outcome.hitDamage} HP).`,
         "",
         `${victimTag}`,
         formatHpHearts(damaged.hp),
       );
+      if (knockedOut) {
+        lines.push(
+          `💀 ${victimTag} quedó sin vida. Se regenera hasta el siguiente día.`,
+        );
+      }
     } else {
       lines.push("🩸 No logró quitar vida.");
     }
 
     await sendMessageToGroup(groupSender, lines.join("\n"), mentions);
+  }
+
+  private async appendFullSteal(
+    lines: string[],
+    groupSender: string,
+    fromJid: string,
+    toJid: string,
+  ): Promise<void> {
+    const stolen = await this.walletService.takeAllBalance(groupSender, fromJid);
+    if (stolen <= 0) {
+      lines.push("💰 Quedó sin vida y no tenía dinero para robar.");
+      return;
+    }
+
+    const perico = drugBuffs.has(groupSender, toJid, "gain_x2");
+    const gain = applyGainMultiplier(stolen, perico);
+    const credited = await this.walletService.credit(groupSender, toJid, gain);
+    lines.push(
+      perico
+        ? `💰 Robó todo el dinero: *${formatCopCurrency(stolen)}* → *${formatCopCurrency(gain)}* con Perico (balance: *${formatCopCurrency(credited.balance)}*).`
+        : `💰 Robó todo el dinero: *${formatCopCurrency(stolen)}* (balance: *${formatCopCurrency(credited.balance)}*).`,
+    );
   }
 }

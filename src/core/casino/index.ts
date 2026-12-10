@@ -4,6 +4,7 @@
  */
 
 export * from "./casino.menu";
+export * from "./blackjack";
 export * from "./roulette";
 // Sic Bo / coinflip: avoid star-export name clashes with roulette payouts & bets.
 export {

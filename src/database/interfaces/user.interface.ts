@@ -32,6 +32,12 @@ export interface User {
   totalMessagesSent: number;
   /** Current hit points. Defaults to {@link DEFAULT_PLAYER_HP}. */
   hp: number;
+  /** When a knockout regen finishes (start of the next America/Bogota day). */
+  hpRegenUntil?: Date | null;
+  /** When the current regen segment started. */
+  hpRegenFrom?: Date | null;
+  /** HP at the start of the current regen segment. */
+  hpRegenStartHp?: number | null;
   /** Player inventory. Starts with an empty hand and potion bag. */
   inventory: UserInventory;
   /**

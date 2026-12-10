@@ -25,6 +25,8 @@ export enum Commands {
   R = "/r",
   COINFLIP = "/coinflip",
   CF = "/cf",
+  BJ = "/bj",
+  BLACKJACK = "/blackjack",
   PAY = "/pay",
   BALANCE = "/balance",
   PAYDAY = "/payday",

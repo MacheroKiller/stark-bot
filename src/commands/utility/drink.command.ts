@@ -15,10 +15,12 @@ import type { CommandHandler } from "../command.interface";
 import { formatHpHearts } from "./hp.command";
 
 const USAGE = [
-  "🍺 *Drink usage*",
-  "• `/drink <1-5>` — beber un licor de tu bolsa",
-  "• `/shop drink` — ver licores y precios",
-  "• `/shop buy drink <1-5>` — comprar",
+  "*Bebidas*",
+  "",
+  "`/drink <1-5>` — beber un licor de tu bolsa",
+  "`/shop drink` — ver licores",
+  "",
+  "Más ayuda: `/help shop`",
 ].join("\n");
 
 export class DrinkCommand implements CommandHandler {
@@ -36,7 +38,7 @@ export class DrinkCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }

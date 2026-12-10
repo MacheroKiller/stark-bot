@@ -72,7 +72,7 @@ describe("ShopCommand", () => {
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
       expect.stringMatching(
-        /Shop[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury/,
+        /Tienda[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury/,
       ),
     );
   });
@@ -84,7 +84,7 @@ describe("ShopCommand", () => {
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(message).toContain("Jugo Hit");
     expect(message).toContain("Smirnoff de tamarindo");
-    expect(message).toContain("150,000");
+    expect(message).toContain("$ 7.000");
   });
 
   test("/shop buy drink compra licor", async () => {
@@ -93,7 +93,7 @@ describe("ShopCommand", () => {
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy drink 1", GROUP, SENDER);
 
-    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 500);
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 150);
     expect(addPotion).toHaveBeenCalledWith(GROUP, SENDER, "jugo-hit", 1);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
@@ -107,7 +107,7 @@ describe("ShopCommand", () => {
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy drink 5", GROUP, SENDER);
 
-    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 150_000);
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 7_000);
     expect(addPotion).not.toHaveBeenCalled();
   });
 
@@ -120,8 +120,8 @@ describe("ShopCommand", () => {
     expect(message).toContain("Tusi");
     expect(message).toContain("Popper");
     expect(message).toContain("Happy Brownies");
-    expect(message).toContain("2,000");
-    expect(message).toContain("500,000");
+    expect(message).toContain("$ 500");
+    expect(message).toContain("$ 5.000");
   });
 
   test("/shop buy drug compra droga", async () => {
@@ -130,7 +130,7 @@ describe("ShopCommand", () => {
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy drug 1", GROUP, SENDER);
 
-    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 200_000);
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 5_000);
     expect(addDrug).toHaveBeenCalledWith(GROUP, SENDER, "perico", 1);
   });
 
@@ -141,7 +141,7 @@ describe("ShopCommand", () => {
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(message).toContain("Nivel 1");
     expect(message).toContain("La chancla de mamá");
-    expect(message).toContain("2,500");
+    expect(message).toContain("$ 700");
   });
 
   test("/shop buy sword compra y pone en la mano", async () => {
@@ -156,15 +156,26 @@ describe("ShopCommand", () => {
     });
   });
 
-  test("/shop buy sword rechaza saltarse el orden", async () => {
+  test("/shop buy sword permite otra arma del nivel 1", async () => {
+    debit.mockResolvedValue({ balance: 5000 });
+    setHandWeapon.mockResolvedValue({});
     findOrCreatePlayer.mockResolvedValue({ ownedWeaponIds: [] });
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy sword 1 2", GROUP, SENDER);
 
+    expect(debit).toHaveBeenCalled();
+    expect(setHandWeapon).toHaveBeenCalled();
+  });
+
+  test("/shop buy sword rechaza un nivel todavía bloqueado", async () => {
+    findOrCreatePlayer.mockResolvedValue({ ownedWeaponIds: [] });
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop buy sword 2 1", GROUP, SENDER);
+
     expect(debit).not.toHaveBeenCalled();
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringMatching(/no puede saltarse[\s\S]*chancla/),
+      expect.stringMatching(/Desbloquea el nivel 2[\s\S]*nivel 1/),
       [SENDER],
     );
   });

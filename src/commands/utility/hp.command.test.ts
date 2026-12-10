@@ -64,7 +64,7 @@ describe("HpCommand", () => {
     expect(findOrCreatePlayer).not.toHaveBeenCalled();
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringMatching(/\/hp me[\s\S]*\/player help/),
+      expect.stringMatching(/\/hp me[\s\S]*\/help player/),
     );
   });
 
@@ -131,7 +131,7 @@ describe("HpCommand", () => {
     expect(findOrCreatePlayer).not.toHaveBeenCalled();
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       "573001234567@s.whatsapp.net",
-      expect.stringContaining("only works inside a group"),
+      expect.stringContaining("solo funciona en un grupo"),
     );
   });
 });

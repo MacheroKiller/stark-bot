@@ -19,14 +19,13 @@ describe("drugs catalog", () => {
     expect(getDrugById("happy-brownies")?.effect).toBe("keep_stake");
   });
 
-  test("las caras siguen desde 200k y el brownie cuesta 2000", () => {
-    const priced = DRUGS.filter((drug) => drug.id !== "happy-brownies");
-    expect(Math.min(...priced.map((d) => d.price))).toBeGreaterThanOrEqual(
-      200_000,
-    );
-    expect(getDrugById("happy-brownies")?.price).toBe(2_000);
+  test("precios accesibles y Happy Brownies recupera el 15%", () => {
+    expect(getDrugById("perico")?.price).toBe(5_000);
+    expect(getDrugById("tusi")?.price).toBe(4_000);
+    expect(getDrugById("popper")?.price).toBe(3_000);
+    expect(getDrugById("happy-brownies")?.price).toBe(500);
     expect(getDrugById("happy-brownies")?.durationMs).toBe(60_000);
-    expect(HAPPY_BROWNIE_STAKE_SAVE_CHANCE).toBe(0.05);
+    expect(HAPPY_BROWNIE_STAKE_SAVE_CHANCE).toBe(0.15);
   });
 
   test("buff caro dura 2 minutos", () => {
