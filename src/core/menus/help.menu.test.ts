@@ -1,0 +1,144 @@
+import { describe, expect, test } from "bun:test";
+import {
+  buildHelpIndex,
+  buildHelpSection,
+  canViewHelpSection,
+  collectCommandVisibility,
+  resolveHelpSection,
+  type HelpViewer,
+} from "./help.menu";
+
+const member: HelpViewer = {
+  isAdmin: false,
+  isOwner: false,
+  hiddenCommands: new Set(),
+  commandStatus: new Map(),
+};
+
+describe("help menus", () => {
+  test("el índice lista secciones y no amontona comandos", () => {
+    const text = buildHelpIndex(member);
+
+    expect(text).toContain("*Stark Bot*");
+    expect(text).toContain("/help group");
+    expect(text).toContain("/help player");
+    expect(text).toContain("/help casino");
+    expect(text).toContain("/help shop");
+    expect(text).not.toContain("/help grupo");
+    expect(text).not.toContain("/help jugador");
+    expect(text).not.toContain("/help tienda");
+    expect(text).not.toContain("/help admin");
+    expect(text).not.toContain("/help owner");
+    expect(text).not.toContain("/mute");
+    expect(text).toContain("https://github.com/MacheroKiller/stark-bot");
+  });
+
+  test("admin y owner ven sus secciones en el índice", () => {
+    const text = buildHelpIndex({ ...member, isAdmin: true, isOwner: true });
+    expect(text).toContain("/help admin");
+    expect(text).toContain("/help owner");
+  });
+
+  test("una sección muestra solo sus comandos", () => {
+    const text = buildHelpSection("group", member);
+    expect(text).toContain("*Grupo*");
+    expect(text).toContain("/ping");
+    expect(text).toContain("/top");
+    expect(text).not.toContain("/cf");
+    expect(text).toContain("Volver: `/help`");
+  });
+
+  test("la sección de jugador muestra sintaxis en inglés y texto en español", () => {
+    const text = buildHelpSection("player", member);
+    expect(text).toContain("`/hp @user`");
+    expect(text).toContain("vida de otro jugador");
+    expect(text).not.toContain("@usuario");
+  });
+
+  test("resuelve alias de sección", () => {
+    expect(resolveHelpSection("group")).toBe("group");
+    expect(resolveHelpSection("player")).toBe("player");
+    expect(resolveHelpSection("shop")).toBe("shop");
+    expect(resolveHelpSection("grupo")).toBe("group");
+    expect(resolveHelpSection("jugador")).toBe("player");
+    expect(resolveHelpSection("economia")).toBe("player");
+    expect(resolveHelpSection("tienda")).toBe("shop");
+    expect(resolveHelpSection("nope")).toBeNull();
+  });
+
+  test("oculta secciones restringidas según el rol", () => {
+    expect(canViewHelpSection("admin", member)).toBe(false);
+    expect(canViewHelpSection("owner", { isAdmin: true, isOwner: false })).toBe(
+      false,
+    );
+    expect(canViewHelpSection("admin", { isAdmin: true, isOwner: false })).toBe(
+      true,
+    );
+  });
+
+  test("oculta comandos desactivados a quien no es owner", () => {
+    const visibility = collectCommandVisibility({
+      isOwner: false,
+      group: {
+        whatsappId: "g",
+        name: "g",
+        status: "approved",
+        commandOverrides: { "/top": { enabled: false } },
+      },
+      globalConfigs: [{ command: "/ping", enabled: false }],
+      handlers: [
+        {
+          command: "/ping",
+          description: "ping",
+          execute: async () => {},
+        },
+        {
+          command: "/top",
+          description: "top",
+          execute: async () => {},
+        },
+      ],
+    });
+
+    expect(visibility.hiddenCommands.has("/ping")).toBe(true);
+    expect(visibility.hiddenCommands.has("/top")).toBe(true);
+
+    const text = buildHelpSection("group", {
+      ...member,
+      hiddenCommands: visibility.hiddenCommands,
+      commandStatus: visibility.commandStatus,
+    });
+    expect(text).not.toContain("`/ping`");
+    expect(text).not.toContain("`/top`");
+    expect(text).toContain("`/find`");
+  });
+
+  test("el owner ve comandos desactivados con marca", () => {
+    const visibility = collectCommandVisibility({
+      isOwner: true,
+      group: null,
+      globalConfigs: [{ command: "/ping", enabled: false }],
+      handlers: [
+        {
+          command: "/ping",
+          description: "ping",
+          execute: async () => {},
+        },
+      ],
+    });
+
+    expect(visibility.hiddenCommands.has("/ping")).toBe(false);
+    expect(visibility.commandStatus.get("/ping")).toContain(
+      "desactivado globalmente",
+    );
+
+    const text = buildHelpSection("group", {
+      ...member,
+      isOwner: true,
+      hiddenCommands: visibility.hiddenCommands,
+      commandStatus: visibility.commandStatus,
+    });
+    expect(text).toContain("`/ping`");
+    expect(text).toContain("desactivado globalmente");
+  });
+});

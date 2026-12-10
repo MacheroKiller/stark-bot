@@ -5,6 +5,17 @@ import type {
 import { DEFAULT_PLAYER_HP } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
 import { clampHp, roundHp } from "../../../core/player/body-parts";
+import {
+  isHpRegenerating,
+  nextDayStartInBogota,
+  regeneratedHp,
+} from "../../../core/player/hp-regen";
+
+const CLEAR_HP_REGEN = {
+  hpRegenUntil: "" as const,
+  hpRegenFrom: "" as const,
+  hpRegenStartHp: "" as const,
+};
 
 function emptyInventory() {
   return {
@@ -111,7 +122,7 @@ export class UserService {
       !needsOwnedWeapons &&
       !needsOwnedLuxuries
     ) {
-      return user;
+      return this.materializeHp(user);
     }
 
     const patch: Record<string, unknown> = {};
@@ -138,7 +149,7 @@ export class UserService {
       );
     }
 
-    return patched;
+    return this.materializeHp(patched);
   }
 
   /**
@@ -153,6 +164,26 @@ export class UserService {
       .find({ groupWhatsappId })
       .sort({ totalMessagesSent: -1 })
       .limit(5)
+      .toArray();
+  }
+
+  async getMessageLeader(groupWhatsappId: string): Promise<User | null> {
+    return getUserCollection()
+      .find({ groupWhatsappId, totalMessagesSent: { $gt: 0 } })
+      .sort({ totalMessagesSent: -1, whatsappId: 1 })
+      .limit(1)
+      .next();
+  }
+
+  /** Message ranking used by the daily reward, highest count first. */
+  async getMessageRanking(
+    groupWhatsappId: string,
+    limit: number,
+  ): Promise<User[]> {
+    return getUserCollection()
+      .find({ groupWhatsappId, totalMessagesSent: { $gt: 0 } })
+      .sort({ totalMessagesSent: -1, whatsappId: 1 })
+      .limit(limit)
       .toArray();
   }
 
@@ -379,13 +410,81 @@ export class UserService {
   }
 
   /**
+   * Applies knockout regeneration so stored HP matches the current time.
+   * HP climbs from the last checkpoint to full at the next Bogota day.
+   */
+  private async materializeHp(user: User, now: Date = new Date()): Promise<User> {
+    const until = user.hpRegenUntil ? new Date(user.hpRegenUntil) : null;
+
+    if (user.hp <= 0 && !until) {
+      return this.beginHpRegen(user.groupWhatsappId, user.whatsappId, now);
+    }
+
+    if (!until) return user;
+
+    if (now.getTime() >= until.getTime()) {
+      const restored = await getUserCollection().findOneAndUpdate(
+        { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
+        {
+          $set: { hp: DEFAULT_PLAYER_HP },
+          $unset: CLEAR_HP_REGEN,
+        },
+        { returnDocument: "after" },
+      );
+      return restored ?? { ...user, hp: DEFAULT_PLAYER_HP, hpRegenUntil: null };
+    }
+
+    const from = user.hpRegenFrom ? new Date(user.hpRegenFrom) : now;
+    const startHp =
+      typeof user.hpRegenStartHp === "number" ? user.hpRegenStartHp : user.hp;
+    const hp = regeneratedHp(startHp, from, until, now);
+    if (hp === user.hp) return user;
+
+    const updated = await getUserCollection().findOneAndUpdate(
+      { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
+      { $set: { hp } },
+      { returnDocument: "after" },
+    );
+    return updated ?? { ...user, hp };
+  }
+
+  private async beginHpRegen(
+    groupWhatsappId: string,
+    whatsappId: string,
+    now: Date,
+  ): Promise<User> {
+    const user = await getUserCollection().findOneAndUpdate(
+      { whatsappId, groupWhatsappId },
+      {
+        $set: {
+          hp: 0,
+          hpRegenFrom: now,
+          hpRegenUntil: nextDayStartInBogota(now),
+          hpRegenStartHp: 0,
+        },
+      },
+      { returnDocument: "after" },
+    );
+
+    if (!user) {
+      throw new Error(
+        `Failed to beginHpRegen for ${whatsappId} in ${groupWhatsappId}`,
+      );
+    }
+
+    return user;
+  }
+
+  /**
    * Subtracts HP (1 decimal) and clamps at 0.
+   * Reaching 0 starts regeneration until the next Bogota day.
    * @returns Updated user.
    */
   async damageHp(
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
+    now: Date = new Date(),
   ): Promise<User> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error(`Invalid damage amount: ${amount}`);
@@ -394,9 +493,22 @@ export class UserService {
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
     const nextHp = clampHp(roundHp(player.hp - amount));
 
+    if (nextHp <= 0) {
+      return this.beginHpRegen(groupWhatsappId, whatsappId, now);
+    }
+
+    const regenerating = isHpRegenerating(player.hpRegenUntil, now);
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
-      { $set: { hp: nextHp } },
+      regenerating
+        ? {
+            $set: {
+              hp: nextHp,
+              hpRegenFrom: now,
+              hpRegenStartHp: nextHp,
+            },
+          }
+        : { $set: { hp: nextHp } },
       { returnDocument: "after" },
     );
 
@@ -411,11 +523,13 @@ export class UserService {
 
   /**
    * Adds HP (1 decimal) and clamps at max (100).
+   * Full heal ends knockout regeneration.
    */
   async healHp(
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
+    now: Date = new Date(),
   ): Promise<User> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error(`Invalid heal amount: ${amount}`);
@@ -423,10 +537,30 @@ export class UserService {
 
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
     const nextHp = clampHp(roundHp(player.hp + amount));
+    const regenerating = isHpRegenerating(player.hpRegenUntil, now);
+
+    const update =
+      nextHp >= DEFAULT_PLAYER_HP
+        ? {
+            $set: { hp: nextHp },
+            $unset: CLEAR_HP_REGEN,
+          }
+        : regenerating || player.hp <= 0
+          ? {
+              $set: {
+                hp: nextHp,
+                hpRegenFrom: now,
+                hpRegenStartHp: nextHp,
+                ...(player.hpRegenUntil
+                  ? {}
+                  : { hpRegenUntil: nextDayStartInBogota(now) }),
+              },
+            }
+          : { $set: { hp: nextHp } };
 
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
-      { $set: { hp: nextHp } },
+      update,
       { returnDocument: "after" },
     );
 

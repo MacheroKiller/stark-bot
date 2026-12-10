@@ -1,3 +1,4 @@
+import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { CasinoBankService } from "../../../database/services/CasinoBankService/casino-bank.service";
 import { WalletService } from "../../../database/services/WalletService/wallet.service";
 import logger from "../../../shared/utils/logger/logger";
@@ -225,7 +226,7 @@ export class SicBoMachine {
             await this.casinoBankService.debitForGame("sicBo", bet.amount);
             await this.walletService.credit(groupJid, bet.userJid, bet.amount);
             winnerLines.push(
-              `@${removeLidSuffix(bet.userJid)} stake returned ${bet.amount} (Happy Brownies)`,
+              `@${removeLidSuffix(bet.userJid)} stake returned ${formatCopCurrency(bet.amount)} (Happy Brownies)`,
             );
             mentions.push(bet.userJid);
           } catch (error) {
@@ -266,8 +267,8 @@ export class SicBoMachine {
 
       winnerLines.push(
         perico
-          ? `@${removeLidSuffix(bet.userJid)} WIN +${creditedProfit} (x2 Perico · odds ${odds}:1 · stake ${bet.amount})`
-          : `@${removeLidSuffix(bet.userJid)} WIN +${profit} (odds ${odds}:1 · stake ${bet.amount})`,
+          ? `@${removeLidSuffix(bet.userJid)} WIN +${formatCopCurrency(creditedProfit)} (+50% Perico · odds ${odds}:1 · stake ${formatCopCurrency(bet.amount)})`
+          : `@${removeLidSuffix(bet.userJid)} WIN +${formatCopCurrency(profit)} (odds ${odds}:1 · stake ${formatCopCurrency(bet.amount)})`,
       );
       mentions.push(bet.userJid);
 

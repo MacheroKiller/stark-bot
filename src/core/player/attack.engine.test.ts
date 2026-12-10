@@ -2,21 +2,32 @@ import { describe, expect, test } from "bun:test";
 import {
   computeStealAmount,
   getAttackOdds,
+  getAttackOddsForIndex,
   resolveAttack,
 } from "./attack.engine";
 import { BODY_PARTS, clampHp, pickBodyPart } from "./body-parts";
 
 describe("attack odds", () => {
+  test("el arma 1 acierta 35% y el arma 100 acierta 80%", () => {
+    expect(getAttackOddsForIndex(0).hitSuccess).toBeCloseTo(0.35);
+    expect(getAttackOddsForIndex(99).hitSuccess).toBeCloseTo(0.8);
+  });
+
   test("tier 10 nunca llega a 100%", () => {
     const odds = getAttackOdds(10);
     expect(odds.hitSuccess).toBeLessThan(1);
     expect(odds.moneySteal).toBeLessThan(1);
-    expect(odds.hpDamage).toBeLessThan(1);
   });
 
-  test("tier 1 es mucho peor que tier 10", () => {
+  test("tier 1 es peor que tier 10", () => {
     expect(getAttackOdds(1).hitSuccess).toBeLessThan(
       getAttackOdds(10).hitSuccess,
+    );
+  });
+
+  test("cada arma siguiente acierta un poco más", () => {
+    expect(getAttackOddsForIndex(1).hitSuccess).toBeGreaterThan(
+      getAttackOddsForIndex(0).hitSuccess,
     );
   });
 });
@@ -58,6 +69,7 @@ describe("resolveAttack", () => {
   test("miss sin arma en defensa no contraataca", () => {
     const outcome = resolveAttack({
       attackerTier: 1,
+      attackerIndex: 0,
       victimBalance: 1000,
       defenderTier: null,
       rng: () => 0.99,
@@ -72,7 +84,6 @@ describe("resolveAttack", () => {
   });
 
   test("miss con arma basura suele fallar el contraataque", () => {
-    // attacker miss (0.99), then counter roll fails for tier 1 (need < 0.08)
     let i = 0;
     const rng = () => {
       const values = [0.99, 0.5];
@@ -80,8 +91,10 @@ describe("resolveAttack", () => {
     };
     const outcome = resolveAttack({
       attackerTier: 1,
+      attackerIndex: 0,
       victimBalance: 1000,
       defenderTier: 1,
+      defenderIndex: 0,
       rng,
     });
     expect(outcome.kind).toBe("miss");
@@ -93,8 +106,7 @@ describe("resolveAttack", () => {
     }
   });
 
-  test("miss con arma buena puede contraatacar", () => {
-    // attacker miss, defender tier 10 counter succeeds (0.1 < 0.9), then body part
+  test("miss con arma buena puede contraatacar a la mitad de su acierto", () => {
     let i = 0;
     const rng = () => {
       const values = [0.99, 0.1, 0];
@@ -102,8 +114,10 @@ describe("resolveAttack", () => {
     };
     const outcome = resolveAttack({
       attackerTier: 1,
+      attackerIndex: 0,
       victimBalance: 1000,
       defenderTier: 10,
+      defenderIndex: 99,
       rng,
     });
     expect(outcome.kind).toBe("miss");
@@ -116,14 +130,37 @@ describe("resolveAttack", () => {
     }
   });
 
-  test("hit puede robar sin HP", () => {
+  test("al acertar siempre quita vida", () => {
     let i = 0;
     const rng = () => {
-      const values = [0.1, 0.1, 0.9];
+      const values = [0.1, 0.99, 0];
       return values[i++] ?? 0;
     };
     const outcome = resolveAttack({
       attackerTier: 10,
+      attackerIndex: 99,
+      victimBalance: 1000,
+      defenderTier: null,
+      rng,
+    });
+    expect(outcome.kind).toBe("hit");
+    if (outcome.kind === "hit") {
+      expect(outcome.stoleMoney).toBe(false);
+      expect(outcome.dealtHp).toBe(true);
+      expect(outcome.hitDamage).toBeGreaterThan(0);
+      expect(outcome.hitPart).not.toBeNull();
+    }
+  });
+
+  test("hit puede robar y además quitar vida", () => {
+    let i = 0;
+    const rng = () => {
+      const values = [0.1, 0.1, 0];
+      return values[i++] ?? 0;
+    };
+    const outcome = resolveAttack({
+      attackerTier: 10,
+      attackerIndex: 99,
       victimBalance: 1000,
       defenderTier: null,
       rng,
@@ -131,9 +168,33 @@ describe("resolveAttack", () => {
     expect(outcome.kind).toBe("hit");
     if (outcome.kind === "hit") {
       expect(outcome.stoleMoney).toBe(true);
-      expect(outcome.stealAmount).toBe(150);
-      expect(outcome.dealtHp).toBe(false);
-      expect(outcome.hitDamage).toBe(0);
+      expect(outcome.stealAmount).toBe(120);
+      expect(outcome.dealtHp).toBe(true);
+      expect(outcome.hitDamage).toBeGreaterThan(0);
     }
+  });
+
+  test("Popper suma 25 puntos y no pasa de 95%", () => {
+    const outcome = resolveAttack({
+      attackerTier: 10,
+      attackerIndex: 99,
+      victimBalance: 1000,
+      defenderTier: null,
+      hitSuccessBonus: 0.25,
+      hitSuccessCap: 0.95,
+      rng: () => 0.94,
+    });
+    expect(outcome.kind).toBe("hit");
+
+    const capped = resolveAttack({
+      attackerTier: 10,
+      attackerIndex: 99,
+      victimBalance: 1000,
+      defenderTier: null,
+      hitSuccessBonus: 0.25,
+      hitSuccessCap: 0.95,
+      rng: () => 0.96,
+    });
+    expect(capped.kind).toBe("miss");
   });
 });

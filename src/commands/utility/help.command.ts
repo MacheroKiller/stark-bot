@@ -1,3 +1,13 @@
+import {
+  buildDeniedHelpSection,
+  buildHelpIndex,
+  buildHelpSection,
+  buildUnknownHelpSection,
+  canViewHelpSection,
+  collectCommandVisibility,
+  resolveHelpSection,
+  type HelpViewer,
+} from "../../core/menus/help.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { GlobalCommandConfigService } from "../../database/services/GlobalCommandConfigService/globalCommandConfig.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
@@ -9,123 +19,63 @@ import type { CommandHandler } from "../command.interface";
 
 export class HelpCommand implements CommandHandler {
   command = Commands.HELP;
-  description = "Displays help information for the bot.";
+  description = "Muestra el índice de ayuda y las secciones del bot.";
   requiresAdmin = false;
 
-  private readonly groupService = new GroupService();
-  private readonly globalCommandConfigService =
-    new GlobalCommandConfigService();
-  private readonly userService = new UserService();
-
-  // ---
-  // Command execution
-  // ---
+  constructor(
+    private readonly groupService: GroupService = new GroupService(),
+    private readonly globalCommandConfigService: GlobalCommandConfigService = new GlobalCommandConfigService(),
+    private readonly userService: UserService = new UserService(),
+  ) {}
 
   async execute(
-    _: string,
+    message: string,
     groupSender: string,
     userSender: string,
   ): Promise<void> {
     const requesterIsOwner = isOwner(userSender);
-
-    // ---
-    // Request context
-    // ---
-
     const group = await this.groupService.findByWhatsappId(groupSender);
-    const isDirectMessage = group === null;
-
     const requesterUser = group
       ? await this.userService.findUser(groupSender, userSender)
       : null;
     const requesterIsAdmin = requesterUser?.isAdmin ?? false;
 
-    // ---
-    // Global command configuration
-    // ---
-
     const globalConfigs = await this.globalCommandConfigService.findAll();
-    const globalConfigMap = new Map(globalConfigs.map((c) => [c.command, c]));
+    const { hiddenCommands, commandStatus } = collectCommandVisibility({
+      isOwner: requesterIsOwner,
+      group,
+      globalConfigs,
+      handlers,
+    });
 
-    const publicLines: string[] = [];
-    const adminLines: string[] = [];
-    const ownerLines: string[] = [];
+    const viewer: HelpViewer = {
+      isAdmin: requesterIsAdmin,
+      isOwner: requesterIsOwner,
+      hiddenCommands,
+      commandStatus,
+    };
 
-    // ---
-    // Command visibility and permissions
-    // ---
+    const sectionArg = message.trim().split(/\s+/)[1]?.toLowerCase();
 
-    for (const handler of handlers) {
-      if (handler.requiresOwner) {
-        if (requesterIsOwner) {
-          ownerLines.push(this.formatLine(handler, "always available"));
-        }
-        continue;
-      }
-
-      const globalConfig = globalConfigMap.get(handler.command);
-      const globallyDisabled = globalConfig && !globalConfig.enabled;
-
-      if (globallyDisabled && !requesterIsOwner) continue; // Hidden from non-owners
-
-      const override = group?.commandOverrides?.[handler.command];
-      const groupDisabled = override && !override.enabled;
-
-      if (groupDisabled && !requesterIsOwner) continue;
-
-      const effectiveRequiresAdmin = handler.locked
-        ? (handler.requiresAdmin ?? false)
-        : (override?.requiresAdmin ?? handler.requiresAdmin ?? false);
-
-      const statusFlag = globallyDisabled
-        ? " ⛔ disabled globally"
-        : groupDisabled
-          ? " ⛔ disabled in this group"
-          : "";
-
-      const line = this.formatLine(handler, undefined, statusFlag);
-
-      if (effectiveRequiresAdmin) {
-        adminLines.push(line);
-      } else {
-        publicLines.push(line);
-      }
+    if (!sectionArg) {
+      await sendMessageToGroup(groupSender, buildHelpIndex(viewer));
+      return;
     }
 
-    // ---
-    // Help message sections
-    // ---
-
-    let text = `*Here are the available commands:*\n\n`;
-    text += `*Public commands:*\n${publicLines.join("\n")}\n\n`;
-
-    if (requesterIsAdmin || requesterIsOwner) {
-      text += `*Admin-only commands:*\n${adminLines.join("\n")}\n\n`;
+    const sectionId = resolveHelpSection(sectionArg);
+    if (!sectionId) {
+      await sendMessageToGroup(groupSender, buildUnknownHelpSection(viewer));
+      return;
     }
 
-    if (requesterIsOwner && isDirectMessage && ownerLines.length > 0) {
-      text += `*Owner-only commands:*\n${ownerLines.join("\n")}\n\n`;
+    if (!canViewHelpSection(sectionId, viewer)) {
+      await sendMessageToGroup(
+        groupSender,
+        buildDeniedHelpSection(sectionId, viewer),
+      );
+      return;
     }
 
-    // ---
-    // Footer
-    // ---
-
-    text += `*_Ads:_*\n*_Give me a star ⭐_*\nhttps://github.com/MacheroKiller/stark-bot`;
-
-    await sendMessageToGroup(groupSender, text);
-  }
-
-  // ---
-  // Command line formatting
-  // ---
-
-  private formatLine(
-    handler: CommandHandler,
-    ownerNote?: string,
-    statusFlag = "",
-  ): string {
-    const note = ownerNote ? ` _(${ownerNote})_` : "";
-    return `*${handler.command}* - _${handler.description}_${note}${statusFlag}`;
+    await sendMessageToGroup(groupSender, buildHelpSection(sectionId, viewer));
   }
 }

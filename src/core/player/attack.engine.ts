@@ -9,21 +9,27 @@ export type AttackOdds = {
   stealFraction: number;
 };
 
-const ODDS_BY_TIER: Record<WeaponTier, AttackOdds> = {
-  1: { hitSuccess: 0.08, moneySteal: 0.05, hpDamage: 0.05, stealFraction: 0.01 },
-  2: { hitSuccess: 0.15, moneySteal: 0.1, hpDamage: 0.1, stealFraction: 0.025 },
-  3: { hitSuccess: 0.22, moneySteal: 0.15, hpDamage: 0.15, stealFraction: 0.04 },
-  4: { hitSuccess: 0.3, moneySteal: 0.22, hpDamage: 0.22, stealFraction: 0.055 },
-  5: { hitSuccess: 0.4, moneySteal: 0.3, hpDamage: 0.3, stealFraction: 0.07 },
-  6: { hitSuccess: 0.5, moneySteal: 0.38, hpDamage: 0.38, stealFraction: 0.085 },
-  7: { hitSuccess: 0.6, moneySteal: 0.48, hpDamage: 0.48, stealFraction: 0.1 },
-  8: { hitSuccess: 0.7, moneySteal: 0.58, hpDamage: 0.58, stealFraction: 0.12 },
-  9: { hitSuccess: 0.8, moneySteal: 0.68, hpDamage: 0.68, stealFraction: 0.135 },
-  10: { hitSuccess: 0.9, moneySteal: 0.78, hpDamage: 0.78, stealFraction: 0.15 },
-};
+const WEAPON_COUNT = 100;
 
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
+}
+
+/** Odds from catalog position 0–99, so each later weapon is slightly better. */
+export function getAttackOddsForIndex(index: number): AttackOdds {
+  const clamped = Math.max(0, Math.min(WEAPON_COUNT - 1, index));
+  const t = clamped / (WEAPON_COUNT - 1);
+  return {
+    hitSuccess: lerp(0.35, 0.8, t),
+    moneySteal: lerp(0.3, 0.7, t),
+    hpDamage: 1,
+    stealFraction: lerp(0.02, 0.12, t),
+  };
+}
+
+/** Fallback when only a tier is known: last weapon of that tier. */
 export function getAttackOdds(tier: WeaponTier): AttackOdds {
-  return ODDS_BY_TIER[tier];
+  return getAttackOddsForIndex(tier * 10 - 1);
 }
 
 export type CounterOutcome =
@@ -68,24 +74,41 @@ export function computeStealAmount(
 
 export type ResolveAttackInput = {
   attackerTier: WeaponTier;
+  /** Catalog index 0–99. Falls back to the last weapon of `attackerTier`. */
+  attackerIndex?: number;
   victimBalance: number;
   /** Defender weapon tier; `null` means unarmed — cannot counter. */
   defenderTier: WeaponTier | null;
-  /** Multiplier for hit success (e.g. Popper ×5). Capped at 1.0. */
-  hitSuccessMultiplier?: number;
+  defenderIndex?: number | null;
+  /** Extra hit chance in absolute points (Popper: 0.25). */
+  hitSuccessBonus?: number;
+  /** Upper bound for hit chance. Popper uses 0.95. */
+  hitSuccessCap?: number;
   rng?: () => number;
 };
 
+function oddsFor(
+  index: number | undefined,
+  tier: WeaponTier,
+): AttackOdds {
+  if (index != null && index >= 0) return getAttackOddsForIndex(index);
+  return getAttackOdds(tier);
+}
+
 function resolveCounter(
   defenderTier: WeaponTier | null,
+  defenderIndex: number | null | undefined,
   rng: () => number,
 ): CounterOutcome {
   if (defenderTier == null) {
     return { happened: false, reason: "unarmed" };
   }
 
-  const counterOdds = getAttackOdds(defenderTier);
-  if (!roll(counterOdds.hitSuccess, rng)) {
+  const counterOdds = oddsFor(
+    defenderIndex ?? undefined,
+    defenderTier,
+  );
+  if (!roll(counterOdds.hitSuccess / 2, rng)) {
     return { happened: false, reason: "failed" };
   }
 
@@ -99,14 +122,19 @@ function resolveCounter(
 
 export function resolveAttack(input: ResolveAttackInput): HitOutcome {
   const rng = input.rng ?? Math.random;
-  const odds = getAttackOdds(input.attackerTier);
-  const mult = input.hitSuccessMultiplier ?? 1;
-  const hitChance = Math.min(1, odds.hitSuccess * mult);
+  const odds = oddsFor(input.attackerIndex, input.attackerTier);
+  const bonus = input.hitSuccessBonus ?? 0;
+  const cap = input.hitSuccessCap ?? 1;
+  const hitChance = Math.min(cap, odds.hitSuccess + bonus);
 
   if (!roll(hitChance, rng)) {
     return {
       kind: "miss",
-      counter: resolveCounter(input.defenderTier, rng),
+      counter: resolveCounter(
+        input.defenderTier,
+        input.defenderIndex,
+        rng,
+      ),
     };
   }
 
@@ -115,17 +143,14 @@ export function resolveAttack(input: ResolveAttackInput): HitOutcome {
     ? computeStealAmount(input.victimBalance, odds.stealFraction)
     : 0;
 
-  const dealtHp = roll(odds.hpDamage, rng);
-  const hitPart = dealtHp
-    ? pickBodyPart(rng, input.attackerTier)
-    : null;
+  const hitPart = pickBodyPart(rng, input.attackerTier);
 
   return {
     kind: "hit",
     stoleMoney: stoleMoney && stealAmount > 0,
     stealAmount: stoleMoney && stealAmount > 0 ? stealAmount : 0,
-    dealtHp,
+    dealtHp: true,
     hitPart,
-    hitDamage: hitPart?.damage ?? 0,
+    hitDamage: hitPart.damage,
   };
 }

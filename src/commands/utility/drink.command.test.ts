@@ -70,15 +70,15 @@ describe("DrinkCommand", () => {
   test("bebe y cura", async () => {
     findOrCreatePlayer.mockResolvedValue({ hp: 50, inventory: { potions: [] } });
     consumePotion.mockResolvedValue({ hp: 50 });
-    healHp.mockResolvedValue({ hp: 50.1 });
+    healHp.mockResolvedValue({ hp: 55 });
 
     const command = new DrinkCommand(fakeUsers);
     await command.execute("/drink 1", GROUP, SENDER);
 
-    expect(healHp).toHaveBeenCalledWith(GROUP, SENDER, 0.1);
+    expect(healHp).toHaveBeenCalledWith(GROUP, SENDER, 5);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringMatching(/Jugo Hit[\s\S]*HP: \*50\.1\*/),
+      expect.stringMatching(/Jugo Hit[\s\S]*HP: \*55\*/),
       [SENDER],
     );
   });

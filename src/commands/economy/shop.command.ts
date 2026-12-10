@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
   canBuyLuxury,
   formatLuxuryPrice,
@@ -29,8 +30,8 @@ import {
 import {
   canBuyWeapon,
   formatWeaponPrice,
-  getNextUnlockableWeapon,
   getWeaponsByTier,
+  ownsWeapon,
   type WeaponTier,
 } from "../../core/player/weapons.catalog";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
@@ -41,19 +42,11 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "🛒 *Shop usage*",
-  "• `/shop` — main menu",
-  "• `/shop drink` — licores",
-  "• `/shop buy drink <1-5>` — comprar licor",
-  "• `/shop drug` — drogas",
-  "• `/shop buy drug <1-4>` — comprar droga",
-  "• `/shop sword` — espadas (niveles)",
-  "• `/shop sword <1-10>` — listar un nivel",
-  "• `/shop buy sword <nivel> <n>` — comprar siguiente espada (orden fijo)",
-  "• `/shop luxury` — lujos (dinero que no se roba)",
-  "• `/shop luxury <categoria>` — objetos de una clase",
-  "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
-  "• `/shop sell luxury <categoria> <n>` — vender (recuperas el 90%)",
+  "*Tienda*",
+  "",
+  "`/shop` — menú de categorías",
+  "",
+  "Más ayuda: `/help shop`",
 ].join("\n");
 
 function parseSwordTier(raw: string | undefined): WeaponTier | null {
@@ -72,7 +65,7 @@ function parseIndex(raw: string | undefined): number | null {
 
 export class ShopCommand implements CommandHandler {
   command = Commands.SHOP;
-  description = "Shop: /shop · drinks, drugs, swords and luxuries";
+  description = "Tienda: /shop · bebidas, drogas, espadas y lujos";
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),
@@ -89,7 +82,7 @@ export class ShopCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -246,7 +239,7 @@ export class ShopCommand implements CommandHandler {
         `🍺 @${removeLidSuffix(userJid)} compró *${potion.name}*`,
         `💰 Precio: *${formatPotionPrice(potion.price)}*`,
         `Usar: \`/drink ${index}\``,
-        `Balance: *${debited.balance}*`,
+        `Balance: *${formatCopCurrency(debited.balance)}*`,
       ].join("\n"),
       [userJid],
     );
@@ -291,7 +284,7 @@ export class ShopCommand implements CommandHandler {
         `💊 @${removeLidSuffix(userJid)} compró *${drug.name}*`,
         `💰 Precio: *${formatDrugPrice(drug.price)}*`,
         `Usar: \`/drug ${index}\``,
-        `Balance: *${debited.balance}*`,
+        `Balance: *${formatCopCurrency(debited.balance)}*`,
       ].join("\n"),
       [userJid],
     );
@@ -309,7 +302,7 @@ export class ShopCommand implements CommandHandler {
     if (!tier || !index) {
       await sendMessageToGroup(
         groupJid,
-        "Uso: `/shop buy sword <nivel 1-10> <n>`\nEjemplo: `/shop buy sword 1 1`",
+        "Uso: `/shop buy sword <tier 1-10> <n>`\nEjemplo: `/shop buy sword 1 1`",
       );
       return;
     }
@@ -326,24 +319,22 @@ export class ShopCommand implements CommandHandler {
 
     const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
     const owned = player.ownedWeaponIds ?? [];
-    const next = getNextUnlockableWeapon(owned);
+
+    if (ownsWeapon(owned, weapon.id)) {
+      await sendMessageToGroup(
+        groupJid,
+        `🛒 @${removeLidSuffix(userJid)} ya tiene *${weapon.name}*.`,
+        [userJid],
+      );
+      return;
+    }
 
     if (!canBuyWeapon(owned, weapon.id)) {
-      if (!next) {
-        await sendMessageToGroup(
-          groupJid,
-          `🛒 @${removeLidSuffix(userJid)} ya desbloqueó todas las espadas.`,
-          [userJid],
-        );
-        return;
-      }
-
       await sendMessageToGroup(
         groupJid,
         [
-          `🔒 @${removeLidSuffix(userJid)} no puede saltarse espadas.`,
-          `Siguiente disponible: *${next.name}* (nivel ${next.tier}).`,
-          `Compra: \`/shop buy sword ${next.tier} ${getWeaponsByTier(next.tier).findIndex((w) => w.id === next.id) + 1}\``,
+          `🔒 @${removeLidSuffix(userJid)} todavía no puede comprar el nivel ${weapon.tier}.`,
+          `Desbloquea el nivel ${weapon.tier} comprando un arma del nivel ${weapon.tier - 1}.`,
         ].join("\n"),
         [userJid],
       );
@@ -376,7 +367,7 @@ export class ShopCommand implements CommandHandler {
         `🛒 @${removeLidSuffix(userJid)} compró *${weapon.name}*`,
         `💰 Precio: *${formatWeaponPrice(weapon.price)}*`,
         `✋ Ahora está en tu mano (reemplaza lo anterior).`,
-        `Balance: *${debited.balance}*`,
+        `Balance: *${formatCopCurrency(debited.balance)}*`,
       ].join("\n"),
       [userJid],
     );
@@ -432,7 +423,7 @@ export class ShopCommand implements CommandHandler {
     if (!luxury || !rawCategory) {
       await sendMessageToGroup(
         groupJid,
-        "Uso: `/shop buy luxury <categoria> <n>`\nEjemplo: `/shop buy luxury moto 1`",
+        "Uso: `/shop buy luxury <category> <n>`\nEjemplo: `/shop buy luxury moto 1`",
       );
       return;
     }
@@ -480,7 +471,7 @@ export class ShopCommand implements CommandHandler {
         `💎 @${removeLidSuffix(userJid)} compró *${luxury.name}*`,
         `💰 Precio: *${formatLuxuryPrice(luxury.price)}*`,
         `🔒 Protegido: no se roba. Vender: \`/shop sell luxury ${rawCategory} ${index}\` (*${formatLuxuryPrice(sell)}*)`,
-        `Balance: *${debited.balance}*`,
+        `Balance: *${formatCopCurrency(debited.balance)}*`,
       ].join("\n"),
       [userJid],
     );
@@ -501,7 +492,7 @@ export class ShopCommand implements CommandHandler {
     if (!luxury || !rawCategory) {
       await sendMessageToGroup(
         groupJid,
-        "Uso: `/shop sell luxury <categoria> <n>`\nEjemplo: `/shop sell luxury moto 1`",
+        "Uso: `/shop sell luxury <category> <n>`\nEjemplo: `/shop sell luxury moto 1`",
       );
       return;
     }
@@ -541,7 +532,7 @@ export class ShopCommand implements CommandHandler {
       [
         `💎 @${removeLidSuffix(userJid)} vendió *${luxury.name}*`,
         `💰 Recuperas *${formatLuxuryPrice(payout)}* (90%)`,
-        credited ? `Balance: *${credited.balance}*` : `Balance sin cambio.`,
+        credited ? `Balance: *${formatCopCurrency(credited.balance)}*` : `Balance sin cambio.`,
       ].join("\n"),
       [userJid],
     );

@@ -1,0 +1,383 @@
+import type { CommandHandler } from "../../commands/command.interface";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
+import type { Group } from "../../database/interfaces/group.interface";
+import {
+  joinMenu,
+  menuCommand,
+  menuFooter,
+  menuHeading,
+  menuTitle,
+} from "./menu-format";
+
+export type HelpSectionId =
+  | "group"
+  | "player"
+  | "casino"
+  | "shop"
+  | "admin"
+  | "owner";
+
+export type HelpViewer = {
+  isAdmin: boolean;
+  isOwner: boolean;
+  hiddenCommands: ReadonlySet<string>;
+  commandStatus: ReadonlyMap<string, string>;
+};
+
+type HelpEntry = {
+  source: string;
+  command: string;
+  description: string;
+};
+
+type HelpSection = {
+  id: HelpSectionId;
+  title: string;
+  summary: string;
+  openCommand: string;
+  adminOnly?: boolean;
+  ownerOnly?: boolean;
+  blocks: Array<{ heading: string; entries: HelpEntry[] }>;
+  footer: string[];
+};
+
+const SECTION_ALIASES: Record<string, HelpSectionId> = {
+  group: "group",
+  grupo: "group",
+  player: "player",
+  jugador: "player",
+  economy: "player",
+  economia: "player",
+  casino: "casino",
+  shop: "shop",
+  tienda: "shop",
+  admin: "admin",
+  owner: "owner",
+};
+
+const SECTIONS: HelpSection[] = [
+  {
+    id: "group",
+    title: "Grupo",
+    summary: "ranking, búsqueda e info",
+    openCommand: "/help group",
+    blocks: [
+      {
+        heading: "Comandos",
+        entries: [
+          { source: "/ping", command: "/ping", description: "comprobar que el bot responde" },
+          { source: "/top", command: "/top", description: "ranking de mensajes; hay premio diario por puesto" },
+          { source: "/find", command: "/find", description: "buscar a un usuario" },
+          { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
+          { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
+          { source: "/help", command: "/help", description: "volver al índice" },
+        ],
+      },
+    ],
+    footer: [
+      "Premio diario: 1.º $ 1.000, 2.º $ 700, 3.º $ 500, y menos según el puesto.",
+      "Volver: `/help`",
+    ],
+  },
+  {
+    id: "player",
+    title: "Jugador",
+    summary: "vida, ataque y dinero",
+    openCommand: "/help player",
+    blocks: [
+      {
+        heading: "Estado",
+        entries: [
+          { source: "/hp", command: "/hp me", description: "tu vida" },
+          { source: "/hp", command: "/hp @user", description: "vida de otro jugador" },
+        ],
+      },
+      {
+        heading: "Combate",
+        entries: [
+          { source: "/attack", command: "/attack @user", description: "atacar; si deja sin vida, roba todo el dinero" },
+        ],
+      },
+      {
+        heading: "Dinero",
+        entries: [
+          { source: "/balance", command: "/balance", description: "tu saldo" },
+          { source: "/balance", command: "/balance top", description: "los 3 más ricos" },
+          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+        ],
+      },
+      {
+        heading: "Bolsa",
+        entries: [
+          { source: "/drink", command: "/drink <1-5>", description: "beber un licor" },
+          { source: "/drug", command: "/drug <1-4>", description: "usar una droga" },
+        ],
+      },
+    ],
+    footer: [
+      "Tienda: `/shop`",
+      "Menú de jugador: `/player help`",
+      "Volver: `/help`",
+    ],
+  },
+  {
+    id: "casino",
+    title: "Casino",
+    summary: "juegos y apuestas",
+    openCommand: "/help casino",
+    blocks: [
+      {
+        heading: "Juegos",
+        entries: [
+          { source: "/casino", command: "/casino rules", description: "índice de juegos" },
+          { source: "/cf", command: "/cf head|tail <amount>", description: "coinflip, siempre activo" },
+          { source: "/sic", command: "/sic bo rules", description: "reglas de Sic Bo" },
+          { source: "/roulette", command: "/roulette rules", description: "reglas de ruleta" },
+          { source: "/coinflip", command: "/coinflip rules", description: "reglas de coinflip" },
+          { source: "/blackjack", command: "/blackjack rules", description: "reglas de blackjack" },
+          { source: "/bj", command: "/bj <amount>", description: "entrar a una ronda de blackjack" },
+        ],
+      },
+      {
+        heading: "Dinero",
+        entries: [
+          { source: "/balance", command: "/balance", description: "tu saldo" },
+          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+        ],
+      },
+    ],
+    footer: [
+      "Mesas: `/help admin`",
+      "Volver: `/help`",
+    ],
+  },
+  {
+    id: "shop",
+    title: "Tienda",
+    summary: "bebidas, drogas, espadas y lujos",
+    openCommand: "/help shop",
+    blocks: [
+      {
+        heading: "Categorías",
+        entries: [
+          { source: "/shop", command: "/shop", description: "menú de la tienda" },
+          { source: "/shop", command: "/shop drink", description: "licores curativos" },
+          { source: "/shop", command: "/shop drug", description: "drogas y efectos" },
+          { source: "/shop", command: "/shop sword", description: "niveles de espadas" },
+          { source: "/shop", command: "/shop luxury", description: "lujos que no se roban" },
+        ],
+      },
+    ],
+    footer: [
+      "Compra y venta están en cada categoría.",
+      "Volver: `/help`",
+    ],
+  },
+  {
+    id: "admin",
+    title: "Admin",
+    summary: "moderación y mesas",
+    openCommand: "/help admin",
+    adminOnly: true,
+    blocks: [
+      {
+        heading: "Moderación",
+        entries: [
+          { source: "/ban", command: "/ban @user", description: "expulsar del grupo" },
+          { source: "/mute", command: "/mute @user", description: "borrar sus mensajes" },
+          { source: "/unmute", command: "/unmute @user", description: "dejar de borrar sus mensajes" },
+          { source: "/mimic", command: "/mimic @user", description: "repetir su texto con vocales en i" },
+          { source: "/unmimic", command: "/unmimic @user", description: "dejar de imitarlo" },
+          { source: "/purge", command: "/purge", description: "sacar a quien tiene pocos mensajes" },
+          { source: "/reset", command: "/reset", description: "reiniciar el contador de mensajes" },
+          { source: "/setmessage", command: "/setmessage @user <number>", description: "fijar el contador de mensajes" },
+        ],
+      },
+      {
+        heading: "Mesas",
+        entries: [
+          { source: "/casino", command: "/casino sic bo enable|disable", description: "abrir o cerrar Sic Bo" },
+          { source: "/casino", command: "/casino roulette enable|disable", description: "abrir o cerrar ruleta" },
+          { source: "/casino", command: "/casino blackjack enable|disable", description: "abrir o cerrar blackjack" },
+        ],
+      },
+    ],
+    footer: ["Volver: `/help`"],
+  },
+  {
+    id: "owner",
+    title: "Owner",
+    summary: "grupos, comandos y banco",
+    openCommand: "/help owner",
+    ownerOnly: true,
+    blocks: [
+      {
+        heading: "Grupos",
+        entries: [
+          { source: "/approve", command: "/approve", description: "aprobar un grupo pendiente" },
+          { source: "/reject", command: "/reject", description: "rechazar un grupo pendiente" },
+          { source: "/groupconfig", command: "/groupconfig <jid> <command> <enable|disable>", description: "configurar un comando del grupo" },
+        ],
+      },
+      {
+        heading: "Comandos",
+        entries: [
+          { source: "/globaldisable", command: "/globaldisable <command>", description: "desactivar un comando en todos los grupos" },
+          { source: "/globalenable", command: "/globalenable <command>", description: "activar un comando en todos los grupos" },
+          { source: "/setsummaryprompt", command: "/setsummaryprompt @<jid> <text>", description: "prompt del resumen semanal" },
+        ],
+      },
+      {
+        heading: "Economía",
+        entries: [
+          { source: "/pay", command: "/pay @user <amount>", description: "acreditar saldo" },
+          { source: "/pay", command: "/pay me <amount>", description: "acreditarte saldo" },
+          { source: "/casino", command: "/casino enable|disable", description: "activar o apagar el casino del grupo" },
+          { source: "/casino", command: "/casino balance", description: "banco global y resultado por juego" },
+        ],
+      },
+    ],
+    footer: ["Volver: `/help`"],
+  },
+];
+
+export function resolveHelpSection(raw: string | undefined): HelpSectionId | null {
+  if (!raw) return null;
+  return SECTION_ALIASES[raw] ?? null;
+}
+
+export function canViewHelpSection(
+  sectionId: HelpSectionId,
+  viewer: Pick<HelpViewer, "isAdmin" | "isOwner">,
+): boolean {
+  const section = SECTIONS.find((item) => item.id === sectionId);
+  if (!section) return false;
+  if (section.ownerOnly && !viewer.isOwner) return false;
+  if (section.adminOnly && !viewer.isAdmin && !viewer.isOwner) return false;
+  return true;
+}
+
+export function collectCommandVisibility(opts: {
+  isOwner: boolean;
+  group: Group | null;
+  globalConfigs: Array<{ command: string; enabled: boolean }>;
+  handlers: readonly CommandHandler[];
+}): { hiddenCommands: Set<string>; commandStatus: Map<string, string> } {
+  const hiddenCommands = new Set<string>();
+  const commandStatus = new Map<string, string>();
+  const globalConfigMap = new Map(
+    opts.globalConfigs.map((config) => [config.command, config]),
+  );
+
+  for (const handler of opts.handlers) {
+    if (handler.requiresOwner) continue;
+
+    const globalConfig = globalConfigMap.get(handler.command);
+    const globallyDisabled = Boolean(globalConfig && !globalConfig.enabled);
+    const override = opts.group?.commandOverrides?.[handler.command];
+    const groupDisabled = Boolean(override && !override.enabled);
+
+    if ((globallyDisabled || groupDisabled) && !opts.isOwner) {
+      hiddenCommands.add(handler.command);
+      continue;
+    }
+
+    if (globallyDisabled) {
+      commandStatus.set(handler.command, " · desactivado globalmente");
+    } else if (groupDisabled) {
+      commandStatus.set(handler.command, " · desactivado en este grupo");
+    }
+  }
+
+  return { hiddenCommands, commandStatus };
+}
+
+function visibleSections(viewer: HelpViewer): HelpSection[] {
+  return SECTIONS.filter((section) => canViewHelpSection(section.id, viewer));
+}
+
+function formatEntry(entry: HelpEntry, viewer: HelpViewer): string | null {
+  if (viewer.hiddenCommands.has(entry.source)) return null;
+  const status = viewer.commandStatus.get(entry.source) ?? "";
+  return menuCommand(entry.command, entry.description, status);
+}
+
+export function buildHelpIndex(viewer: HelpViewer): string {
+  const blocks: Array<string | string[]> = [
+    menuTitle("Stark Bot"),
+    "Elige una sección:",
+  ];
+
+  for (const section of visibleSections(viewer)) {
+    blocks.push([
+      menuHeading(section.title),
+      menuCommand(section.openCommand, section.summary),
+    ]);
+  }
+
+  blocks.push(
+    menuFooter(
+      "_Ads:_",
+      "_Give me a star_",
+      "https://github.com/MacheroKiller/stark-bot",
+    ),
+  );
+
+  return joinMenu(blocks);
+}
+
+export function buildHelpSection(
+  sectionId: HelpSectionId,
+  viewer: HelpViewer,
+): string {
+  const section = SECTIONS.find((item) => item.id === sectionId);
+  if (!section) return buildHelpIndex(viewer);
+
+  const blocks: Array<string | string[]> = [menuTitle(section.title)];
+  let shown = 0;
+
+  for (const block of section.blocks) {
+    const lines = block.entries
+      .map((entry) => formatEntry(entry, viewer))
+      .filter((line): line is string => line !== null);
+    if (lines.length === 0) continue;
+    shown += lines.length;
+    blocks.push([menuHeading(block.heading), ...lines]);
+  }
+
+  if (shown === 0) {
+    blocks.push("No hay comandos disponibles en esta sección.");
+  }
+
+  const footer = section.footer.filter((line) => {
+    if (line.includes("/help admin")) {
+      return viewer.isAdmin || viewer.isOwner;
+    }
+    return true;
+  });
+
+  if (section.id === "casino" && viewer.isOwner) {
+    footer.splice(footer.length - 1, 0, "Owner: `/help owner`");
+  }
+
+  blocks.push(menuFooter(...footer));
+  return joinMenu(blocks);
+}
+
+export function buildUnknownHelpSection(viewer: HelpViewer): string {
+  return joinMenu([
+    "No reconozco esa sección.",
+    buildHelpIndex(viewer),
+  ]);
+}
+
+export function buildDeniedHelpSection(
+  sectionId: HelpSectionId,
+  viewer: HelpViewer,
+): string {
+  const reason =
+    sectionId === "owner"
+      ? "Esa sección es solo para el owner."
+      : "Esa sección es solo para administradores.";
+  return joinMenu([reason, buildHelpIndex(viewer)]);
+}

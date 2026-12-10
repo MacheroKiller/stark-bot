@@ -1,6 +1,10 @@
 import {
   DRUG_BUFF_DURATION_MS,
   HAPPY_BROWNIE_STAKE_SAVE_CHANCE,
+  PERICO_GAIN_BONUS_CAP,
+  PERICO_GAIN_BONUS_RATE,
+  POPPER_HIT_BONUS,
+  POPPER_HIT_CAP,
   type DrugEffect,
 } from "./drugs.catalog";
 
@@ -69,13 +73,18 @@ export class DrugBuffTracker {
 
 export const drugBuffs = new DrugBuffTracker();
 
-/** Doubles positive gains when Perico is active. */
+/** Adds 50% to a positive gain when Perico is active, capped at 10,000 extra. */
 export function applyGainMultiplier(
   amount: number,
   pericoActive: boolean,
 ): number {
   if (!Number.isFinite(amount) || amount <= 0) return amount;
-  return pericoActive ? amount * 2 : amount;
+  if (!pericoActive) return amount;
+  const bonus = Math.min(
+    PERICO_GAIN_BONUS_CAP,
+    Math.floor(amount * PERICO_GAIN_BONUS_RATE),
+  );
+  return amount + bonus;
 }
 
 /**
@@ -91,11 +100,11 @@ export function lostStakeSaved(
   return rng() < HAPPY_BROWNIE_STAKE_SAVE_CHANCE;
 }
 
-/** Multiplies hit chance by 5 (capped at 100%) when Popper is active. */
+/** Adds 25 hit points when Popper is active, capped at 95%. */
 export function applyAttackHitMultiplier(
   hitSuccess: number,
   popperActive: boolean,
 ): number {
   if (!popperActive) return hitSuccess;
-  return Math.min(1, hitSuccess * 5);
+  return Math.min(POPPER_HIT_CAP, hitSuccess + POPPER_HIT_BONUS);
 }

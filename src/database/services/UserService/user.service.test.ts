@@ -629,6 +629,74 @@ const playerFields = {
   ownedLuxuryIds: [] as string[],
 };
 
+describe("UserService HP regen", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("damageHp al llegar a 0 inicia regeneración hasta el siguiente día", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...playerFields,
+        hp: 1,
+      })
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...playerFields,
+        hp: 0,
+      });
+
+    const service = new UserService();
+    const result = await service.damageHp(
+      "g",
+      "u",
+      1,
+      new Date("2026-12-10T15:00:00-05:00"),
+    );
+
+    expect(result.hp).toBe(0);
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $set: {
+        hp: 0,
+        hpRegenFrom: new Date("2026-12-10T15:00:00-05:00"),
+        hpRegenUntil: new Date("2026-12-11T00:00:00-05:00"),
+        hpRegenStartHp: 0,
+      },
+    });
+  });
+
+  test("findOrCreatePlayer restaura la vida al pasar el siguiente día", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...playerFields,
+        hp: 20,
+        hpRegenUntil: new Date("2020-01-01T00:00:00-05:00"),
+        hpRegenFrom: new Date("2019-12-31T12:00:00-05:00"),
+        hpRegenStartHp: 0,
+      })
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...playerFields,
+        hp: 100,
+      });
+
+    const service = new UserService();
+    const result = await service.findOrCreatePlayer("g", "u");
+
+    expect(result.hp).toBe(100);
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $set: { hp: 100 },
+      $unset: { hpRegenUntil: "", hpRegenFrom: "", hpRegenStartHp: "" },
+    });
+  });
+});
+
 describe("UserService luxuries", () => {
   beforeEach(() => {
     findOneAndUpdate.mockReset();

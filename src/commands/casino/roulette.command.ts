@@ -6,8 +6,9 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "🎡 *Roulette usage*",
-  "• `/roulette rules` — game rules and commands",
+  "*Ruleta*",
+  "",
+  "`/roulette rules` — reglas y comandos",
 ].join("\n");
 
 /**
@@ -27,7 +28,7 @@ export class RouletteCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }

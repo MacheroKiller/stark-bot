@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
@@ -6,9 +7,12 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "💰 *Balance usage*",
-  "• `/balance` — your wallet",
-  "• `/balance top` — top 3 richest",
+  "*Saldo*",
+  "",
+  "`/balance` — tu saldo",
+  "`/balance top` — los 3 más ricos",
+  "",
+  "Más ayuda: `/help player`",
 ].join("\n");
 
 const TOP_TROPHIES = ["🥇", "🥈", "🥉"] as const;
@@ -28,7 +32,7 @@ export class BalanceCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -55,7 +59,7 @@ export class BalanceCommand implements CommandHandler {
     const wallet = await this.walletService.findOrCreate(groupJid, userJid);
     await sendMessageToGroup(
       groupJid,
-      `💰 @${removeLidSuffix(userJid)} · balance: *${wallet.balance}*`,
+      `💰 @${removeLidSuffix(userJid)} · balance: *${formatCopCurrency(wallet.balance)}*`,
       [userJid],
     );
   }
@@ -73,7 +77,7 @@ export class BalanceCommand implements CommandHandler {
 
     const lines = top.map((wallet, index) => {
       const trophy = TOP_TROPHIES[index] ?? "";
-      return `${trophy} @${removeLidSuffix(wallet.whatsappId)} · *${wallet.balance}*`;
+      return `${trophy} @${removeLidSuffix(wallet.whatsappId)} · *${formatCopCurrency(wallet.balance)}*`;
     });
 
     await sendMessageToGroup(

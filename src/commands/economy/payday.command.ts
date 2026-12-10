@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
   applyGainMultiplier,
   drugBuffs,
@@ -9,11 +10,11 @@ import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
-const PAYDAY_AMOUNT = 200;
+const PAYDAY_AMOUNT = 500;
 
 export class PaydayCommand implements CommandHandler {
   command = Commands.PAYDAY;
-  description = "Claim 200 cash once per day";
+  description = "Claim 500 cash once per day";
 
   private readonly walletService = new WalletService();
 
@@ -26,7 +27,7 @@ export class PaydayCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n💵 `/payday` — claim 200 once per day",
+        `Este comando solo funciona en un grupo.\n\`/payday\` — cobrar ${formatCopCurrency(500)} una vez al día`,
       );
       return;
     }
@@ -52,8 +53,8 @@ export class PaydayCommand implements CommandHandler {
     await sendMessageToGroup(
       groupSender,
       perico
-        ? `💵 @${removeLidSuffix(userSender)} claimed *${amount}* payday (x2 Perico). Balance: *${wallet.balance}*`
-        : `💵 @${removeLidSuffix(userSender)} claimed *${amount}* payday. Balance: *${wallet.balance}*`,
+        ? `💵 @${removeLidSuffix(userSender)} claimed *${formatCopCurrency(amount)}* payday (+50% Perico). Balance: *${formatCopCurrency(wallet.balance)}*`
+        : `💵 @${removeLidSuffix(userSender)} claimed *${formatCopCurrency(amount)}* payday. Balance: *${formatCopCurrency(wallet.balance)}*`,
       [userSender],
     );
   }

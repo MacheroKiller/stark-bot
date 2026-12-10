@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { announceMessageLeaderChange } from "../../core/player/message-rank-leader";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
@@ -46,6 +47,7 @@ export class SetMessagesCommand implements CommandHandler {
     }
 
     await this.userService.setTotalMessagesSent(groupJid, mentionedJid, value);
+    await announceMessageLeaderChange(groupJid);
     await sendMessageToGroup(
       groupJid,
       `Set @${removeLidSuffix(mentionedJid)}'s message count to ${value}.`,

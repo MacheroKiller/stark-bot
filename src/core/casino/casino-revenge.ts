@@ -5,9 +5,7 @@ import {
   drugBuffs as defaultDrugBuffs,
 } from "../player/drug-buffs";
 
-function formatCash(amount: number): string {
-  return amount.toLocaleString("en-US");
-}
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 
 /** Consecutive wins required before the house can strike. */
 export const CASINO_REVENGE_MIN_STREAK = 3;
@@ -155,7 +153,7 @@ export function formatCasinoRevengeLine(
 ): string {
   return (
     `🏦 *El casino se cansó de tu racha (${revenge.streak})!* ` +
-    `Te quitó *${revenge.percent}%* (*${formatCash(revenge.stolen)}*). ` +
-    `Balance: *${formatCash(revenge.balanceAfter)}*`
+    `Te quitó *${revenge.percent}%* (*${formatCopCurrency(revenge.stolen)}*). ` +
+    `Balance: *${formatCopCurrency(revenge.balanceAfter)}*`
   );
 }

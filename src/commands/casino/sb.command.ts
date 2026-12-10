@@ -17,12 +17,14 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "Usage:",
-  "/sb small|big|odd|even <amount>",
-  "/sb single|double|triple <1-6> <amount>",
-  "/sb total <4-17> <amount>",
-  "Example: /sb big 10",
-  "More help: /sic bo rules",
+  "*Sic Bo*",
+  "",
+  "`/sb small|big|odd|even <amount>`",
+  "`/sb single|double|triple <1-6> <amount>`",
+  "`/sb total <4-17> <amount>`",
+  "Ejemplo: `/sb big 10`",
+  "",
+  "Más ayuda: `/sic bo rules`",
 ].join("\n");
 
 const TOTAL_MIN = 4;
@@ -68,7 +70,7 @@ export class SbCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -91,7 +93,7 @@ export class SbCommand implements CommandHandler {
     const parsed = parseSbBet(message);
     if (!parsed.ok) {
       const reason =
-        parsed.error === USAGE || parsed.error.startsWith("Usage:")
+        parsed.error === USAGE || parsed.error.includes(USAGE)
           ? "invalid format."
           : (parsed.error.split("\n")[0] ?? "invalid bet.");
       await reject(reason);

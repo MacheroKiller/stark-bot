@@ -54,9 +54,9 @@ describe("luxuries catalog", () => {
       true,
     );
     expect(getLuxuryByCategoryIndex("deportiva", 1)?.name).toBe("Ducati Panigale V4 R");
-    expect(getLuxuryByCategoryIndex("enduro", 5)?.price).toBe(14_000_000);
+    expect(getLuxuryByCategoryIndex("enduro", 5)?.price).toBe(700_000);
     expect(getLuxuryByCategoryIndex("hyper", 5)?.name).toBe("MTT 420-RR");
-    expect(getLuxuryByCategoryIndex("hyper", 5)?.price).toBe(400_000_000);
+    expect(getLuxuryByCategoryIndex("hyper", 5)?.price).toBe(20_000_000);
   });
 
   test("agrupa por categoría y el índice es 1-based", () => {
@@ -75,7 +75,7 @@ describe("luxuries catalog", () => {
     expect(luxurySellPrice(1_000)).toBe(900);
     expect(luxurySellPrice(999)).toBe(899);
     expect(luxurySellPrice(1)).toBe(0);
-    expect(formatLuxuryPrice(1_000)).toBe("1,000");
+    expect(formatLuxuryPrice(1_000)).toBe("$ 1.000");
   });
 
   test("no se recompra el mismo id y sí otro de la misma categoría", () => {

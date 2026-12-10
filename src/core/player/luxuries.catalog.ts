@@ -6,6 +6,8 @@
  * `category` is a single token with no spaces: `/shop luxury <categoria>`.
  */
 
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
+
 export interface Luxury {
   id: string;
   name: string;
@@ -15,10 +17,10 @@ export interface Luxury {
 }
 
 /**
- * High-cc bikes. Prices sit above drugs (500k) and tier-5 weapons (3M),
- * and below tier-9 swords (3B). The turbine MTT is the vault ceiling.
+ * High-cc bikes. Prices are the listed values divided by 20 so they sit
+ * above weapons and stay inside the same economy. The turbine MTT is the vault ceiling.
  */
-export const LUXURIES: readonly Luxury[] = [
+const LUXURY_DEFS: readonly Luxury[] = [
   // Superdeportivas
   { id: "ducati-panigale-v4-r", name: "Ducati Panigale V4 R", category: "deportiva", price: 48_000_000 },
   { id: "bmw-m-1000-rr", name: "BMW M 1000 RR", category: "deportiva", price: 42_000_000 },
@@ -86,6 +88,11 @@ export const LUXURIES: readonly Luxury[] = [
   { id: "kawasaki-z900rs", name: "Kawasaki Z900RS", category: "retro", price: 18_000_000 },
 ];
 
+export const LUXURIES: readonly Luxury[] = LUXURY_DEFS.map((item) => ({
+  ...item,
+  price: Math.max(1, Math.round(item.price / 20)),
+}));
+
 export const LUXURY_SELL_RATE = 0.9;
 
 export function luxurySellPrice(price: number): number {
@@ -94,7 +101,7 @@ export function luxurySellPrice(price: number): number {
 }
 
 export function formatLuxuryPrice(price: number): string {
-  return price.toLocaleString("en-US");
+  return formatCopCurrency(price);
 }
 
 export function normalizeLuxuryCategory(raw: string): string {

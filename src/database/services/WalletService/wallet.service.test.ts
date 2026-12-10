@@ -125,6 +125,52 @@ describe("WalletService.setBalance / setBalancesForUsers", () => {
   });
 });
 
+describe("WalletService.takeAllBalance", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("deja el saldo en 0 y devuelve lo que había", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        groupWhatsappId: GROUP,
+        whatsappId: USER,
+        balance: 750,
+      })
+      .mockResolvedValueOnce({
+        groupWhatsappId: GROUP,
+        whatsappId: USER,
+        balance: 750,
+      });
+
+    const service = new WalletService();
+    const taken = await service.takeAllBalance(GROUP, USER);
+
+    expect(taken).toBe(750);
+    expect(findOneAndUpdate.mock.calls[1]?.[0]).toEqual({
+      groupWhatsappId: GROUP,
+      whatsappId: USER,
+      balance: { $gt: 0 },
+    });
+    expect(findOneAndUpdate.mock.calls[1]?.[1]).toEqual(
+      expect.objectContaining({ $set: expect.objectContaining({ balance: 0 }) }),
+    );
+  });
+
+  test("devuelve 0 si no había saldo", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        groupWhatsappId: GROUP,
+        whatsappId: USER,
+        balance: 0,
+      })
+      .mockResolvedValueOnce(null);
+
+    const service = new WalletService();
+    expect(await service.takeAllBalance(GROUP, USER)).toBe(0);
+  });
+});
+
 describe("WalletService.debit", () => {
   beforeEach(() => {
     findOneAndUpdate.mockReset();

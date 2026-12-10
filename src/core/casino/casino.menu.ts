@@ -3,100 +3,168 @@
  * Keep strings here so future games plug in without bloating CasinoCommand.
  */
 
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
+import {
+  joinMenu,
+  menuCommand,
+  menuFooter,
+  menuHeading,
+  menuTitle,
+} from "../menus/menu-format";
+
 export function buildCasinoGamesMenu(): string {
-  return [
-    "🎰 *Casino*",
-    "",
-    "🎮 *Games*",
-    "1️⃣ `/sic bo rules` — Sic Bo 🎲",
-    "2️⃣ `/roulette rules` — Roulette 🎡",
-    "",
-    "💵 *General*",
-    "• `/cf head|tail <amount>` — Coinflip 🪙 (always on · 15s cooldown)",
-    "• `/payday` — claim *200* once per day",
-    "• `/balance` — your wallet",
-    "• `/balance top` — top 3 richest",
-    "",
-    "🏦 *House revenge*",
-    "• Win *3+* times in a row and the casino may take *1–30%* of your balance",
-    "• *Tusi* (`/drug 2`) te protege de esa venganza por 2 min",
-    "",
-    "👑 *Owner*",
-    "• `/casino enable` | `/casino disable`",
-  ].join("\n");
+  return joinMenu([
+    menuTitle("Casino"),
+    [
+      menuHeading("Juegos"),
+      menuCommand("/sic bo rules", "Sic Bo"),
+      menuCommand("/roulette rules", "Ruleta"),
+      menuCommand("/coinflip rules", "Coinflip"),
+      menuCommand("/blackjack rules", "Blackjack"),
+    ],
+    [
+      menuHeading("Apuestas"),
+      menuCommand("/cf head|tail <amount>", "tirar la moneda"),
+      menuCommand("/sb <bet> <amount>", "apostar en Sic Bo"),
+      menuCommand("/r <bet> <amount>", "apostar en ruleta"),
+      menuCommand("/bj <amount>", "entrar a blackjack"),
+    ],
+    [
+      menuHeading("Dinero"),
+      menuCommand("/balance", "tu saldo"),
+      menuCommand("/payday", `cobrar ${formatCopCurrency(500)} una vez al día`),
+    ],
+    [
+      menuHeading("Venganza de la casa"),
+      "Si ganas *3* o más veces seguidas, el casino puede quitarte *1–30%* del saldo.",
+      "Tusi (`/drug 2`) te protege de esa venganza durante 2 min.",
+    ],
+    menuFooter(
+      "Más ayuda: `/help casino`",
+      "Volver: `/help`",
+    ),
+  ]);
 }
 
 export function buildCoinflipHelp(): string {
-  return [
-    "🪙 *Coinflip*",
-    "",
-    "📌 Always available while casino is enabled (no table to start).",
-    "⏱ One flip every *15 seconds* per player.",
-    "",
-    "🧍 *Players*",
-    "• `/cf head|tail <amount>` — Example: `/cf head 10`",
-    "",
-    "📜 *Rules & payouts* _(to 1)_",
-    "• Fair coin · call *head* or *tail*",
-    "• Matching flip pays *1:1* (stake returned + profit)",
-  ].join("\n");
+  return joinMenu([
+    menuTitle("Coinflip"),
+    "Siempre disponible con el casino activo. Un tiro cada *15 segundos* por jugador.",
+    [
+      menuHeading("Comandos"),
+      menuCommand("/cf head|tail <amount>", "ejemplo: `/cf head 10`"),
+    ],
+    [
+      menuHeading("Reglas"),
+      "Moneda justa. Elige *head* o *tail*.",
+    ],
+    [
+      menuHeading("Pagos"),
+      "Si aciertas, paga *1:1* (vuelve la apuesta y la ganancia).",
+    ],
+    menuFooter("Volver: `/casino rules`"),
+  ]);
 }
 
 export function buildRouletteHelp(): string {
-  return [
-    "🎡 *Roulette* _(European · 0–36)_",
-    "",
-    "🛠️ *Admin*",
-    "• `/casino roulette enable` | `disable`",
-    "  Start/stop the table (30s betting · 10s lock)",
-    "  Pauses after *1 min* with no bets — `/r` resumes",
-    "",
-    "🧍 *Players*",
-    "_(only while the table is running and betting is open)_",
-    "• `/r <numbers...> <amount>` — Example: `/r 34 31 20 22 10`",
-    "• `/r red|black <amount>` — Example: `/r red 25`",
-    "• `/r even|odd <amount>` — Example: `/r odd 10`",
-    "",
-    "📌 One bet per player per round. Straight amount is *per number* (total = amount × count).",
-    "",
-    "📜 *Rules & payouts* _(to 1)_",
-    "• *straight* `/r <0-36...> <amount>` — each listed pocket · pays *35:1* on the hit",
-    "• *red* / *black* — pocket color (lose on *0*) · pays *1:1*",
-    "• *even* / *odd* — parity (lose on *0*) · pays *1:1*",
-  ].join("\n");
+  return joinMenu([
+    menuTitle("Ruleta"),
+    "Ruleta europea, del *0* al *36*.",
+    "Un admin abre la mesa con `/casino roulette enable`.",
+    "Apuestas abiertas *30 s*, luego *10 s* de cierre. Se pausa tras *1 min* sin apuestas; `/r` la reanuda.",
+    [
+      menuHeading("Comandos"),
+      "_Solo con la mesa abierta y las apuestas en curso._",
+      menuCommand("/r <numbers...> <amount>", "ejemplo: `/r 34 31 20 22 10`"),
+      menuCommand("/r red|black <amount>", "ejemplo: `/r red 25`"),
+      menuCommand("/r even|odd <amount>", "ejemplo: `/r odd 10`"),
+      "Una apuesta por jugador y ronda. En números, la cantidad es *por número*.",
+    ],
+    [
+      menuHeading("Reglas"),
+      "*straight* — cada casilla listada",
+      "*red* / *black* — color; se pierde con *0*",
+      "*even* / *odd* — par o impar; se pierde con *0*",
+    ],
+    [
+      menuHeading("Pagos"),
+      "*straight* paga *35:1*",
+      "*red* / *black* paga *1:1*",
+      "*even* / *odd* paga *1:1*",
+    ],
+    menuFooter("Volver: `/casino rules`"),
+  ]);
 }
 
 export function buildSicBoHelp(): string {
-  return [
-    "🎲 *Sic Bo*",
-    "",
-    "🛠️ *Admin*",
-    "• `/casino sic bo enable` | `disable`",
-    "  Start/stop the table (30s betting · 10s lock)",
-    "  Pauses after *1 min* with no bets — `/sb` resumes",
-    "",
-    "🧍 *Players*",
-    "_(only while the table is running and betting is open)_",
-    "• `/sb small|big|odd|even <amount>`",
-    "• `/sb single|double|triple <1-6> <amount>`",
-    "• `/sb total <4-17> <amount>`",
-    "",
-    "📌 One bet per player per round. Amount must be greater than *0*.",
-    "",
-    "📜 *Rules & payouts* _(to 1)_",
-    "• *small* — sum 4–10 (lose on any triple) · pays *1:1*",
-    "• *big* — sum 11–17 (lose on any triple) · pays *1:1*",
-    "• *odd* / *even* — by dice sum (lose on any triple) · pays *1:1*",
-    "• *single* — face on 1 / 2 / 3 dice · pays *1:1* / *2:1* / *12:1*",
-    "• *double* — face on at least 2 dice · pays *11:1*",
-    "• *triple* — specific triple · pays *180:1*",
-    "• *total* — exact sum:",
-    "  4️⃣ or 1️⃣7️⃣ · *62:1*",
-    "  5️⃣ or 1️⃣6️⃣ · *31:1*",
-    "  6️⃣ or 1️⃣5️⃣ · *18:1*",
-    "  7️⃣ or 1️⃣4️⃣ · *12:1*",
-    "  8️⃣ or 1️⃣3️⃣ · *8:1*",
-    "  9️⃣ or 1️⃣2️⃣ · *7:1*",
-    "  🔟 or 1️⃣1️⃣ · *6:1*",
-  ].join("\n");
+  return joinMenu([
+    menuTitle("Sic Bo"),
+    "Un admin abre la mesa con `/casino sic bo enable`.",
+    "Apuestas abiertas *30 s*, luego *10 s* de cierre. Se pausa tras *1 min* sin apuestas; `/sb` la reanuda.",
+    [
+      menuHeading("Comandos"),
+      "_Solo con la mesa abierta y las apuestas en curso._",
+      menuCommand("/sb small|big|odd|even <amount>", "apuesta simple"),
+      menuCommand("/sb single|double|triple <1-6> <amount>", "por cara"),
+      menuCommand("/sb total <4-17> <amount>", "suma exacta"),
+      "Una apuesta por jugador y ronda. La cantidad debe ser mayor que *0*.",
+    ],
+    [
+      menuHeading("Reglas"),
+      "*small* — suma 4–10; se pierde con cualquier triple",
+      "*big* — suma 11–17; se pierde con cualquier triple",
+      "*odd* / *even* — según la suma; se pierde con cualquier triple",
+      "*single* — la cara sale en 1, 2 o 3 dados",
+      "*double* — la cara sale en al menos 2 dados",
+      "*triple* — triple concreto",
+      "*total* — suma exacta",
+    ],
+    [
+      menuHeading("Pagos"),
+      "*small* / *big* / *odd* / *even* pagan *1:1*",
+      "*single* paga *1:1* / *2:1* / *12:1*",
+      "*double* paga *11:1*",
+      "*triple* paga *180:1*",
+      "*total*:",
+      "4 o 17 · *62:1*",
+      "5 o 16 · *31:1*",
+      "6 o 15 · *18:1*",
+      "7 o 14 · *12:1*",
+      "8 o 13 · *8:1*",
+      "9 o 12 · *7:1*",
+      "10 o 11 · *6:1*",
+    ],
+    menuFooter("Volver: `/casino rules`"),
+  ]);
+}
+
+export function buildBlackjackHelp(): string {
+  return joinMenu([
+    menuTitle("Blackjack"),
+    "Un admin abre la mesa con `/casino blackjack enable`.",
+    "Las apuestas cierran *15 s* después de la última entrada.",
+    [
+      menuHeading("Comandos"),
+      menuCommand("/bj <amount>", "entrar a la ronda, ejemplo: `/bj 100`"),
+      menuCommand("/bj hit", "pedir otra carta en tu turno"),
+      menuCommand("/bj stand", "quedarte en tu turno"),
+      "Una mano por jugador y ronda. La cantidad debe ser mayor que *0*.",
+    ],
+    [
+      menuHeading("Reglas"),
+      "Cada jugador recibe 2 cartas. La mesa muestra una carta boca abajo y otra boca arriba.",
+      "En tu turno puedes pedir carta o quedarte. Si no respondes en 15 segundos, te quedas.",
+      "Pasarte de *21* pierde la mano.",
+      "La mesa pide carta con *16* o menos y se planta en *17* o más.",
+      "El as vale *11* o *1*.",
+    ],
+    [
+      menuHeading("Pagos"),
+      "Blackjack natural paga *3:2*.",
+      "Una victoria normal paga *1:1*.",
+      "Un empate devuelve la apuesta.",
+      "Si la mesa tiene blackjack natural, solo empata quien también lo tenga.",
+    ],
+    menuFooter("Volver: `/casino rules`"),
+  ]);
 }

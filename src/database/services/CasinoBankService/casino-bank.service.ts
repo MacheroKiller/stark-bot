@@ -10,6 +10,7 @@ const EMPTY_GAME_LEDGERS = {
   sicBo: { net: 0 },
   roulette: { net: 0 },
   coinflip: { net: 0 },
+  blackjack: { net: 0 },
 } as const;
 
 function assertPositiveAmount(amount: number, label = "amount"): void {
@@ -66,6 +67,20 @@ export class CasinoBankService {
           {
             $set: {
               "games.coinflip": { net: 0 },
+              updatedAt: new Date(),
+            },
+          },
+          { returnDocument: "after" },
+        )) ?? bank;
+    }
+
+    if (!bank.games.blackjack) {
+      bank =
+        (await getCasinoBankCollection().findOneAndUpdate(
+          { _id: CASINO_BANK_ID, "games.blackjack": { $exists: false } },
+          {
+            $set: {
+              "games.blackjack": { net: 0 },
               updatedAt: new Date(),
             },
           },

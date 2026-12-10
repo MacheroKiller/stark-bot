@@ -4,6 +4,7 @@ import type {
   GroupStatus,
 } from "../../interfaces/group.interface";
 import { getGroupCollection } from "../../models/group.model";
+import { startOfDayInBogota } from "../WalletService/wallet.service";
 
 /**
  * Service responsible for managing WhatsApp groups stored in the database.
@@ -21,6 +22,65 @@ export class GroupService {
    */
   findByWhatsappId(whatsappId: string) {
     return getGroupCollection().findOne({ whatsappId });
+  }
+
+  async setMessageRankLeaderIfMissing(
+    whatsappId: string,
+    leaderJid: string,
+  ): Promise<void> {
+    await getGroupCollection().updateOne(
+      {
+        whatsappId,
+        $or: [
+          { messageRankLeaderJid: { $exists: false } },
+          { messageRankLeaderJid: null },
+          { messageRankLeaderJid: "" },
+        ],
+      },
+      { $set: { messageRankLeaderJid: leaderJid } },
+    );
+  }
+
+  async replaceMessageRankLeader(
+    whatsappId: string,
+    previousJid: string,
+    nextJid: string,
+  ): Promise<boolean> {
+    const updated = await getGroupCollection().findOneAndUpdate(
+      { whatsappId, messageRankLeaderJid: previousJid },
+      { $set: { messageRankLeaderJid: nextJid } },
+      { returnDocument: "after" },
+    );
+    return updated != null;
+  }
+
+  async findApproved(): Promise<Group[]> {
+    return getGroupCollection().find({ status: "approved" }).toArray();
+  }
+
+  /**
+   * Marks today's ranking payout for a group.
+   * @returns true if this call claimed the day.
+   */
+  async claimRankRewardDay(
+    whatsappId: string,
+    now: Date = new Date(),
+  ): Promise<boolean> {
+    const dayStart = startOfDayInBogota(now);
+    const updated = await getGroupCollection().findOneAndUpdate(
+      {
+        whatsappId,
+        status: "approved",
+        $or: [
+          { lastRankRewardAt: { $exists: false } },
+          { lastRankRewardAt: null },
+          { lastRankRewardAt: { $lt: dayStart } },
+        ],
+      },
+      { $set: { lastRankRewardAt: now } },
+      { returnDocument: "after" },
+    );
+    return updated != null;
   }
 
   /**

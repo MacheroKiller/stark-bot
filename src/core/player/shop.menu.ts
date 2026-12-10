@@ -23,31 +23,29 @@ import {
   getWeaponsByTier,
   type WeaponTier,
 } from "./weapons.catalog";
+import {
+  joinMenu,
+  menuCommand,
+  menuFooter,
+  menuHeading,
+  menuTitle,
+} from "../menus/menu-format";
 
 export function buildShopMenu(): string {
-  return [
-    "🛒 *Shop*",
-    "",
-    "🍺 *Bebidas*",
-    "• `/shop drink` — ver licores curativos",
-    "• `/shop buy drink <1-5>` — comprar licor",
-    "• `/drink <1-5>` — usar un licor",
-    "",
-    "💊 *Drogas*",
-    "• `/shop drug` — ver drogas y efectos",
-    "• `/shop buy drug <1-4>` — comprar droga",
-    "• `/drug <1-4>` — usar una",
-    "",
-    "⚔️ *Espadas*",
-    "• `/shop sword` — ver niveles de espadas",
-    "• `/shop sword <1-10>` — listar un nivel",
-    "• `/shop buy sword <nivel> <n>` — comprar (orden progresivo, sin saltar)",
-    "",
-    "💎 *Lujos*",
-    "• `/shop luxury` — clases (dinero que no se roba)",
-    "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
-    "• `/shop sell luxury <categoria> <n>` — vender (recuperas el 90%)",
-  ].join("\n");
+  return joinMenu([
+    menuTitle("Tienda"),
+    [
+      menuHeading("Categorías"),
+      menuCommand("/shop drink", "licores curativos"),
+      menuCommand("/shop drug", "drogas y efectos"),
+      menuCommand("/shop sword", "niveles de espadas"),
+      menuCommand("/shop luxury", "lujos que no se roban"),
+    ],
+    menuFooter(
+      "Abre una categoría para ver precios, compra y venta.",
+      "Volver: `/help shop`",
+    ),
+  ]);
 }
 
 export function buildShopLuxuryMenu(
@@ -56,28 +54,29 @@ export function buildShopLuxuryMenu(
 ): string {
   const categories = getLuxuryCategories(catalog);
   const lines = [
-    "💎 *Lujos*",
+    menuTitle("Lujos"),
     "_Dinero seguro: /attack no lo roba. Vender devuelve el 90%._",
     "",
   ];
 
   if (categories.length === 0) {
-    lines.push("Aún no hay lujos a la venta.", "", "• `/shop` — volver al menú");
+    lines.push("Aún no hay lujos a la venta.", "", "Volver: `/shop`");
     return lines.join("\n");
   }
 
+  lines.push(menuHeading("Clases"));
   for (const category of categories) {
     const count = getLuxuriesByCategory(category, catalog).length;
-    lines.push(`• \`/shop luxury ${category}\` — *${category}* (${count})`);
+    lines.push(menuCommand(`/shop luxury ${category}`, `*${category}* (${count})`));
   }
 
   lines.push(
     "",
-    `🔒 Valor protegido: *${formatLuxuryPrice(protectedLuxuryValue(ownedIds, catalog))}*`,
+    `Valor protegido: *${formatLuxuryPrice(protectedLuxuryValue(ownedIds, catalog))}*`,
     "",
-    "• `/shop buy luxury <categoria> <n>` — comprar (uno de cada uno)",
-    "• `/shop sell luxury <categoria> <n>` — vender (90%)",
-    "• `/shop` — volver al menú",
+    menuCommand("/shop buy luxury <category> <n>", "comprar uno de cada uno"),
+    menuCommand("/shop sell luxury <category> <n>", "vender y recuperar el 90%"),
+    "Volver: `/shop`",
   );
   return lines.join("\n");
 }
@@ -89,7 +88,7 @@ export function buildShopLuxuryCategoryMenu(
 ): string {
   const items = getLuxuriesByCategory(category, catalog);
   const lines = [
-    `💎 *Lujos · ${category}*`,
+    menuTitle(`Lujos · ${category}`),
     "_Uno de cada objeto. Varios de la misma clase sí._",
     "",
   ];
@@ -108,18 +107,18 @@ export function buildShopLuxuryCategoryMenu(
   }
 
   lines.push(
-    `• \`/shop buy luxury ${category} <n>\` — comprar`,
-    `• \`/shop sell luxury ${category} <n>\` — vender`,
-    "• `/shop luxury` — otras clases",
-    "• `/shop` — menú de tienda",
+    menuCommand(`/shop buy luxury ${category} <n>`, "comprar"),
+    menuCommand(`/shop sell luxury ${category} <n>`, "vender"),
+    "Otras clases: `/shop luxury`",
+    "Volver: `/shop`",
   );
   return lines.join("\n");
 }
 
 export function buildShopDrinkMenu(): string {
   const lines = [
-    "🍺 *Bebidas / Licores*",
-    "_Curán HP. No van a la mano (bolsa aparte)._",
+    menuTitle("Bebidas"),
+    "_Curan HP. Van a la bolsa, no a la mano._",
     "",
   ];
 
@@ -133,17 +132,17 @@ export function buildShopDrinkMenu(): string {
   }
 
   lines.push(
-    "• `/shop buy drink <1-5>` — comprar",
-    "• `/drink <1-5>` — beber / curar",
-    "• `/shop` — volver al menú",
+    menuCommand("/shop buy drink <1-5>", "comprar"),
+    menuCommand("/drink <1-5>", "beber y curar"),
+    "Volver: `/shop`",
   );
   return lines.join("\n");
 }
 
 export function buildShopDrugMenu(): string {
   const lines = [
-    "💊 *Drogas*",
-    "_Buffs con tiempo. No van a la mano (bolsa aparte)._",
+    menuTitle("Drogas"),
+    "_Buffs con tiempo. Van a la bolsa, no a la mano._",
     "",
   ];
 
@@ -157,9 +156,9 @@ export function buildShopDrugMenu(): string {
   }
 
   lines.push(
-    "• `/shop buy drug <1-4>` — comprar",
-    "• `/drug <1-4>` — usar",
-    "• `/shop` — volver al menú",
+    menuCommand("/shop buy drug <1-4>", "comprar"),
+    menuCommand("/drug <1-4>", "usar"),
+    "Volver: `/shop`",
   );
   return lines.join("\n");
 }
@@ -188,7 +187,7 @@ const TIER_TITLES: Record<WeaponTier, string> = {
 
 export function buildShopSwordTiersMenu(): string {
   const lines = [
-    "⚔️ *Espadas*",
+    menuTitle("Espadas"),
     "",
     "Elige un nivel:",
   ];
@@ -196,18 +195,21 @@ export function buildShopSwordTiersMenu(): string {
   for (let tier = 1; tier <= 10; tier++) {
     const t = tier as WeaponTier;
     lines.push(
-      `• \`/shop sword ${t}\` — *Nivel ${t}* · ${TIER_TITLES[t]} (${tierPriceRange(t)})`,
+      menuCommand(
+        `/shop sword ${t}`,
+        `*Nivel ${t}* · ${TIER_TITLES[t]} (${tierPriceRange(t)})`,
+      ),
     );
   }
 
-  lines.push("", "• `/shop` — volver al menú");
+  lines.push("", "Volver: `/shop`");
   return lines.join("\n");
 }
 
 export function buildShopSwordTierList(tier: WeaponTier): string {
   const weapons = getWeaponsByTier(tier);
   const lines = [
-    `⚔️ *Espadas · Nivel ${tier}*`,
+    menuTitle(`Espadas · Nivel ${tier}`),
     `_${TIER_TITLES[tier]}_`,
     "",
   ];
@@ -222,9 +224,13 @@ export function buildShopSwordTierList(tier: WeaponTier): string {
   }
 
   lines.push(
-    `• \`/shop buy sword ${tier} <n>\` — comprar (n = 1–${weapons.length})`,
-    "• `/shop sword` — otros niveles",
-    "• `/shop` — menú de tienda",
+    "Puedes comprar cualquier arma de tu nivel o del siguiente desbloqueado.",
+    menuCommand(
+      `/shop buy sword ${tier} <n>`,
+      `comprar (n = 1–${weapons.length})`,
+    ),
+    "Otros niveles: `/shop sword`",
+    "Volver: `/shop`",
   );
   return lines.join("\n");
 }

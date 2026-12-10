@@ -6,8 +6,9 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "🎲 *Sic Bo usage*",
-  "• `/sic bo rules` — game rules and commands",
+  "*Sic Bo*",
+  "",
+  "`/sic bo rules` — reglas y comandos",
 ].join("\n");
 
 /**
@@ -27,7 +28,7 @@ export class SicCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }

@@ -1,5 +1,7 @@
 import type { CommandHandler } from "./command.interface";
 import { CasinoCommand } from "./casino/casino.command";
+import { BjCommand } from "./casino/bj.command";
+import { BlackjackCommand } from "./casino/blackjack.command";
 import { CfCommand } from "./casino/cf.command";
 import { CoinflipCommand } from "./casino/coinflip.command";
 import { RCommand } from "./casino/r.command";
@@ -64,6 +66,8 @@ export const handlers: CommandHandler[] = [
   new RCommand(),
   new CoinflipCommand(),
   new CfCommand(),
+  new BlackjackCommand(),
+  new BjCommand(),
   new PayCommand(),
   new PaydayCommand(),
   new BalanceCommand(),

@@ -1,5 +1,7 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
+import { blackjackMachine } from "../../core/casino/blackjack";
 import { rouletteMachine } from "../../core/casino/roulette";
 import { sicBoMachine } from "../../core/casino/sic-bo";
 import { whatsappClient } from "../../core/whatsapp/client";
@@ -20,19 +22,16 @@ const CASINO_ENABLE_BANK = 100_000_000;
 const CASINO_ENABLE_PLAYER_CASH = 1_000;
 
 const USAGE = [
-  "🎰 *Casino usage*",
-  "• `/casino rules` — games menu",
-  "• `/casino enable` | `/casino disable` — owner (toggle casino)",
-  "• `/casino balance` — owner (global bank + per-game PnL)",
-  "• `/casino sic bo enable` | `disable` — admin (start/stop Sic Bo)",
-  "• `/casino roulette enable` | `disable` — admin (start/stop Roulette)",
-  "• `/cf head|tail <amount>` — Coinflip (always on)",
+  "*Casino*",
+  "",
+  "`/casino rules` — índice de juegos",
+  "",
+  "Más ayuda: `/help casino`",
 ].join("\n");
 
 export class CasinoCommand implements CommandHandler {
   command = Commands.CASINO;
-  description =
-    "Casino: /casino rules for games; owner toggles casino / balance; admins start/stop Sic Bo or Roulette";
+  description = "Casino: /casino rules para ver los juegos";
   // Auth is handled inside execute (owner vs admin subcommands).
   locked = true;
 
@@ -50,7 +49,7 @@ export class CasinoCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -99,6 +98,19 @@ export class CasinoCommand implements CommandHandler {
       return;
     }
 
+    if (
+      parts.length === 2 &&
+      parts[0] === "blackjack" &&
+      (parts[1] === "enable" || parts[1] === "disable")
+    ) {
+      await this.handleBlackjackToggle(
+        groupSender,
+        userSender,
+        parts[1] === "enable",
+      );
+      return;
+    }
+
     await sendMessageToGroup(groupSender, USAGE);
   }
 
@@ -119,10 +131,11 @@ export class CasinoCommand implements CommandHandler {
       groupJid,
       [
         "🏦 *Casino balance*",
-        `💰 *Bank:* ${bank.balance}`,
-        `🎲 *Sic Bo:* ${bank.games.sicBo.net}`,
-        `🎡 *Roulette:* ${bank.games.roulette.net}`,
-        `🪙 *Coinflip:* ${bank.games.coinflip?.net ?? 0}`,
+        `💰 *Bank:* ${formatCopCurrency(bank.balance)}`,
+        `🎲 *Sic Bo:* ${formatCopCurrency(bank.games.sicBo.net)}`,
+        `🎡 *Roulette:* ${formatCopCurrency(bank.games.roulette.net)}`,
+        `🪙 *Coinflip:* ${formatCopCurrency(bank.games.coinflip?.net ?? 0)}`,
+        `🃏 *Blackjack:* ${formatCopCurrency(bank.games.blackjack?.net ?? 0)}`,
       ].join("\n"),
     );
   }
@@ -167,6 +180,7 @@ export class CasinoCommand implements CommandHandler {
     await this.groupService.setCasinoEnabled(groupJid, false);
     sicBoMachine.stop(groupJid);
     rouletteMachine.stop(groupJid);
+    blackjackMachine.stop(groupJid);
     await sendMessageToGroup(groupJid, "Casino disabled in this group.");
   }
 
@@ -241,6 +255,57 @@ export class CasinoCommand implements CommandHandler {
       stopped
         ? "Sic Bo machine stopped."
         : "Sic Bo machine is not running.",
+    );
+  }
+
+  private async handleBlackjackToggle(
+    groupJid: string,
+    userSender: string,
+    enabled: boolean,
+  ): Promise<void> {
+    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
+    if (!allowed) {
+      await sendMessageToGroup(
+        groupJid,
+        "Solo los administradores del grupo pueden abrir o cerrar blackjack.",
+      );
+      return;
+    }
+
+    const group = await this.groupService.findByWhatsappId(groupJid);
+    if (!group) {
+      await sendMessageToGroup(
+        groupJid,
+        "This group is not registered with the bot.",
+      );
+      return;
+    }
+
+    if (!this.groupService.isCasinoEnabled(group)) {
+      await sendMessageToGroup(
+        groupJid,
+        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+      );
+      return;
+    }
+
+    if (enabled) {
+      const started = blackjackMachine.start(groupJid);
+      await sendMessageToGroup(
+        groupJid,
+        started
+          ? "🃏 Mesa de blackjack abierta. Entra con `/bj <amount>`."
+          : "La mesa de blackjack ya está abierta.",
+      );
+      return;
+    }
+
+    const stopped = blackjackMachine.stop(groupJid);
+    await sendMessageToGroup(
+      groupJid,
+      stopped
+        ? "Mesa de blackjack cerrada."
+        : "La mesa de blackjack no está abierta.",
     );
   }
 

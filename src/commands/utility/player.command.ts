@@ -6,8 +6,11 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "❤️ *Player usage*",
-  "• `/player help` — player commands menu",
+  "*Jugador*",
+  "",
+  "`/player help` — menú de jugador",
+  "",
+  "Más ayuda: `/help player`",
 ].join("\n");
 
 /**
@@ -16,7 +19,7 @@ const USAGE = [
  */
 export class PlayerCommand implements CommandHandler {
   command = Commands.PLAYER;
-  description = "Player menu: /player help";
+  description = "Menú de jugador: /player help";
 
   async execute(
     message: string,
@@ -27,7 +30,7 @@ export class PlayerCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }

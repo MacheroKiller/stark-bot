@@ -1,4 +1,5 @@
 import { handlers } from "./commands/command.registry";
+import { RankRewardScheduler } from "./core/schedulers/rank-reward.scheduler";
 import { WeeklySummaryScheduler } from "./core/schedulers/weekly-summary.scheduler";
 import { SummaryService } from "./core/summary/summary.service";
 import { whatsappClient } from "./core/whatsapp/client";
@@ -26,6 +27,7 @@ export class Application {
     await new GroupSummaryConfigService().loadCache();
     await this.initializeWhatsApp();
     this.startWeeklySummaryScheduler();
+    new RankRewardScheduler().start();
 
     this.logger.info("Stark Bot initialized successfully");
   }

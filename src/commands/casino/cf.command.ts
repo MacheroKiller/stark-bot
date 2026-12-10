@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
   casinoWinStreak,
   formatCasinoRevengeLine,
@@ -33,10 +34,12 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "Usage:",
-  "/cf head|tail <amount>",
-  "Example: /cf head 10",
-  "More help: /coinflip rules",
+  "*Coinflip*",
+  "",
+  "`/cf head|tail <amount>`",
+  "Ejemplo: `/cf head 10`",
+  "",
+  "Más ayuda: `/coinflip rules`",
 ].join("\n");
 
 const REACT_OK = "✅";
@@ -77,7 +80,7 @@ export class CfCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
@@ -159,8 +162,8 @@ export class CfCommand implements CommandHandler {
       }
 
       outcomeLine = perico
-        ? `WIN +${creditedProfit} (x2 Perico · odds ${odds}:1 · stake ${stake})`
-        : `WIN +${profit} (odds ${odds}:1 · stake ${stake})`;
+        ? `WIN +${formatCopCurrency(creditedProfit)} (+50% Perico · odds ${odds}:1 · stake ${formatCopCurrency(stake)})`
+        : `WIN +${formatCopCurrency(profit)} (odds ${odds}:1 · stake ${formatCopCurrency(stake)})`;
 
       try {
         const revenge = await maybeCasinoRevenge({
@@ -192,7 +195,7 @@ export class CfCommand implements CommandHandler {
             stake,
           );
           balance = wallet.balance;
-          outcomeLine = `LOSE · stake returned ${stake} (Happy Brownies)`;
+          outcomeLine = `LOSE · stake returned ${formatCopCurrency(stake)} (Happy Brownies)`;
         } catch (error) {
           logger.error("Coinflip Happy Brownies refund failed", {
             groupSender,
@@ -200,10 +203,10 @@ export class CfCommand implements CommandHandler {
             stake,
             error,
           });
-          outcomeLine = `LOSE −${stake}`;
+          outcomeLine = `LOSE −${formatCopCurrency(stake)}`;
         }
       } else {
-        outcomeLine = `LOSE −${stake}`;
+        outcomeLine = `LOSE −${formatCopCurrency(stake)}`;
       }
       if (balance == null) {
         try {
@@ -222,7 +225,7 @@ export class CfCommand implements CommandHandler {
       }
     }
 
-    const balancePart = balance != null ? ` · balance *${balance}*` : "";
+    const balancePart = balance != null ? ` · balance *${formatCopCurrency(balance)}*` : "";
     const caption = [
       `🪙 *Coinflip* · *${result}*`,
       `@${removeLidSuffix(userSender)} called *${call}* · ${outcomeLine}${balancePart}`,

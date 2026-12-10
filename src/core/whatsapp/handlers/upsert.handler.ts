@@ -22,6 +22,8 @@ import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
 import { mimicVowels } from "../../../shared/utils/text/mimic-vowels";
+import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
+import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -239,7 +241,7 @@ async function grantJoinCashBonus(
 
       grantedMentions.push(userJid);
       lines.push(
-        `💰 @${removeLidSuffix(userJid)} received *${JOIN_CASH_BONUS}* welcome cash.`,
+        `💰 @${removeLidSuffix(userJid)} received *${formatCopCurrency(JOIN_CASH_BONUS)}* welcome cash.`,
       );
       logger.info("Join cash bonus granted", { groupJid, userJid });
     } catch (error) {
@@ -280,6 +282,8 @@ async function countMessage(
 
   if (isNewUser?.totalMessagesSent === 1)
     logger.info(`Nuevo participante agregado: ${context.senderJid}`);
+
+  await announceMessageLeaderChange(group.whatsappId);
 }
 
 /**

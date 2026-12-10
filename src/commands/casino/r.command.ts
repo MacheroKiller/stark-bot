@@ -18,12 +18,14 @@ import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
 const USAGE = [
-  "Usage:",
-  "/r <numbers...> <amount>",
-  "/r red|black <amount>",
-  "/r even|odd <amount>",
-  "Examples: /r 34 31 20 22 10 · /r red 25 · /r odd 10",
-  "More help: /roulette rules",
+  "*Ruleta*",
+  "",
+  "`/r <numbers...> <amount>`",
+  "`/r red|black <amount>`",
+  "`/r even|odd <amount>`",
+  "Ejemplos: `/r 34 31 20 22 10` · `/r red 25` · `/r odd 10`",
+  "",
+  "Más ayuda: `/roulette rules`",
 ].join("\n");
 
 const REACT_OK = "✅";
@@ -68,7 +70,7 @@ export class RCommand implements CommandHandler {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
         groupSender,
-        "This command only works inside a group.\n" + USAGE,
+        "Este comando solo funciona en un grupo.\n" + USAGE,
       );
       return;
     }
