@@ -23,6 +23,7 @@ import { GroupSummaryConfigService } from "../../../database/services/GroupSumma
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
 import { mimicVowels } from "../../../shared/utils/text/mimic-vowels";
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
+import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -281,6 +282,8 @@ async function countMessage(
 
   if (isNewUser?.totalMessagesSent === 1)
     logger.info(`Nuevo participante agregado: ${context.senderJid}`);
+
+  await announceMessageLeaderChange(group.whatsappId);
 }
 
 /**

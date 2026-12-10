@@ -23,4 +23,8 @@ export interface Group {
   mutedJids?: string[];
   /** JIDs whose text the bot echoes with vowels replaced by i. */
   mimickedJids?: string[];
+  /** Last daily message-ranking payout (once per America/Bogota day). */
+  lastRankRewardAt?: Date | null;
+  /** Current first place in the message ranking, used to announce changes. */
+  messageRankLeaderJid?: string | null;
 }

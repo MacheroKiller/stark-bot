@@ -167,6 +167,26 @@ export class UserService {
       .toArray();
   }
 
+  async getMessageLeader(groupWhatsappId: string): Promise<User | null> {
+    return getUserCollection()
+      .find({ groupWhatsappId, totalMessagesSent: { $gt: 0 } })
+      .sort({ totalMessagesSent: -1, whatsappId: 1 })
+      .limit(1)
+      .next();
+  }
+
+  /** Message ranking used by the daily reward, highest count first. */
+  async getMessageRanking(
+    groupWhatsappId: string,
+    limit: number,
+  ): Promise<User[]> {
+    return getUserCollection()
+      .find({ groupWhatsappId, totalMessagesSent: { $gt: 0 } })
+      .sort({ totalMessagesSent: -1, whatsappId: 1 })
+      .limit(limit)
+      .toArray();
+  }
+
   /**
    * Finds a specific user within a WhatsApp group.
    *

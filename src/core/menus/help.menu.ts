@@ -66,7 +66,7 @@ const SECTIONS: HelpSection[] = [
         heading: "Comandos",
         entries: [
           { source: "/ping", command: "/ping", description: "comprobar que el bot responde" },
-          { source: "/top", command: "/top", description: "ranking de mensajes" },
+          { source: "/top", command: "/top", description: "ranking de mensajes; hay premio diario por puesto" },
           { source: "/find", command: "/find", description: "buscar a un usuario" },
           { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
           { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
@@ -74,7 +74,10 @@ const SECTIONS: HelpSection[] = [
         ],
       },
     ],
-    footer: ["Volver: `/help`"],
+    footer: [
+      "Premio diario: 1.º $ 1.000, 2.º $ 700, 3.º $ 500, y menos según el puesto.",
+      "Volver: `/help`",
+    ],
   },
   {
     id: "player",
