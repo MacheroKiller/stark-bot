@@ -66,6 +66,13 @@ export class DrugBuffTracker {
     return left;
   }
 
+  clearGroup(groupJid: string): void {
+    const prefix = `${groupJid}\0`;
+    for (const key of this.buffs.keys()) {
+      if (key.startsWith(prefix)) this.buffs.delete(key);
+    }
+  }
+
   clear(): void {
     this.buffs.clear();
   }

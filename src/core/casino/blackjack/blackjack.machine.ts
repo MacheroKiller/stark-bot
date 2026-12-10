@@ -4,6 +4,7 @@ import { WalletService } from "../../../database/services/WalletService/wallet.s
 import logger from "../../../shared/utils/logger/logger";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import {
+  sendBlackjackTurnButtons,
   sendGifToGroup,
   sendMessageToGroup,
 } from "../../whatsapp/send-message";
@@ -12,6 +13,10 @@ import {
   drugBuffs,
   lostStakeSaved,
 } from "../../player/drug-buffs";
+import {
+  formatMachineMalfunctionLine,
+  maybeMachineMalfunction,
+} from "../casino-malfunction";
 import {
   casinoWinStreak,
   formatCasinoRevengeLine,
@@ -335,10 +340,20 @@ export class BlackjackMachine {
         [
           `@${removeLidSuffix(hand.userJid)} ¿otra carta o te quedas?`,
           `${formatCards(hand.cards)} · total *${handValue(hand.cards)}*`,
-          "Usa `/bj hit` o `/bj stand`. Tienes 15 segundos.",
+          "Tienes 15 segundos.",
         ].join("\n"),
         [hand.userJid],
       );
+      const sentButtons = await sendBlackjackTurnButtons(
+        groupJid,
+        "Elige *Pedir carta* o *Quedarme*.",
+      );
+      if (!sentButtons) {
+        await sendMessageToGroup(
+          groupJid,
+          "Usa `/bj hit` o `/bj stand`.",
+        );
+      }
 
       const action = await this.waitForTurn(table, generation);
       if (!this.isRunning(groupJid) || table.generation !== generation) return;
@@ -448,33 +463,36 @@ export class BlackjackMachine {
 
     if (!this.isRunning(groupJid) || table.generation !== generation) return;
 
+    const settlement = await this.settle(groupJid, table);
+    const caption = [
+      `🃏 Mesa final · ${formatCards(table.dealer)} · total *${handValue(table.dealer)}*`,
+      settlement.text,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
     try {
       const gif = await renderBlackjackFinalGif(table.dealer);
-      await sendGifToGroup(
-        groupJid,
-        gif,
-        `🃏 Mesa final · ${formatCards(table.dealer)} · total *${handValue(table.dealer)}*`,
-      );
+      await sendGifToGroup(groupJid, gif, caption, settlement.mentions);
     } catch (error) {
       logger.error("Blackjack final GIF failed", { groupJid, error });
-      await sendMessageToGroup(
-        groupJid,
-        `🃏 Mesa final · ${formatCards(table.dealer)} · total *${handValue(table.dealer)}*`,
-      );
+      await sendMessageToGroup(groupJid, caption, settlement.mentions);
     }
 
-    await this.settle(groupJid, table);
     if (table.generation === generation) this.resetTable(groupJid);
   }
 
-  private async settle(groupJid: string, table: TableState): Promise<void> {
-    if (table.closed) return;
+  private async settle(
+    groupJid: string,
+    table: TableState,
+  ): Promise<{ text: string; mentions: string[] }> {
+    if (table.closed) return { text: "", mentions: [] };
     const hands = blackjackHandBook.getHands(groupJid);
     const lines = ["🃏 *Resultado de blackjack*"];
     const mentions: string[] = [];
 
     for (const hand of hands) {
-      if (table.closed) return;
+      if (table.closed) return { text: "", mentions: [] };
       if (hand.settled) continue;
       hand.settled = true;
       const outcome = resolveBlackjackOutcome(hand.cards, table.dealer);
@@ -483,7 +501,7 @@ export class BlackjackMachine {
       mentions.push(hand.userJid);
     }
 
-    await sendMessageToGroup(groupJid, lines.join("\n"), mentions);
+    return { text: lines.join("\n"), mentions };
   }
 
   private async payHand(
@@ -548,6 +566,26 @@ export class BlackjackMachine {
     let line = perico
       ? `${tag} ${label} con *${total}* · +${formatCopCurrency(creditedProfit)} (+50% Perico)`
       : `${tag} ${label} con *${total}* · +${formatCopCurrency(profit)}`;
+
+    try {
+      const malfunction = await maybeMachineMalfunction({
+        groupJid,
+        userJid: hand.userJid,
+        gameId: GAME_ID,
+        wonAmount: creditedProfit,
+        walletService: this.walletService,
+        casinoBankService: this.casinoBankService,
+      });
+      if (malfunction) {
+        line += `\n${formatMachineMalfunctionLine(malfunction)}`;
+      }
+    } catch (error) {
+      logger.error("Blackjack machine malfunction failed", {
+        groupJid,
+        userJid: hand.userJid,
+        error,
+      });
+    }
 
     try {
       const revenge = await maybeCasinoRevenge({

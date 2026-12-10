@@ -35,6 +35,13 @@ export class AttackCooldown {
     this.lastAttackAt.delete(cooldownKey(groupJid, userJid));
   }
 
+  clearGroup(groupJid: string): void {
+    const prefix = `${groupJid}\0`;
+    for (const key of this.lastAttackAt.keys()) {
+      if (key.startsWith(prefix)) this.lastAttackAt.delete(key);
+    }
+  }
+
   clear(): void {
     this.lastAttackAt.clear();
   }

@@ -13,6 +13,10 @@ import {
   lostStakeSaved,
 } from "../../player/drug-buffs";
 import {
+  formatMachineMalfunctionLine,
+  maybeMachineMalfunction,
+} from "../casino-malfunction";
+import {
   casinoWinStreak,
   formatCasinoRevengeLine,
   maybeCasinoRevenge,
@@ -275,6 +279,26 @@ export class RouletteMachine {
           : `@${removeLidSuffix(bet.userJid)} WIN +${formatCopCurrency(profit)} (${label} · odds ${odds}:1 · stake ${formatCopCurrency(bet.amount)})`,
       );
       mentions.push(bet.userJid);
+
+      try {
+        const malfunction = await maybeMachineMalfunction({
+          groupJid,
+          userJid: bet.userJid,
+          gameId: "roulette",
+          wonAmount: creditedProfit,
+          walletService: this.walletService,
+          casinoBankService: this.casinoBankService,
+        });
+        if (malfunction) {
+          winnerLines.push(formatMachineMalfunctionLine(malfunction));
+        }
+      } catch (error) {
+        logger.error("Roulette machine malfunction failed", {
+          groupJid,
+          userJid: bet.userJid,
+          error,
+        });
+      }
 
       try {
         const revenge = await maybeCasinoRevenge({

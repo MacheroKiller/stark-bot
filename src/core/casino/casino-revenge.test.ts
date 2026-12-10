@@ -15,8 +15,10 @@ describe("revengeChance", () => {
   });
 
   test("sube con la racha y nunca llega a 100%", () => {
-    expect(revengeChance(3)).toBeCloseTo(0.2);
-    expect(revengeChance(4)).toBeCloseTo(0.3);
+    expect(revengeChance(3)).toBe(0);
+    expect(revengeChance(4)).toBe(0);
+    expect(revengeChance(5)).toBeCloseTo(0.2);
+    expect(revengeChance(6)).toBeCloseTo(0.3);
     expect(revengeChance(10)).toBeCloseTo(0.7);
     expect(revengeChance(100)).toBeLessThan(1);
   });
@@ -55,6 +57,17 @@ describe("CasinoWinStreak", () => {
     streaks.recordLoss("g", "u");
     expect(streaks.get("g", "u")).toBe(0);
   });
+
+  test("cuenta la racha de cada jugador por separado", () => {
+    const streaks = new CasinoWinStreak();
+    expect(streaks.recordWin("g", "ana")).toBe(1);
+    expect(streaks.recordWin("g", "luis")).toBe(1);
+    expect(streaks.recordWin("g", "ana")).toBe(2);
+    expect(streaks.get("g", "luis")).toBe(1);
+    streaks.recordLoss("g", "ana");
+    expect(streaks.get("g", "ana")).toBe(0);
+    expect(streaks.get("g", "luis")).toBe(1);
+  });
 });
 
 describe("maybeCasinoRevenge + tusi", () => {
@@ -85,5 +98,29 @@ describe("maybeCasinoRevenge + tusi", () => {
 
     expect(result).toBeNull();
     expect(streakTracker.get("g", "u")).toBe(3);
+  });
+});
+
+describe("maybeCasinoRevenge racha mínima", () => {
+  test("no sospecha antes de 5 victorias seguidas del mismo jugador", async () => {
+    const streakTracker = new CasinoWinStreak();
+    for (let i = 0; i < 3; i++) streakTracker.recordWin("g", "u");
+
+    const result = await maybeCasinoRevenge({
+      groupJid: "g",
+      userJid: "u",
+      streakTracker,
+      rng: () => 0,
+      walletService: {
+        findOrCreate: async () => ({ balance: 10_000 }),
+        debit: async () => {
+          throw new Error("no debería debitar");
+        },
+      } as never,
+      casinoBankService: { deposit: async () => {} } as never,
+    });
+
+    expect(result).toBeNull();
+    expect(streakTracker.get("g", "u")).toBe(4);
   });
 });

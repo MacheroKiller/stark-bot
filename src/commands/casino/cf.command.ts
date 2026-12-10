@@ -1,6 +1,10 @@
 import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
+  formatMachineMalfunctionLine,
+  maybeMachineMalfunction,
+} from "../../core/casino/casino-malfunction";
+import {
   casinoWinStreak,
   formatCasinoRevengeLine,
   maybeCasinoRevenge,
@@ -136,6 +140,7 @@ export class CfCommand implements CommandHandler {
     let outcomeLine: string;
 
     let revengeLine: string | undefined;
+    let malfunctionLine: string | undefined;
 
     if (odds != null) {
       const payout = payoutAmount(stake, odds);
@@ -164,6 +169,27 @@ export class CfCommand implements CommandHandler {
       outcomeLine = perico
         ? `WIN +${formatCopCurrency(creditedProfit)} (+50% Perico · odds ${odds}:1 · stake ${formatCopCurrency(stake)})`
         : `WIN +${formatCopCurrency(profit)} (odds ${odds}:1 · stake ${formatCopCurrency(stake)})`;
+
+      try {
+        const malfunction = await maybeMachineMalfunction({
+          groupJid: groupSender,
+          userJid: userSender,
+          gameId: GAME_ID,
+          wonAmount: creditedProfit,
+          walletService: this.walletService,
+          casinoBankService: this.casinoBankService,
+        });
+        if (malfunction) {
+          balance = malfunction.balanceAfter;
+          malfunctionLine = formatMachineMalfunctionLine(malfunction);
+        }
+      } catch (error) {
+        logger.error("Coinflip machine malfunction failed", {
+          groupSender,
+          userSender,
+          error,
+        });
+      }
 
       try {
         const revenge = await maybeCasinoRevenge({
@@ -229,6 +255,7 @@ export class CfCommand implements CommandHandler {
     const caption = [
       `🪙 *Coinflip* · *${result}*`,
       `@${removeLidSuffix(userSender)} called *${call}* · ${outcomeLine}${balancePart}`,
+      ...(malfunctionLine ? [malfunctionLine] : []),
       ...(revengeLine ? [revengeLine] : []),
     ].join("\n");
     const mentions = [userSender];

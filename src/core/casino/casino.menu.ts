@@ -32,6 +32,7 @@ export function buildCasinoGamesMenu(): string {
     [
       menuHeading("Dinero"),
       menuCommand("/balance", "tu saldo"),
+      menuCommand("/balance @user", "saldo de otro jugador"),
       menuCommand("/payday", `cobrar ${formatCopCurrency(500)} una vez al día`),
     ],
     [
@@ -148,6 +149,7 @@ export function buildBlackjackHelp(): string {
       menuCommand("/bj <amount>", "entrar a la ronda, ejemplo: `/bj 100`"),
       menuCommand("/bj hit", "pedir otra carta en tu turno"),
       menuCommand("/bj stand", "quedarte en tu turno"),
+      "En tu turno también puedes usar los botones *Pedir carta* y *Quedarme*.",
       "Una mano por jugador y ronda. La cantidad debe ser mayor que *0*.",
     ],
     [

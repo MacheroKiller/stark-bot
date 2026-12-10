@@ -2,8 +2,12 @@ import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
 import { blackjackMachine } from "../../core/casino/blackjack";
+import { casinoWinStreak } from "../../core/casino/casino-revenge";
+import { coinflipCooldown } from "../../core/casino/coinflip";
 import { rouletteMachine } from "../../core/casino/roulette";
 import { sicBoMachine } from "../../core/casino/sic-bo";
+import { attackCooldown } from "../../core/player/attack.cooldown";
+import { drugBuffs } from "../../core/player/drug-buffs";
 import { whatsappClient } from "../../core/whatsapp/client";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
@@ -185,11 +189,20 @@ export class CasinoCommand implements CommandHandler {
   }
 
   /**
-   * Reset global bank + set every live group participant wallet to starting cash.
+   * Reset bank, wallets, inventory, weapons, luxuries, HP and timed effects.
    * Intentionally silent aside from the single enable reply.
    */
   private async seedCasinoEconomy(groupJid: string): Promise<void> {
     await this.casinoBankService.resetWithCapital(CASINO_ENABLE_BANK);
+    await this.userService.resetGroupPlayers(groupJid);
+    await this.walletService.resetGroupWallets(
+      groupJid,
+      CASINO_ENABLE_PLAYER_CASH,
+    );
+    drugBuffs.clearGroup(groupJid);
+    casinoWinStreak.clearGroup(groupJid);
+    attackCooldown.clearGroup(groupJid);
+    coinflipCooldown.clearGroup(groupJid);
 
     try {
       const meta = await whatsappClient.getSocket().groupMetadata(groupJid);

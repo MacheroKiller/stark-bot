@@ -13,6 +13,10 @@ import {
   lostStakeSaved,
 } from "../../player/drug-buffs";
 import {
+  formatMachineMalfunctionLine,
+  maybeMachineMalfunction,
+} from "../casino-malfunction";
+import {
   casinoWinStreak,
   formatCasinoRevengeLine,
   maybeCasinoRevenge,
@@ -271,6 +275,26 @@ export class SicBoMachine {
           : `@${removeLidSuffix(bet.userJid)} WIN +${formatCopCurrency(profit)} (odds ${odds}:1 · stake ${formatCopCurrency(bet.amount)})`,
       );
       mentions.push(bet.userJid);
+
+      try {
+        const malfunction = await maybeMachineMalfunction({
+          groupJid,
+          userJid: bet.userJid,
+          gameId: "sicBo",
+          wonAmount: creditedProfit,
+          walletService: this.walletService,
+          casinoBankService: this.casinoBankService,
+        });
+        if (malfunction) {
+          winnerLines.push(formatMachineMalfunctionLine(malfunction));
+        }
+      } catch (error) {
+        logger.error("Sic Bo machine malfunction failed", {
+          groupJid,
+          userJid: bet.userJid,
+          error,
+        });
+      }
 
       try {
         const revenge = await maybeCasinoRevenge({
