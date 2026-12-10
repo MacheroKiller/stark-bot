@@ -24,6 +24,7 @@ import { MessageHistoryService } from "../../../database/services/MessageHistory
 import { mimicVowels } from "../../../shared/utils/text/mimic-vowels";
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
+import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -124,6 +125,16 @@ export function MessageUpsertEvents(sock: WASocket) {
             messageHistoryService,
           );
         }
+        if (isFromGroup) {
+          const handledButton = await handleBlackjackButtonPress(
+            context.groupJid,
+            context.senderJid,
+            msg,
+            groupService,
+          );
+          if (handledButton) continue;
+        }
+
         if (isCommand) await handleCommand.handle(trimmedText, context, msg);
       } catch (error) {
         logger.error("Error procesando mensaje individual en messages.upsert", {

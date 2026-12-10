@@ -1,6 +1,12 @@
 import { type WAMessage, type WAMessageKey, type WASocket } from "baileys";
+import {
+  BJ_HIT_BUTTON,
+  BJ_STAND_BUTTON,
+} from "../../commands/casino/bj.buttons.parse";
 import logger from "../../shared/utils/logger/logger";
 import { whatsappClient } from "./client";
+
+export { BJ_HIT_BUTTON, BJ_STAND_BUTTON };
 
 /**
  * Manages WhatsApp message sending and socket registration.
@@ -18,6 +24,42 @@ async function simulateTyping(jid: string, duration = 2000) {
   await socket.sendPresenceUpdate("composing", jid);
   await new Promise((r) => setTimeout(r, duration));
   await socket.sendPresenceUpdate("paused", jid);
+}
+
+/**
+ * Sends the blackjack turn prompt with hit and stand buttons.
+ * @returns true when WhatsApp accepted the button message.
+ */
+export async function sendBlackjackTurnButtons(
+  whatsappId: string,
+  message: string,
+): Promise<boolean> {
+  socket = whatsappClient.getSocket();
+
+  if (!whatsappId || !message) {
+    logger.error("❌ Invalid whatsappId or message");
+    return false;
+  }
+
+  try {
+    await simulateTyping(whatsappId, 800);
+    await socket.sendMessage(whatsappId, {
+      interactive: {
+        body: message,
+        nativeFlow: {
+          buttons: [
+            { type: "quick_reply", id: BJ_HIT_BUTTON, text: "Pedir carta" },
+            { type: "quick_reply", id: BJ_STAND_BUTTON, text: "Quedarme" },
+          ],
+        },
+      },
+    });
+    return true;
+  } catch (err: unknown) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to send blackjack buttons: ${errorMessage}`);
+    return false;
+  }
 }
 
 /**

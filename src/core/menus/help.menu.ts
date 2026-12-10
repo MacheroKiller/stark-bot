@@ -102,6 +102,7 @@ const SECTIONS: HelpSection[] = [
         heading: "Dinero",
         entries: [
           { source: "/balance", command: "/balance", description: "tu saldo" },
+          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
           { source: "/balance", command: "/balance top", description: "los 3 más ricos" },
           { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
         ],
@@ -142,6 +143,7 @@ const SECTIONS: HelpSection[] = [
         heading: "Dinero",
         entries: [
           { source: "/balance", command: "/balance", description: "tu saldo" },
+          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
           { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
         ],
       },

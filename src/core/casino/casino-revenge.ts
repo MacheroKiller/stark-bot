@@ -8,14 +8,15 @@ import {
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 
 /** Consecutive wins required before the house can strike. */
-export const CASINO_REVENGE_MIN_STREAK = 3;
+export const CASINO_REVENGE_MIN_STREAK = 5;
 
 /** Steal between 1% and 30% of the player's balance. */
 export const CASINO_REVENGE_STEAL_MIN_PCT = 1;
 export const CASINO_REVENGE_STEAL_MAX_PCT = 30;
 
 function streakKey(groupJid: string, userJid: string): string {
-  return `${groupJid}\0${userJid}`;
+  const user = userJid.replace(/:\d+(?=@)/, "");
+  return `${groupJid}\0${user}`;
 }
 
 /**
@@ -24,8 +25,8 @@ function streakKey(groupJid: string, userJid: string): string {
  */
 export function revengeChance(streak: number): number {
   if (streak < CASINO_REVENGE_MIN_STREAK) return 0;
-  // streak 3 → 20%, 4 → 30%, … capped at 70%
-  return Math.min(0.7, 0.1 * (streak - 1));
+  // streak 5 → 20%, 6 → 30%, … capped at 70%
+  return Math.min(0.7, 0.1 * (streak - 3));
 }
 
 export function rollStealPercent(rng: () => number = Math.random): number {
@@ -70,6 +71,13 @@ export class CasinoWinStreak {
 
   reset(groupJid: string, userJid: string): void {
     this.streaks.delete(streakKey(groupJid, userJid));
+  }
+
+  clearGroup(groupJid: string): void {
+    const prefix = `${groupJid}\0`;
+    for (const key of this.streaks.keys()) {
+      if (key.startsWith(prefix)) this.streaks.delete(key);
+    }
   }
 
   clear(): void {

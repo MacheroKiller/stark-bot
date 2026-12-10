@@ -111,6 +111,24 @@ export class WalletService {
     return wallet;
   }
 
+  /** Sets every wallet in a group to `balance` and clears payday claims. */
+  async resetGroupWallets(
+    groupWhatsappId: string,
+    balance: number,
+  ): Promise<void> {
+    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+      throw new Error(`Invalid balance: ${balance}`);
+    }
+
+    await getWalletCollection().updateMany(
+      { groupWhatsappId },
+      {
+        $set: { balance, updatedAt: new Date() },
+        $unset: { lastPaydayAt: "" },
+      },
+    );
+  }
+
   /** Bulk absolute balance set for many users in one group. */
   async setBalancesForUsers(
     groupWhatsappId: string,
@@ -131,6 +149,7 @@ export class WalletService {
           filter: { groupWhatsappId, whatsappId },
           update: {
             $set: { balance, updatedAt: now },
+            $unset: { lastPaydayAt: "" },
             $setOnInsert: {
               groupWhatsappId,
               whatsappId,

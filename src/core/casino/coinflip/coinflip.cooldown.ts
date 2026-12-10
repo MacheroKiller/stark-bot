@@ -42,6 +42,13 @@ export class CoinflipCooldown {
     this.lastFlipAt.delete(cooldownKey(groupJid, userJid));
   }
 
+  clearGroup(groupJid: string): void {
+    const prefix = `${groupJid}\0`;
+    for (const key of this.lastFlipAt.keys()) {
+      if (key.startsWith(prefix)) this.lastFlipAt.delete(key);
+    }
+  }
+
   /** Test helper — clear all tracked cooldowns. */
   clear(): void {
     this.lastFlipAt.clear();

@@ -19,7 +19,7 @@ const CLEAR_HP_REGEN = {
 
 function emptyInventory() {
   return {
-    hand: [] as const,
+    hand: [] as InventoryItem[],
     potions: [] as { id: string; qty: number }[],
     drugs: [] as { id: string; qty: number }[],
   };
@@ -150,6 +150,26 @@ export class UserService {
     }
 
     return this.materializeHp(patched);
+  }
+
+  /** Restores HP, inventory, weapons and luxuries for every player in a group. */
+  async resetGroupPlayers(groupWhatsappId: string): Promise<void> {
+    await getUserCollection().updateMany(
+      { groupWhatsappId },
+      {
+        $set: {
+          hp: DEFAULT_PLAYER_HP,
+          inventory: emptyInventory(),
+          ownedWeaponIds: [],
+          ownedLuxuryIds: [],
+        },
+        $unset: {
+          hpRegenUntil: "",
+          hpRegenFrom: "",
+          hpRegenStartHp: "",
+        },
+      },
+    );
   }
 
   /**

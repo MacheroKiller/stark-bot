@@ -10,6 +10,7 @@ const USAGE = [
   "*Saldo*",
   "",
   "`/balance` — tu saldo",
+  "`/balance @user` — saldo de otro jugador",
   "`/balance top` — los 3 más ricos",
   "",
   "Más ayuda: `/help player`",
@@ -19,7 +20,7 @@ const TOP_TROPHIES = ["🥇", "🥈", "🥉"] as const;
 
 export class BalanceCommand implements CommandHandler {
   command = Commands.BALANCE;
-  description = "Show your wallet balance or the group's top 3";
+  description = "Show a wallet balance or the group's top 3";
 
   private readonly walletService = new WalletService();
 
@@ -27,7 +28,7 @@ export class BalanceCommand implements CommandHandler {
     message: string,
     groupSender: string,
     userSender: string,
-    _msgObj?: proto.IWebMessageInfo,
+    msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
     if (!isGroupJid(groupSender)) {
       await sendMessageToGroup(
@@ -38,9 +39,11 @@ export class BalanceCommand implements CommandHandler {
     }
 
     const parts = message.trim().split(/\s+/).slice(1).map((p) => p.toLowerCase());
+    const mentionedJid =
+      msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
 
     if (parts.length === 0) {
-      await this.handleOwnBalance(groupSender, userSender);
+      await this.handleBalance(groupSender, userSender);
       return;
     }
 
@@ -49,17 +52,27 @@ export class BalanceCommand implements CommandHandler {
       return;
     }
 
+    const asksOther =
+      Boolean(mentionedJid) &&
+      (parts[0] === "user" || parts[0]?.startsWith("@"));
+
+    if (asksOther && mentionedJid) {
+      await this.handleBalance(groupSender, mentionedJid);
+      return;
+    }
+
     await sendMessageToGroup(groupSender, USAGE);
   }
 
-  private async handleOwnBalance(
+  private async handleBalance(
     groupJid: string,
     userJid: string,
   ): Promise<void> {
-    const wallet = await this.walletService.findOrCreate(groupJid, userJid);
+    const wallet = await this.walletService.findWallet(groupJid, userJid);
+    const balance = wallet?.balance ?? 0;
     await sendMessageToGroup(
       groupJid,
-      `💰 @${removeLidSuffix(userJid)} · balance: *${formatCopCurrency(wallet.balance)}*`,
+      `💰 @${removeLidSuffix(userJid)} · balance: *${formatCopCurrency(balance)}*`,
       [userJid],
     );
   }

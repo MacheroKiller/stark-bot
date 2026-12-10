@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 const findOneAndUpdate = mock();
 const findOne = mock();
 const bulkWrite = mock();
+const updateMany = mock();
 
 mock.module("../../models/wallet.model", () => ({
   getWalletCollection: () => ({
     findOneAndUpdate,
     findOne,
     bulkWrite,
+    updateMany,
   }),
 }));
 
@@ -122,6 +124,27 @@ describe("WalletService.setBalance / setBalancesForUsers", () => {
     expect(bulkWrite).toHaveBeenCalledTimes(1);
     const ops = bulkWrite.mock.calls[0]?.[0] as unknown[];
     expect(ops).toHaveLength(2);
+  });
+});
+
+describe("WalletService.resetGroupWallets", () => {
+  beforeEach(() => {
+    updateMany.mockReset();
+  });
+
+  test("deja el saldo del grupo en el valor inicial y limpia el payday", async () => {
+    updateMany.mockResolvedValue({ modifiedCount: 3 });
+
+    const service = new WalletService();
+    await service.resetGroupWallets(GROUP, 1000);
+
+    expect(updateMany).toHaveBeenCalledWith(
+      { groupWhatsappId: GROUP },
+      {
+        $set: expect.objectContaining({ balance: 1000 }),
+        $unset: { lastPaydayAt: "" },
+      },
+    );
   });
 });
 
