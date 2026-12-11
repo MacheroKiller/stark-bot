@@ -75,7 +75,7 @@ const SECTIONS: HelpSection[] = [
       },
     ],
     footer: [
-      "Premio diario: 1.º $ 1.000, 2.º $ 700, 3.º $ 500, y menos según el puesto.",
+      "Premio diario solo si el casino está activo: 1.º $ 1.000, 2.º $ 700, 3.º $ 500, y menos según el puesto.",
       "Volver: `/help`",
     ],
   },
