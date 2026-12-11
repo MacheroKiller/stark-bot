@@ -58,6 +58,13 @@ export class GroupService {
     return getGroupCollection().find({ status: "approved" }).toArray();
   }
 
+  /** Approved groups where `/casino enable` is on. */
+  async findApprovedWithCasino(): Promise<Group[]> {
+    return getGroupCollection()
+      .find({ status: "approved", casinoEnabled: true })
+      .toArray();
+  }
+
   /**
    * Marks today's ranking payout for a group.
    * @returns true if this call claimed the day.
@@ -71,6 +78,7 @@ export class GroupService {
       {
         whatsappId,
         status: "approved",
+        casinoEnabled: true,
         $or: [
           { lastRankRewardAt: { $exists: false } },
           { lastRankRewardAt: null },

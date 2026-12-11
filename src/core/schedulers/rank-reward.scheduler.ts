@@ -15,7 +15,7 @@ import logger from "../../shared/utils/logger/logger";
 const RANK_REWARD_CRON = "5 0 * * *";
 const TIMEZONE = "America/Bogota";
 
-/** Pays daily message-ranking rewards in every approved group. */
+/** Pays daily message-ranking rewards in groups with the casino enabled. */
 export class RankRewardScheduler {
   private task?: ScheduledTask;
   private running = false;
@@ -65,9 +65,10 @@ export class RankRewardScheduler {
 
     this.running = true;
     try {
-      const groups = await this.groupService.findApproved();
+      const groups = await this.groupService.findApprovedWithCasino();
       for (const group of groups) {
         if (!isGroupAllowedInCurrentEnv(group.whatsappId)) continue;
+        if (group.casinoEnabled !== true) continue;
         await this.payGroup(group.whatsappId, now);
       }
     } finally {
