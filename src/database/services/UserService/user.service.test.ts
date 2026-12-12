@@ -365,7 +365,6 @@ describe("UserService.setAdminStatus", () => {
             $setOnInsert: {
               whatsappId: "111",
               groupWhatsappId: "grupo-A",
-              isAdmin: false,
               hp: 100,
               inventory: { hand: [], potions: [], drugs: [] },
               ownedWeaponIds: [],
@@ -383,7 +382,6 @@ describe("UserService.setAdminStatus", () => {
             $setOnInsert: {
               whatsappId: "222",
               groupWhatsappId: "grupo-A",
-              isAdmin: false,
               hp: 100,
               inventory: { hand: [], potions: [], drugs: [] },
               ownedWeaponIds: [],
@@ -395,6 +393,18 @@ describe("UserService.setAdminStatus", () => {
         },
       },
     ]);
+  });
+
+  test("no repite isAdmin en $setOnInsert y $set (conflicto en Mongo)", async () => {
+    const service = new UserService();
+    await service.setAdminStatus("grupo-A", [
+      { whatsappId: "111", isAdmin: true },
+    ]);
+
+    const [ops] = bulkWrite.mock.calls[0] as [any[]];
+    const { $setOnInsert, $set } = ops[0].updateOne.update;
+    const overlap = Object.keys($setOnInsert).filter((k) => k in $set);
+    expect(overlap).toEqual([]);
   });
 });
 
