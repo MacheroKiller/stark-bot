@@ -320,18 +320,48 @@ export class UserService {
   ) {
     if (updates.length === 0) return;
 
-    const ops = updates.map(({ whatsappId, isAdmin }) => ({
-      updateOne: {
-        filter: { whatsappId, groupWhatsappId },
-        update: {
-          $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
-          $set: { isAdmin },
+    const ops = updates.map(({ whatsappId, isAdmin }) => {
+      // `isAdmin` must not appear in both $setOnInsert and $set: MongoDB
+      // rejects the whole update with a path conflict (code 40).
+      const { isAdmin: _ignored, ...insertDefaults } = playerInsertDefaults(
+        whatsappId,
+        groupWhatsappId,
+      );
+      return {
+        updateOne: {
+          filter: { whatsappId, groupWhatsappId },
+          update: {
+            $setOnInsert: insertDefaults,
+            $set: { isAdmin },
+          },
+          upsert: true,
         },
-        upsert: true,
-      },
-    }));
+      };
+    });
 
     await getUserCollection().bulkWrite(ops);
+  }
+
+  /**
+   * Clears the administrator flag for every user in the group whose id is not
+   * in `adminIds` (e.g. users demoted or removed while the bot was offline).
+   *
+   * @returns The number of users whose flag was cleared.
+   */
+  async revokeAdminsExcept(
+    groupWhatsappId: string,
+    adminIds: string[],
+  ): Promise<number> {
+    const result = await getUserCollection().updateMany(
+      {
+        groupWhatsappId,
+        isAdmin: true,
+        whatsappId: { $nin: adminIds },
+      },
+      { $set: { isAdmin: false } },
+    );
+
+    return result.modifiedCount;
   }
 
   /**

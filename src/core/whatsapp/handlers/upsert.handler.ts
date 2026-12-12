@@ -21,7 +21,7 @@ import {
 import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
-import { mimicVowels } from "../../../shared/utils/text/mimic-vowels";
+import { mimicMessage } from "../../../shared/utils/text/mimic-message";
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
@@ -103,12 +103,16 @@ export function MessageUpsertEvents(sock: WASocket) {
           trimmedText &&
           groupService.isMimicked(group, context.senderJid)
         ) {
-          const mimicked = mimicVowels(trimmedText);
-          if (mimicked) {
+          const mentionedJids =
+            msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.filter(
+              (jid): jid is string => Boolean(jid),
+            ) ?? [];
+          const mimicked = mimicMessage(trimmedText, mentionedJids);
+          if (mimicked.text) {
             await sendMessageToGroup(
               context.groupJid,
-              mimicked,
-              undefined,
+              mimicked.text,
+              mimicked.mentions,
               msg,
             );
           }

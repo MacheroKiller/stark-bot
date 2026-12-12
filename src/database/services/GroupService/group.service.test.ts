@@ -5,9 +5,11 @@ import { GroupService } from "./group.service";
 
 const findOne = mock();
 const findOneAndUpdate = mock();
+const toArray = mock();
+const find = mock(() => ({ toArray }));
 
 mock.module("../../models/group.model", () => ({
-  getGroupCollection: () => ({ findOne, findOneAndUpdate }),
+  getGroupCollection: () => ({ findOne, findOneAndUpdate, find }),
 }));
 
 describe("GroupService.findByWhatsappId", () => {
@@ -191,6 +193,25 @@ describe("GroupService.updateStatus", () => {
 
       const [, updateArg] = findOneAndUpdate.mock.calls[0]!;
       expect(updateArg.$set.lastResetAt).toBeInstanceOf(Date);
+    });
+  });
+});
+
+describe("GroupService.findApprovedWithCasino", () => {
+  beforeEach(() => {
+    find.mockClear();
+    toArray.mockReset();
+  });
+
+  test("solo busca grupos aprobados con el casino activo", async () => {
+    toArray.mockResolvedValue([]);
+
+    const service = new GroupService();
+    await service.findApprovedWithCasino();
+
+    expect(find).toHaveBeenCalledWith({
+      status: "approved",
+      casinoEnabled: true,
     });
   });
 });

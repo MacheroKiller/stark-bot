@@ -13,6 +13,7 @@ import { mkdir } from "fs/promises";
 import pino from "pino";
 import { registerConnectionEvents } from "./handlers/connection.handler";
 import { MessageUpsertEvents } from "./handlers/upsert.handler";
+import { defaultAdminSyncDeps, syncGroupAdmins } from "./admin-sync";
 
 /**
  * Manages WhatsApp client session using Baileys and multi-file auth state.
@@ -114,8 +115,20 @@ export class WhatsAppClient {
     });
 
     this.sock.ev.on("creds.update", saveCreds);
+    const sock = this.sock;
     this.sock.ev.on("connection.update", (u) => {
-      if (u.connection === "open") this.reconnectAttempts = 0;
+      if (u.connection !== "open") return;
+      this.reconnectAttempts = 0;
+      // Fire-and-forget: never block or break the connection on a sync error.
+      syncGroupAdmins(defaultAdminSyncDeps(() => sock.groupFetchAllParticipating()))
+        .then(({ synced, failed }) =>
+          logger.info(
+            `Admins sincronizados al conectar: ${synced} grupos (${failed} con error)`,
+          ),
+        )
+        .catch((error) =>
+          logger.error("Error sincronizando admins al conectar", { error }),
+        );
     });
     registerConnectionEvents(this.sock, () => this.reconnect());
     MessageUpsertEvents(this.sock);
