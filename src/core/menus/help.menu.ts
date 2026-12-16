@@ -20,6 +20,7 @@ export type HelpSectionId =
 export type HelpViewer = {
   isAdmin: boolean;
   isOwner: boolean;
+  casinoEnabled: boolean;
   hiddenCommands: ReadonlySet<string>;
   commandStatus: ReadonlyMap<string, string>;
 };
@@ -37,6 +38,8 @@ type HelpSection = {
   openCommand: string;
   adminOnly?: boolean;
   ownerOnly?: boolean;
+  /** Hidden from /help while the group casino is off. */
+  requiresCasino?: boolean;
   blocks: Array<{ heading: string; entries: HelpEntry[] }>;
   footer: string[];
 };
@@ -70,6 +73,7 @@ const SECTIONS: HelpSection[] = [
           { source: "/find", command: "/find", description: "buscar a un usuario" },
           { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
           { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
+          { source: "/sticker", command: "/sticker", description: "sticker desde imagen o video (con sonido)" },
           { source: "/help", command: "/help", description: "volver al índice" },
         ],
       },
@@ -84,6 +88,7 @@ const SECTIONS: HelpSection[] = [
     title: "Jugador",
     summary: "vida, ataque y dinero",
     openCommand: "/help player",
+    requiresCasino: true,
     blocks: [
       {
         heading: "Estado",
@@ -126,6 +131,7 @@ const SECTIONS: HelpSection[] = [
     title: "Casino",
     summary: "juegos y apuestas",
     openCommand: "/help casino",
+    requiresCasino: true,
     blocks: [
       {
         heading: "Juegos",
@@ -158,6 +164,7 @@ const SECTIONS: HelpSection[] = [
     title: "Tienda",
     summary: "bebidas, drogas, espadas y lujos",
     openCommand: "/help shop",
+    requiresCasino: true,
     blocks: [
       {
         heading: "Categorías",
@@ -227,6 +234,7 @@ const SECTIONS: HelpSection[] = [
           { source: "/globaldisable", command: "/globaldisable <command>", description: "desactivar un comando en todos los grupos" },
           { source: "/globalenable", command: "/globalenable <command>", description: "activar un comando en todos los grupos" },
           { source: "/setsummaryprompt", command: "/setsummaryprompt @<jid> <text>", description: "prompt del resumen semanal" },
+          { source: "/ia", command: "/ia <pregunta>", description: "preguntar a la IA configurada" },
         ],
       },
       {
@@ -250,10 +258,11 @@ export function resolveHelpSection(raw: string | undefined): HelpSectionId | nul
 
 export function canViewHelpSection(
   sectionId: HelpSectionId,
-  viewer: Pick<HelpViewer, "isAdmin" | "isOwner">,
+  viewer: Pick<HelpViewer, "isAdmin" | "isOwner" | "casinoEnabled">,
 ): boolean {
   const section = SECTIONS.find((item) => item.id === sectionId);
   if (!section) return false;
+  if (section.requiresCasino && !viewer.casinoEnabled) return false;
   if (section.ownerOnly && !viewer.isOwner) return false;
   if (section.adminOnly && !viewer.isAdmin && !viewer.isOwner) return false;
   return true;
@@ -271,8 +280,15 @@ export function collectCommandVisibility(opts: {
     opts.globalConfigs.map((config) => [config.command, config]),
   );
 
+  const casinoEnabled = opts.group?.casinoEnabled === true;
+
   for (const handler of opts.handlers) {
     if (handler.requiresOwner) continue;
+
+    if (handler.requiresCasino && !casinoEnabled) {
+      hiddenCommands.add(handler.command);
+      continue;
+    }
 
     const globalConfig = globalConfigMap.get(handler.command);
     const globallyDisabled = Boolean(globalConfig && !globalConfig.enabled);

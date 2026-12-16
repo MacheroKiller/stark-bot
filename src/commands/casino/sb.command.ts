@@ -41,6 +41,7 @@ const REACT_NO = "❌";
 export class SbCommand implements CommandHandler {
   command = Commands.SB;
   description = "Place a Sic Bo bet (only while Sic Bo is running)";
+  requiresCasino = true;
 
   private readonly walletService = new WalletService();
   private readonly casinoBankService = new CasinoBankService();

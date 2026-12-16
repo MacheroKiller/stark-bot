@@ -21,6 +21,7 @@ const TOP_TROPHIES = ["🥇", "🥈", "🥉"] as const;
 export class BalanceCommand implements CommandHandler {
   command = Commands.BALANCE;
   description = "Show a wallet balance or the group's top 3";
+  requiresCasino = true;
 
   private readonly walletService = new WalletService();
 

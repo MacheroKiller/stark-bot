@@ -32,6 +32,7 @@ export function formatHpHearts(hp: number): string {
 export class HpCommand implements CommandHandler {
   command = Commands.HP;
   description = "Show a player's HP";
+  requiresCasino = true;
 
   constructor(private readonly userService: UserService = new UserService()) {}
 

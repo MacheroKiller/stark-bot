@@ -1,4 +1,4 @@
-import { type WASocket, type proto } from "baileys";
+import { type WAMessage, type WASocket, type proto } from "baileys";
 import {
   HandleCommand,
   type ContextMessageDTO,
@@ -25,6 +25,7 @@ import { mimicMessage } from "../../../shared/utils/text/mimic-message";
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
+import { handlePendingStickerImage } from "../../../commands/utility/sticker.service";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -50,6 +51,8 @@ export function MessageUpsertEvents(sock: WASocket) {
         const text =
           msg.message?.conversation ||
           msg.message?.extendedTextMessage?.text ||
+          msg.message?.imageMessage?.caption ||
+          msg.message?.videoMessage?.caption ||
           "";
 
         const trimmedText = text.trim();
@@ -60,6 +63,15 @@ export function MessageUpsertEvents(sock: WASocket) {
 
         const context = handleCommand.getContext(msg);
         if (!context) continue;
+
+        console.log("[msg]", {
+          groupJid: context.groupJid,
+          senderJid: context.senderJid,
+          fromGroup: isFromGroup,
+          isCommand,
+          text: trimmedText || "(sin texto / media)",
+          msgId: msg.key?.id,
+        });
 
         if (isFromGroup && !isGroupAllowedInCurrentEnv(context.groupJid))
           continue;
@@ -95,6 +107,20 @@ export function MessageUpsertEvents(sock: WASocket) {
             context.senderJid,
           );
           continue;
+        }
+
+        // /sticker follow-up: next image/video from the same user becomes a sticker.
+        if (
+          isFromGroup &&
+          !isCommand &&
+          (msg.message?.imageMessage || msg.message?.videoMessage)
+        ) {
+          const handledSticker = await handlePendingStickerImage({
+            chatJid: context.groupJid,
+            senderJid: context.senderJid,
+            msg: msg as WAMessage,
+          });
+          if (handledSticker) continue;
         }
 
         if (

@@ -1,6 +1,9 @@
-import { GoogleGenAI } from "@google/genai";
 import logger from "../../shared/utils/logger/logger";
 import { withRetry } from "../../shared/utils/retry/with-retry";
+import {
+  isRetryableLlmError,
+  type LlmProvider,
+} from "./llm/llm.provider";
 
 /**
  * Used when a group has no usable prompt of its own. Must keep both
@@ -31,10 +34,8 @@ export interface WeeklySummaryInput {
 }
 
 export interface SummaryServiceConfig {
-  /** Gemini API key. */
-  apiKey: string;
-  /** Gemini model identifier. Defaults to gemini-3.1-flash-lite. */
-  model?: string;
+  /** Injected LLM (Gemini, OpenAI, Groq, OpenRouter, …). */
+  provider: LlmProvider;
   /**
    * Sampling temperature. Defaults to 0.2: the report extracts facts from a
    * chat, so we want (almost) the same output for the same input instead of
@@ -48,81 +49,62 @@ export interface SummaryServiceConfig {
   };
 }
 
-/** HTTP statuses from Gemini that are transient and worth retrying. */
-const RETRYABLE_STATUS_CODES = new Set([429, 503]);
-
-/**
- * @google/genai throws an ApiError carrying a numeric `status`. This is
- * duck-typed on purpose: it avoids importing the SDK's error class from an
- * internal path that can change between versions.
- */
-export function isRetryableGeminiError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const status = (error as { status?: unknown }).status;
-  return typeof status === "number" && RETRYABLE_STATUS_CODES.has(status);
-}
+/** @deprecated Prefer isRetryableLlmError from ./llm/llm.provider */
+export const isRetryableGeminiError = isRetryableLlmError;
 
 export class SummaryService {
-  private readonly ai: GoogleGenAI;
-  private readonly model: string;
+  private readonly provider: LlmProvider;
   private readonly temperature: number;
   private readonly maxAttempts: number;
   private readonly baseDelayMs: number;
 
   constructor(config: SummaryServiceConfig) {
-    this.ai = new GoogleGenAI({ apiKey: config.apiKey });
-    this.model = config.model ?? "gemini-3.1-flash-lite";
+    this.provider = config.provider;
     this.temperature = config.temperature ?? 0.2;
     this.maxAttempts = config.retry?.maxAttempts ?? 4;
     // Runs in a background weekly job: nobody waits on it, so a long
-    // backoff (30s → 2min → 8min) is fine and gives Gemini time to recover.
+    // backoff (30s → 2min → 8min) is fine and gives the API time to recover.
     this.baseDelayMs = config.retry?.baseDelayMs ?? 30_000;
   }
 
   /** Model in use — stored next to each generated report. */
   get modelName(): string {
-    return this.model;
+    return this.provider.modelName;
   }
 
   /**
-   * Calls Gemini and returns a WhatsApp-ready summary.
-   * Transient errors (429, 503) are retried with backoff; any other error
+   * Calls the configured LLM and returns a WhatsApp-ready summary.
+   * Transient errors (429, 5xx) are retried with backoff; any other error
    * is thrown immediately.
    */
   async generateWeeklySummary(input: WeeklySummaryInput): Promise<string> {
     const prompt = this.buildPrompt(input);
 
     logger.info(
-      `[SummaryService] Generating summary for ${input.groupName} (model=${this.model})`,
+      `[SummaryService] Generating summary for ${input.groupName} (provider=${this.provider.providerName}, model=${this.provider.modelName})`,
     );
 
-    const response = await withRetry(
+    const result = await withRetry(
       () =>
-        this.ai.models.generateContent({
-          model: this.model,
-          contents: prompt,
-          config: { temperature: this.temperature },
+        this.provider.generateText(prompt, {
+          temperature: this.temperature,
         }),
       {
         maxAttempts: this.maxAttempts,
         baseDelayMs: this.baseDelayMs,
         multiplier: 4,
         jitterRatio: 0.2,
-        isRetryable: isRetryableGeminiError,
+        isRetryable: isRetryableLlmError,
         onRetry: (attempt, delayMs, error) => {
-          const status = (error as { status?: unknown })?.status;
+          const status =
+            (error as { status?: unknown })?.status ??
+            (error as { statusCode?: unknown })?.statusCode;
           logger.warn(
             `[SummaryService] Attempt ${attempt} failed (status=${status}) for ${input.groupName}. Retrying in ${Math.round(delayMs / 1000)}s...`,
           );
         },
       },
     );
-
-    const result = response.text?.trim();
-
-    if (!result) {
-      throw new Error("Gemini returned an empty response");
-    }
 
     logger.info(`[SummaryService] Summary generated (${result.length} chars)`);
 

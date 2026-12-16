@@ -51,6 +51,7 @@ export class HelpCommand implements CommandHandler {
     const viewer: HelpViewer = {
       isAdmin: requesterIsAdmin,
       isOwner: requesterIsOwner,
+      casinoEnabled: group?.casinoEnabled === true,
       hiddenCommands,
       commandStatus,
     };

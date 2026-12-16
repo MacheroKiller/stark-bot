@@ -42,9 +42,6 @@ export async function handleBlackjackButtonPress(
 
   const group = await groupService.findByWhatsappId(groupJid);
   if (!groupService.isCasinoEnabled(group)) {
-    await reject(
-      "el casino no está activo. Pide al owner que use /casino enable.",
-    );
     return true;
   }
 

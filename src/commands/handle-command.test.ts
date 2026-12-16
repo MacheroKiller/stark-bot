@@ -11,6 +11,8 @@ const banExecute = mock();
 const approveExecute = mock();
 const purgeExecute = mock(); // locked + requiresAdmin, para probar que el override no lo toca
 
+const paydayExecute = mock();
+
 const fakeHandlers = [
   { command: "/ping", description: "ping", execute: pingExecute },
   {
@@ -32,6 +34,12 @@ const fakeHandlers = [
     locked: true,
     execute: purgeExecute,
   },
+  {
+    command: "/payday",
+    description: "payday",
+    requiresCasino: true,
+    execute: paydayExecute,
+  },
 ];
 
 mock.module("./command.registry", () => ({
@@ -44,7 +52,8 @@ const findUser = mock();
 const fakeUserService = { findUser } as any;
 
 const findByWhatsappId = mock();
-const fakeGroupService = { findByWhatsappId } as any;
+const isCasinoEnabled = mock((group: any) => group?.casinoEnabled === true);
+const fakeGroupService = { findByWhatsappId, isCasinoEnabled } as any;
 
 const findByCommand = mock();
 const fakeGlobalCommandConfigService = { findByCommand } as any;
@@ -337,5 +346,48 @@ describe("HandleCommand.handle — commandOverrides por grupo", () => {
 
     expect(pingExecute).toHaveBeenCalled();
     expect(findUser).not.toHaveBeenCalled(); // /ping no requiere admin por defecto
+  });
+});
+
+describe("HandleCommand.handle — requiresCasino", () => {
+  beforeEach(() => {
+    paydayExecute.mockReset();
+    sendMessageToGroup.mockReset();
+    findByCommand.mockReset().mockResolvedValue(undefined);
+    findByWhatsappId.mockReset();
+  });
+
+  test("ignora el comando en silencio si el casino no está activo", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/payday", context, fakeMsgObj);
+
+    expect(paydayExecute).not.toHaveBeenCalled();
+    expect(sendMessageToGroup).not.toHaveBeenCalled();
+  });
+
+  test("ejecuta el comando si el casino está activo", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: true,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/payday", context, fakeMsgObj);
+
+    expect(paydayExecute).toHaveBeenCalledWith(
+      "/payday",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
   });
 });

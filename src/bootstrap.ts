@@ -1,6 +1,7 @@
 import { handlers } from "./commands/command.registry";
 import { RankRewardScheduler } from "./core/schedulers/rank-reward.scheduler";
 import { WeeklySummaryScheduler } from "./core/schedulers/weekly-summary.scheduler";
+import { createLlmFromEnv } from "./core/summary/llm/create-llm.provider";
 import { SummaryService } from "./core/summary/summary.service";
 import { whatsappClient } from "./core/whatsapp/client";
 import { initDatabase } from "./database/database.bootstrap";
@@ -48,13 +49,13 @@ export class Application {
   }
 
   // ---------------------------------------------------------------------------
-  // Weekly summary (Gemini)
+  // Weekly summary (any LLM via AI_* env)
   // ---------------------------------------------------------------------------
 
   /**
    * Not a command, so /globaldisable can't pause it. Global killswitch:
    * WEEKLY_SUMMARY_ENABLED=false in .env. Also stays off (without crashing
-   * the bot) when GEMINI_API_KEY is missing.
+   * the bot) when AI_API_KEY / GEMINI_API_KEY is missing.
    */
   private startWeeklySummaryScheduler(): void {
     if (process.env.WEEKLY_SUMMARY_ENABLED === "false") {
@@ -64,16 +65,18 @@ export class Application {
       return;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      this.logger.warn(
-        "GEMINI_API_KEY is not set — weekly summary scheduler not started",
-      );
+    const llm = createLlmFromEnv();
+    if (!llm.ok) {
+      this.logger.warn(`${llm.reason} — weekly summary scheduler not started`);
       return;
     }
 
+    this.logger.info(
+      `Weekly summary LLM: ${llm.provider.providerName} / ${llm.provider.modelName}`,
+    );
+
     new WeeklySummaryScheduler(
-      new SummaryService({ apiKey, model: process.env.GEMINI_MODEL }),
+      new SummaryService({ provider: llm.provider }),
     ).start();
   }
 

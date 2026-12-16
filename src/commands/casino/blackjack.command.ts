@@ -14,6 +14,7 @@ const USAGE = [
 export class BlackjackCommand implements CommandHandler {
   command = Commands.BLACKJACK;
   description = "Casino game rules: /blackjack rules";
+  requiresCasino = true;
 
   async execute(
     message: string,

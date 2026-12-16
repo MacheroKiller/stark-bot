@@ -5,6 +5,8 @@ export interface CommandHandler {
   description: string;
   requiresAdmin?: boolean;
   requiresOwner?: boolean;
+  /** Only runs when the group has `/casino enable`. */
+  requiresCasino?: boolean;
   locked?: boolean; // default false. Si true => No se puede sobreescribir.
   execute(
     message: string,

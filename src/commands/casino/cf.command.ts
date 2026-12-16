@@ -52,6 +52,7 @@ const GAME_ID = "coinflip" as const;
 
 export class CfCommand implements CommandHandler {
   command = Commands.CF;
+  requiresCasino = true;
   description =
     "Flip a coin: /cf head|tail <amount> (15s cooldown, always on)";
 
@@ -91,9 +92,6 @@ export class CfCommand implements CommandHandler {
 
     const group = await this.groupService.findByWhatsappId(groupSender);
     if (!this.groupService.isCasinoEnabled(group)) {
-      await reject(
-        "casino is not enabled. Ask the bot owner to run /casino enable.",
-      );
       return;
     }
 

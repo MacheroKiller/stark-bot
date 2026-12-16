@@ -20,6 +20,7 @@ const USAGE = [
 export class PlayerCommand implements CommandHandler {
   command = Commands.PLAYER;
   description = "Menú de jugador: /player help";
+  requiresCasino = true;
 
   async execute(
     message: string,

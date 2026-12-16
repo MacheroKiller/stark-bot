@@ -18,6 +18,7 @@ const USAGE = [
 export class SicCommand implements CommandHandler {
   command = Commands.SIC;
   description = "Casino game rules: /sic bo rules";
+  requiresCasino = true;
 
   async execute(
     message: string,

@@ -1,7 +1,17 @@
 import { Boom } from "@hapi/boom";
 import { DisconnectReason, type WASocket } from "baileys";
+import { mkdir } from "fs/promises";
+import path from "path";
 import logger from "../../../shared/utils/logger/logger";
 import QRCode from "qrcode";
+
+const QR_PATH = path.join(process.cwd(), "auth", "qr.png");
+let qrViewerOpened = false;
+
+async function writeQrImage(qr: string): Promise<void> {
+  await mkdir(path.dirname(QR_PATH), { recursive: true });
+  await QRCode.toFile(QR_PATH, qr, { width: 256, margin: 1 });
+}
 
 /**
  * Registers connection-related events for the WhatsApp socket.
@@ -15,17 +25,29 @@ export function registerConnectionEvents(
     "connection.update",
     async ({ connection, lastDisconnect, qr }) => {
       if (qr) {
-        await QRCode.toFile("./auth/qr.png", qr);
-        console.log(
-          await QRCode.toString(qr, {
-            type: "terminal",
-            small: true,
-            margin: 1,
-          }),
-        );
+        await writeQrImage(qr);
         logger.info(
-          "Scan the QR (terminal above) or open auth/qr.png in your file explorer",
+          "Escanea el QR (WhatsApp → Dispositivos vinculados). Archivo:",
+          { path: QR_PATH },
         );
+
+        if (process.env.QR_IN_TERMINAL === "true") {
+          console.log(
+            await QRCode.toString(qr, {
+              type: "terminal",
+              small: true,
+              margin: 1,
+            }),
+          );
+        }
+
+        if (process.platform === "win32" && !qrViewerOpened) {
+          qrViewerOpened = true;
+          Bun.spawn(["cmd", "/c", "start", "", QR_PATH], {
+            stdout: "ignore",
+            stderr: "ignore",
+          });
+        }
       }
 
       if (connection === "close") {

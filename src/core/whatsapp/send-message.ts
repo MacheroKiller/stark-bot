@@ -184,6 +184,42 @@ export async function sendImageToGroup(
 }
 
 /**
+ * Sends a WebP sticker (static or animated). Pass `sound` (Ogg Opus) for
+ * WhatsApp stickers with audio (Baileys 7.2.3+).
+ */
+export async function sendStickerToGroup(
+  whatsappId: string,
+  sticker: Buffer,
+  quoted?: WAMessage,
+  opts?: { sound?: Buffer; isAnimated?: boolean },
+) {
+  socket = whatsappClient.getSocket();
+
+  if (!whatsappId || !sticker?.length) {
+    logger.error("❌ Invalid whatsappId or sticker buffer");
+    return;
+  }
+
+  try {
+    await socket.sendMessage(
+      whatsappId,
+      {
+        sticker,
+        ...(opts?.isAnimated !== undefined
+          ? { isAnimated: opts.isAnimated }
+          : {}),
+        ...(opts?.sound?.length ? { sound: opts.sound } : {}),
+      },
+      quoted ? { quoted } : undefined,
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error(`❌ Failed to send sticker: ${message}`);
+    throw err;
+  }
+}
+
+/**
  * Sends a WhatsApp “GIF” (muted H.264 MP4 + gifPlayback) to a chat/group.
  * Raw .gif files are not supported by WhatsApp clients.
  */
