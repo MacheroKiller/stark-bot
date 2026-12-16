@@ -11,6 +11,7 @@ import {
 const member: HelpViewer = {
   isAdmin: false,
   isOwner: false,
+  casinoEnabled: true,
   hiddenCommands: new Set(),
   commandStatus: new Map(),
 };
@@ -68,12 +69,34 @@ describe("help menus", () => {
 
   test("oculta secciones restringidas según el rol", () => {
     expect(canViewHelpSection("admin", member)).toBe(false);
-    expect(canViewHelpSection("owner", { isAdmin: true, isOwner: false })).toBe(
-      false,
-    );
-    expect(canViewHelpSection("admin", { isAdmin: true, isOwner: false })).toBe(
-      true,
-    );
+    expect(
+      canViewHelpSection("owner", {
+        isAdmin: true,
+        isOwner: false,
+        casinoEnabled: true,
+      }),
+    ).toBe(false);
+    expect(
+      canViewHelpSection("admin", {
+        isAdmin: true,
+        isOwner: false,
+        casinoEnabled: true,
+      }),
+    ).toBe(true);
+  });
+
+  test("oculta player/casino/shop si el casino está apagado", () => {
+    const casinoOff = { ...member, casinoEnabled: false };
+    expect(canViewHelpSection("player", casinoOff)).toBe(false);
+    expect(canViewHelpSection("casino", casinoOff)).toBe(false);
+    expect(canViewHelpSection("shop", casinoOff)).toBe(false);
+    expect(canViewHelpSection("group", casinoOff)).toBe(true);
+
+    const index = buildHelpIndex(casinoOff);
+    expect(index).not.toContain("/help player");
+    expect(index).not.toContain("/help casino");
+    expect(index).not.toContain("/help shop");
+    expect(index).toContain("/help group");
   });
 
   test("oculta comandos desactivados a quien no es owner", () => {
@@ -140,5 +163,34 @@ describe("help menus", () => {
     });
     expect(text).toContain("`/ping`");
     expect(text).toContain("desactivado globalmente");
+  });
+
+  test("oculta comandos requiresCasino si el casino está apagado", () => {
+    const visibility = collectCommandVisibility({
+      isOwner: false,
+      group: {
+        whatsappId: "g",
+        name: "g",
+        status: "approved",
+        casinoEnabled: false,
+      },
+      globalConfigs: [],
+      handlers: [
+        {
+          command: "/payday",
+          description: "payday",
+          requiresCasino: true,
+          execute: async () => {},
+        },
+        {
+          command: "/ping",
+          description: "ping",
+          execute: async () => {},
+        },
+      ],
+    });
+
+    expect(visibility.hiddenCommands.has("/payday")).toBe(true);
+    expect(visibility.hiddenCommands.has("/ping")).toBe(false);
   });
 });

@@ -37,6 +37,7 @@ describe("HelpCommand", () => {
       whatsappId: GROUP,
       name: "grupo",
       status: "approved",
+      casinoEnabled: true,
     });
     findUser.mockResolvedValue({ isAdmin: false });
     findAll.mockResolvedValue([]);

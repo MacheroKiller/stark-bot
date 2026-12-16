@@ -33,9 +33,11 @@ import { FindCommand } from "./utility/find.command";
 import { FindTopCommand } from "./utility/findTop.command";
 import { HelpCommand } from "./utility/help.command";
 import { HpCommand } from "./utility/hp.command";
+import { IaCommand } from "./utility/ia.command";
 import { JobCommand } from "./utility/job.command";
 import { PingCommand } from "./utility/ping.command";
 import { PlayerCommand } from "./utility/player.command";
+import { StickerCommand } from "./utility/sticker.command";
 import { TopCommand } from "./utility/top.command";
 
 export const handlers: CommandHandler[] = [
@@ -77,4 +79,6 @@ export const handlers: CommandHandler[] = [
   new DrinkCommand(),
   new DrugCommand(),
   new PlayerCommand(),
+  new IaCommand(),
+  new StickerCommand(),
 ];

@@ -17,6 +17,7 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
   Commands.GLOBALENABLE,
   Commands.CASINO,
   Commands.PAY,
+  Commands.IA,
 ];
 
 export interface ContextMessageDTO {
@@ -52,6 +53,10 @@ export class HandleCommand {
 
     if (handler.requiresOwner) {
       if (!isOwner(context.senderJid)) return;
+      if (handler.requiresCasino) {
+        const group = await this.groupService.findByWhatsappId(context.groupJid);
+        if (!this.groupService.isCasinoEnabled(group)) return;
+      }
       await handler.execute(
         message,
         context.groupJid,
@@ -62,6 +67,12 @@ export class HandleCommand {
     }
 
     const group = await this.groupService.findByWhatsappId(context.groupJid);
+
+    // Casino economy / games: ignore silently while /casino enable is off.
+    if (handler.requiresCasino && !this.groupService.isCasinoEnabled(group)) {
+      return;
+    }
+
     const override = group?.commandOverrides?.[handler.command];
 
     if (override && !override.enabled) return;

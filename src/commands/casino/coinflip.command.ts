@@ -18,6 +18,7 @@ const USAGE = [
 export class CoinflipCommand implements CommandHandler {
   command = Commands.COINFLIP;
   description = "Casino game rules: /coinflip rules";
+  requiresCasino = true;
 
   async execute(
     message: string,

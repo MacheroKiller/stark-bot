@@ -36,4 +36,6 @@ export enum Commands {
   ATTACK = "/attack",
   DRINK = "/drink",
   DRUG = "/drug",
+  IA = "/ia",
+  STICKER = "/sticker",
 }

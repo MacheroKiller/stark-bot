@@ -32,6 +32,7 @@ const REACT_NO = "❌";
 export class BjCommand implements CommandHandler {
   command = Commands.BJ;
   description = "Play blackjack: /bj <amount>, /bj hit, /bj stand";
+  requiresCasino = true;
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),
@@ -71,9 +72,6 @@ export class BjCommand implements CommandHandler {
 
     const group = await this.groupService.findByWhatsappId(groupSender);
     if (!this.groupService.isCasinoEnabled(group)) {
-      await reject(
-        "el casino no está activo. Pide al owner que use /casino enable.",
-      );
       return;
     }
 

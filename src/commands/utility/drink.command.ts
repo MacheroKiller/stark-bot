@@ -26,6 +26,7 @@ const USAGE = [
 export class DrinkCommand implements CommandHandler {
   command = Commands.DRINK;
   description = "Drink a healing liquor from your bag";
+  requiresCasino = true;
 
   constructor(private readonly userService: UserService = new UserService()) {}
 

@@ -18,6 +18,7 @@ const USAGE = [
 export class RouletteCommand implements CommandHandler {
   command = Commands.ROULETTE;
   description = "Casino game rules: /roulette rules";
+  requiresCasino = true;
 
   async execute(
     message: string,

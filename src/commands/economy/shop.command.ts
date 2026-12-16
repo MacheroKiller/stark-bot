@@ -66,6 +66,7 @@ function parseIndex(raw: string | undefined): number | null {
 export class ShopCommand implements CommandHandler {
   command = Commands.SHOP;
   description = "Tienda: /shop · bebidas, drogas, espadas y lujos";
+  requiresCasino = true;
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),

@@ -41,6 +41,7 @@ const OUTSIDE_TYPES = new Set<RouletteBetType>([
 export class RCommand implements CommandHandler {
   command = Commands.R;
   description = "Place a Roulette bet (only while Roulette is running)";
+  requiresCasino = true;
 
   private readonly walletService = new WalletService();
   private readonly casinoBankService = new CasinoBankService();

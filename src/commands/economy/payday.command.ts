@@ -15,6 +15,7 @@ const PAYDAY_AMOUNT = 500;
 export class PaydayCommand implements CommandHandler {
   command = Commands.PAYDAY;
   description = "Claim 500 cash once per day";
+  requiresCasino = true;
 
   private readonly walletService = new WalletService();
 

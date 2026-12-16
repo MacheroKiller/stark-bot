@@ -19,6 +19,7 @@ export class PayCommand implements CommandHandler {
   command = Commands.PAY;
   description = "Owner only: credit a user's group wallet (or yourself with /pay me)";
   requiresOwner = true;
+  requiresCasino = true;
   locked = true;
 
   private readonly walletService = new WalletService();
