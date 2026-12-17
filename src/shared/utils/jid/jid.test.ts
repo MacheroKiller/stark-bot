@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { extractSenderJid, isGroupJid } from "./jid";
+import {
+  extractSenderJid,
+  isGroupJid,
+  isLidJid,
+  jidUser,
+  normalizeUserJid,
+  phoneFromJid,
+} from "./jid";
 
 describe("extractSenderJid", () => {
   test("usa participant cuando existe", () => {
@@ -30,5 +37,25 @@ describe("isGroupJid", () => {
 
   test("rechaza un JID de usuario", () => {
     expect(isGroupJid("573001234567@s.whatsapp.net")).toBe(false);
+  });
+});
+
+describe("normalizeUserJid / jidUser / phoneFromJid", () => {
+  test("strips device suffix and lower-cases", () => {
+    expect(normalizeUserJid("573001234567:12@S.WHATSAPP.NET")).toBe("573001234567@s.whatsapp.net");
+    expect(normalizeUserJid("111111111111111:3@lid")).toBe("111111111111111@lid");
+    expect(normalizeUserJid("573001234567@c.us")).toBe("573001234567@s.whatsapp.net");
+  });
+
+  test("user part", () => {
+    expect(jidUser("573001234567:2@s.whatsapp.net")).toBe("573001234567");
+    expect(jidUser("111111111111111@lid")).toBe("111111111111111");
+  });
+
+  test("phone only for phone JIDs", () => {
+    expect(phoneFromJid("573001234567@s.whatsapp.net")).toBe("+573001234567");
+    expect(phoneFromJid("111111111111111@lid")).toBeUndefined();
+    expect(phoneFromJid("123-456@g.us")).toBeUndefined();
+    expect(isLidJid("1@lid")).toBe(true);
   });
 });
