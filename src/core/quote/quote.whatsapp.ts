@@ -5,7 +5,15 @@ import {
   sendStickerToGroup,
 } from "../whatsapp/send-message";
 import { whatsappClient } from "../whatsapp/client";
-import { lookupMessage, lookupName } from "../whatsapp/message-cache";
+import {
+  lookupMessage,
+  lookupName,
+  lookupUsername,
+  rememberUsername,
+} from "../whatsapp/message-cache";
+import { TtlCache } from "../../shared/utils/cache/ttl-cache";
+import { normalizeUserJid } from "../../shared/utils/jid/jid";
+import { QUOTE_CONFIG } from "./quote.config";
 import { AvatarService } from "./avatar.service";
 import { renderQuotePng } from "./quote.renderer";
 import type { QuoteServiceDeps } from "./quote.service";
@@ -17,6 +25,48 @@ import { quotePngToStickerWebp } from "./quote.sticker";
  */
 
 let avatarService: AvatarService | null = null;
+
+/** groupJid → (normalized member JID/LID/PN → @username). 10 min, 200 groups. */
+const groupUsernameCache = new TtlCache<string, Map<string, string>>({
+  ttlMs: 10 * 60_000,
+  maxEntries: 200,
+});
+const groupUsernameInFlight = new Map<string, Promise<Map<string, string>>>();
+
+async function loadGroupUsernames(groupJid: string): Promise<Map<string, string>> {
+  const cached = groupUsernameCache.get(groupJid);
+  if (cached) return cached;
+  const pending = groupUsernameInFlight.get(groupJid);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const map = new Map<string, string>();
+    try {
+      const metadata = await Promise.race([
+        whatsappClient.getSocket().groupMetadata(groupJid),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Timed out")), QUOTE_CONFIG.avatarDownloadTimeoutMs),
+        ),
+      ]);
+      for (const p of metadata.participants ?? []) {
+        const username = p.username?.trim().replace(/^@+/, "");
+        if (!username) continue;
+        for (const jid of [p.id, p.lid, p.phoneNumber]) {
+          if (!jid) continue;
+          map.set(normalizeUserJid(jid), username);
+          rememberUsername(jid, username);
+        }
+      }
+    } catch {
+      // Not a member any more, timeout…: no usernames, cached briefly below.
+    }
+    groupUsernameCache.set(groupJid, map, map.size ? undefined : 60_000);
+    return map;
+  })().finally(() => groupUsernameInFlight.delete(groupJid));
+
+  groupUsernameInFlight.set(groupJid, task);
+  return task;
+}
 
 function getAvatarService(): AvatarService {
   avatarService ??= new AvatarService((jid) =>
@@ -49,6 +99,9 @@ export function defaultQuoteServiceDeps(): QuoteServiceDeps {
         return user?.name || user?.notify || undefined;
       },
       lookupName,
+      lookupUsername,
+      groupUsername: async (groupJid, jid) =>
+        (await loadGroupUsernames(groupJid)).get(normalizeUserJid(jid)),
       pnForLid: (lid) =>
         whatsappClient.getSocket().signalRepository.lidMapping.getPNForLID(lid),
       lookupMessage,

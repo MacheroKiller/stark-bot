@@ -106,6 +106,27 @@ describe("renderQuotePng", () => {
     expect(hex(px(22 * s, 22 * s))).toBe("#FF0000");
   });
 
+  test("@username is drawn next to the name (wider name row), never when anonymous", async () => {
+    const plain = await info(await renderQuotePng(message({ text: "x" }), DARK));
+    const withUser = await info(
+      await renderQuotePng(
+        message({ text: "x", author: { id: "a", displayName: "Persona Ficticia", username: "persona_ficticia" } }),
+        DARK,
+      ),
+    );
+    expect(withUser.width).toBeGreaterThan(plain.width);
+    const anon = await info(
+      await renderQuotePng(
+        message({
+          text: "x",
+          author: { id: "anonymous", displayName: "Persona Ficticia", username: "persona_ficticia", anonymous: true },
+        }),
+        DARK,
+      ),
+    );
+    expect(anon.width).toBe(plain.width);
+  });
+
   test("anonymous mode never draws the avatar", async () => {
     const avatar = await solidPng(64, 64, { r: 255, g: 0, b: 0 });
     const png = await renderQuotePng(

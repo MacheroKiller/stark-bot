@@ -82,6 +82,13 @@ describe("formatWhatsAppText", () => {
     expect(simplify(runs)).toEqual(["hola ", "@Andrés[mention]", " y @999"]);
   });
 
+  test("mentions resolved to an @username are not doubled", () => {
+    const runs = formatWhatsAppText("hola @111111111111111", [
+      { user: "111111111111111", displayName: "@carlitos" },
+    ]);
+    expect(simplify(runs)).toEqual(["hola ", "@carlitos[mention]"]);
+  });
+
   test("unlisted @numbers and phone numbers stay plain", () => {
     expect(simplify(formatWhatsAppText("llamá al +57 300 111 2233 o @573001112233"))).toEqual([
       "llamá al +57 300 111 2233 o @573001112233",

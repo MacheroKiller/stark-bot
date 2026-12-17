@@ -3,6 +3,7 @@ import {
   clearMessageCache,
   lookupMessage,
   lookupName,
+  lookupUsername,
   rememberMessage,
 } from "./message-cache";
 
@@ -63,6 +64,35 @@ describe("message cache", () => {
       message: { conversation: "pong" },
     });
     expect(lookupMessage(GROUP, "B1")?.timestamp).toBe(10_000);
+  });
+
+  test("remembers @username from groups (participant) and DMs (chat partner)", () => {
+    rememberMessage({
+      key: {
+        remoteJid: GROUP,
+        id: "U1",
+        participant: LID,
+        participantAlt: PN,
+        participantUsername: "@carlitos",
+      } as never,
+      message: { conversation: "hola" },
+    });
+    expect(lookupUsername(LID)).toBe("carlitos");
+    expect(lookupUsername(PN)).toBe("carlitos");
+
+    rememberMessage({
+      key: { remoteJid: "444444444444444@lid", id: "U2", remoteJidUsername: "dm_user" } as never,
+      message: { conversation: "hola" },
+    });
+    expect(lookupUsername("444444444444444@lid")).toBe("dm_user");
+  });
+
+  test("own messages never store the recipient's username as ours", () => {
+    rememberMessage({
+      key: { remoteJid: "555555555555555@lid", id: "U3", fromMe: true, remoteJidUsername: "otro" } as never,
+      message: { conversation: "hola" },
+    });
+    expect(lookupUsername("555555555555555@lid")).toBeUndefined();
   });
 
   test("never throws on malformed input", () => {

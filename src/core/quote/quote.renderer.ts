@@ -40,6 +40,8 @@ const M = {
   contentMaxWidth: 300,
   minBubbleWidth: 72,
   nameSize: 14,
+  usernameSize: 13,
+  usernameGap: 7,
   nameLine: 20,
   textSize: 15.5,
   textLine: 21,
@@ -80,6 +82,8 @@ interface BubbleLayout {
   name: string;
   nameColor: string;
   nameWidth: number;
+  /** "@username" shown in grey after the name (never in anonymous mode). */
+  usernameLabel: string | null;
   reply: ReplyLayout | null;
   image: ImageLayout | null;
   text: TextLayout | null;
@@ -237,8 +241,17 @@ async function computeLayout(
 ): Promise<BubbleLayout> {
   const name = message.author.displayName;
   const nameColor = nameColorFor(message.author.id, theme, message.author.anonymous);
+  const usernameLabel =
+    !message.author.anonymous && message.author.username
+      ? `@${message.author.username}`
+      : null;
   ctx.font = quoteFont(M.nameSize, { bold: true });
-  const nameWidth = Math.min(ctx.measureText(name).width, M.contentMaxWidth);
+  let nameWidth = ctx.measureText(name).width;
+  if (usernameLabel) {
+    ctx.font = quoteFont(M.usernameSize);
+    nameWidth += M.usernameGap + ctx.measureText(usernameLabel).width;
+  }
+  nameWidth = Math.min(nameWidth, M.contentMaxWidth);
 
   const reply =
     opts.includeReply && message.quotedMessage && QUOTE_CONFIG.maxQuoteDepth > 0
@@ -292,6 +305,7 @@ async function computeLayout(
     name,
     nameColor,
     nameWidth,
+    usernameLabel,
     reply,
     image,
     text,
@@ -533,13 +547,29 @@ export async function renderQuotePng(
   const contentWidth = layout.width - M.padX * 2;
   let y = bubbleY + M.padTop;
 
+  // Name (author colour) + optional "@username" in grey, like WhatsApp does
+  // for people who are not in your contacts. Both shrink with "…" if needed.
+  let usernameText: string | null = null;
+  let usernameWidth = 0;
+  if (layout.usernameLabel) {
+    ctx.font = quoteFont(M.usernameSize);
+    usernameText = ellipsizeName(ctx, layout.usernameLabel, contentWidth * 0.5);
+    usernameWidth = ctx.measureText(usernameText).width;
+  }
+  const nameMax = usernameText
+    ? contentWidth - M.usernameGap - usernameWidth
+    : contentWidth;
   ctx.font = quoteFont(M.nameSize, { bold: true });
   ctx.fillStyle = layout.nameColor;
-  ctx.fillText(
-    ellipsizeName(ctx, layout.name, contentWidth),
-    contentX,
-    baseline(y, M.nameLine, M.nameSize),
-  );
+  const nameText = ellipsizeName(ctx, layout.name, nameMax);
+  const nameBaseline = baseline(y, M.nameLine, M.nameSize);
+  ctx.fillText(nameText, contentX, nameBaseline);
+  if (usernameText) {
+    const nameDrawn = ctx.measureText(nameText).width;
+    ctx.font = quoteFont(M.usernameSize);
+    ctx.fillStyle = theme.timestamp;
+    ctx.fillText(usernameText, contentX + nameDrawn + M.usernameGap, nameBaseline);
+  }
   y += M.nameLine;
 
   if (layout.reply) {
