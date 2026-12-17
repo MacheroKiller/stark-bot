@@ -19,26 +19,89 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Unit tests** with Bun's built-in test runner, covering the database service layer, command dispatch, and shared utilities.
 - **Admin role management**: group admins are synced automatically on join and kept up to date in real time, powering admin-only commands.
 - **Self-documenting commands**: `/help` dynamically lists available commands, factoring in global and per-group configuration, and scoped to what the requesting user (member, admin, or owner) can actually run.
+- **Moderation helpers**: `/mute` deletes every new message from a user, `/mimic` echoes a user's text with all vowels turned into "i", and `/invoke` rings a member with a real WhatsApp voice call (the bot speaks a line when they answer).
+- **Group economy** (per group, opt-in with `/casino enable`): a wallet per user, `/payday` daily cash, a welcome bonus of $ 1.000 when someone joins an approved group, and **daily message-ranking rewards** paid automatically at 00:05 (America/Bogota) — 1st $ 1.000, 2nd $ 700, 3rd $ 500, down to the 10th place.
+- **Casino**: Sic Bo, Roulette and Blackjack tables (timed rounds, animated GIF results, WhatsApp buttons for blackjack) plus an always-on Coinflip; a rare "machine malfunction" pays x3, and long winning streaks can trigger the casino's "revenge" stealing part of the winnings. A global casino bank tracks the house result per game.
+- **Player system (RPG)**: HP that regenerates by the next day after a knockout, `/attack` with swords (a knockout steals the victim's money), healing liquors, timed drug buffs, and luxuries that can't be stolen — all bought in `/shop`.
+- **Fishing** (available without the casino): rods 1–6, loot tables with XP and levels, an anvil with Luck of the Sea / Lure enchanted books, an inventory, and player-to-player trades.
+- **Stickers**: `/sticker` turns images or videos (with sound) into stickers, and **Quote Stickers** (`/q`) turn any replied message into a WhatsApp-bubble sticker — see [Quote Stickers](#quote-stickers).
+- **Message-leader announcements**: the group is notified when someone takes the #1 spot of the message ranking.
+- **Weekly AI summary** (opt-in per group with `/setsummaryprompt`): every Friday at 16:50 (America/Bogota) an LLM (Gemini, OpenAI or any OpenAI-compatible API) writes a summary of the week's messages. Message text is logged only for opted-in groups and expires after 14 days. The owner can also ask the configured model directly with `/ia`.
 
 ### Current commands
 
-| Command                                                                       | Description                                                                                                                                                                                                              |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/ping`                                                                       | Health check — replies "Pong!"                                                                                                                                                                                           |
-| `/find [@mention]`                                                            | Shows a user's message count and ranking position in the group. Defaults to the sender if no one is mentioned.                                                                                                           |
-| `/findtop <position>`                                                         | Shows whoever holds a given ranking position — e.g. `/findtop 1` returns the top sender.                                                                                                                                 |
-| `/help`                                                                       | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role.                                                                                                            |
-| `/job`                                                                        | Shows a list of places to look for job opportunities.                                                                                                                                                                    |
-| `/top`                                                                        | Shows the top message senders in the current group. **Admin-only.**                                                                                                                                                      |
-| `/reset`                                                                      | Resets the message counter (`totalMessagesSent`) for every user in the group. **Admin-only, requires `/reset confirm`.** Responses go to the admin's DM.                                                                 |
-| `/ban [@mention]`                                                             | Removes a user from the group. **Admin-only** — requires the bot itself to be a group admin.                                                                                                                             |
-| `/purge`                                                                      | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only, requires `/purge confirm`.** Responses go to the admin's DM; blocked for a cooldown period after a recent `/reset`.          |
-| `/setmessages @mention <n>`                                                   | Manually sets a user's message counter — useful to shield someone from `/purge`. **Admin-only.**                                                                                                                         |
-| `/approve <groupJid>` / `/reject <groupJid>`                                  | Approves or rejects a group pending registration. **Owner-only**, sent via DM.                                                                                                                                           |
-| `/groupconfig <groupJid> <command> <enable\|disable> [requiresAdmin\|public]` | Configures a command's availability and admin requirement for one specific group. **Owner-only.**                                                                                                                        |
-| `/globaldisable <command> [reason]` / `/globalenable <command>`               | Disables or re-enables a command across every group at once. **Owner-only.** A small set of commands that manage the bot itself is exempt from ever being disabled this way, so the owner can never lock themselves out. |
-| `/sticker`                                                                    | Turns an image or video (with sound) into a sticker; replying to a **text** message makes a Quote Sticker.                                                                                                                 |
-| `/q` / `/quote [dark\|light] [anonymous] [image] [reply] [help]`             | Reply to a message to turn it into a sticker that looks like a cropped WhatsApp screenshot. See [Quote Stickers](#quote-stickers).                                                                                        |
+`/help` is always the up-to-date, role-aware list inside WhatsApp (`/help group`, `/help player`, `/help casino`, `/help shop`, `/help fish`, `/help admin`, `/help owner`). Commands marked *casino* only respond in groups where the owner ran `/casino enable` (the fishing shop is the exception).
+
+**Group & utilities**
+
+| Command | Description |
+| --- | --- |
+| `/ping` | Health check — replies "Pong!". |
+| `/help [section]` | Lists available commands, scoped to global config, per-group overrides, the casino switch and the requester's role. |
+| `/top` | Top message senders of the group. |
+| `/find [@mention]` | A user's message count and ranking position. Defaults to the sender. |
+| `/findtop <position>` | Whoever holds a ranking position — e.g. `/findtop 1`. |
+| `/job` | Places to look for job opportunities. |
+| `/sticker` | Turns an image or video (animated, with sound, max ~10 s) into a sticker — attach it with the caption `/sticker`, reply to it, or send it within 2 minutes. Replying to a **text** makes a Quote Sticker. |
+| `/q` / `/quote [dark\|light] [anonymous] [image] [reply] [help]` | Reply to a message to turn it into a sticker that looks like a cropped WhatsApp screenshot. See [Quote Stickers](#quote-stickers). |
+
+**Player & economy** *(casino)*
+
+| Command | Description |
+| --- | --- |
+| `/balance [@mention\|top]` | Your wallet, someone else's, or the 3 richest players. |
+| `/payday` | Claim $ 500 once per day. |
+| `/hp [me\|@mention]` | Hit points of a player. |
+| `/attack @mention` | Hit a player with the sword in your hand (15 s cooldown); a knockout steals all their cash. |
+| `/drink <1-5>` | Drink a healing liquor from your bag. |
+| `/drug <1-4>` | Use a timed buff from your bag. |
+| `/player help` | Player menu. |
+| `/shop [drink\|drug\|sword\|luxury\|fish]` | Shop menu; buy and sell inside each category (swords unlock progressively). |
+
+**Fishing** *(no casino needed)*
+
+| Command | Description |
+| --- | --- |
+| `/fish` | Cast the equipped rod (15 s cooldown): loot, money value and XP. |
+| `/shop fish` · `/shop buy fish rod <1-6>` · `/shop buy fish anvil` · `/shop sell fish <n\|all>` | Rods, the anvil, and selling your catch. |
+| `/anvil luck\|lure` | Apply an enchanted book to your rod (needs the anvil and XP). |
+| `/inventory` | Your fishing items, numbered, with quantities. |
+| `/trade @mention <n> <qty>` · `/trade accept` · `/trade cancel` | Offer a stack to another player; the swap happens when both accept. |
+
+**Casino** *(casino)*
+
+| Command | Description |
+| --- | --- |
+| `/casino rules` | Index of games. |
+| `/cf head\|tail <amount>` · `/coinflip rules` | Coinflip, always open (15 s cooldown per player). |
+| `/sb <bet>` · `/sic bo rules` | Sic Bo bets during a running round (30 s betting + 10 s lock). |
+| `/r <bet>` · `/roulette rules` | Roulette bets during a running round (30 s betting + 10 s lock). |
+| `/bj <amount>` · `/bj hit` · `/bj stand` · `/blackjack rules` | Blackjack rounds, with *Pedir carta* / *Quedarme* buttons. |
+
+**Admin**
+
+| Command | Description |
+| --- | --- |
+| `/ban @mention` | Removes a user from the group (the bot must be a group admin). |
+| `/mute @mention` / `/unmute @mention` | Delete (or stop deleting) every message from a user. |
+| `/mimic @mention` / `/unmimic @mention` | Repeat (or stop repeating) a user's messages with every vowel turned into "i". |
+| `/purge` | Removes every user with fewer than 5 messages. **Requires `/purge confirm`**; answers in the admin's DM; blocked for a while after a `/reset`. |
+| `/reset` | Resets everyone's message counter. **Requires `/reset confirm`**; answers in the admin's DM. |
+| `/setmessage @mention <n>` | Sets a user's message counter — e.g. to shield someone from `/purge`. |
+| `/invoke @mention` | Rings the user with a WhatsApp voice call; the bot speaks when they answer and hangs up if nobody does. |
+| `/casino sic bo\|roulette\|blackjack enable\|disable` | Open or close a casino table. |
+
+**Owner** (numbers in `OWNER_WHATSAPP_IDS`)
+
+| Command | Description |
+| --- | --- |
+| `/approve <groupJid>` / `/reject <groupJid>` | Approve or reject a pending group (via DM). |
+| `/groupconfig <groupJid> <command> <enable\|disable> [requiresAdmin\|public]` | Configure a command for one group. |
+| `/globaldisable <command> [reason]` / `/globalenable <command>` | Disable or re-enable a command everywhere. Commands that manage the bot itself are exempt, so the owner can never lock themselves out. |
+| `/casino enable\|disable` · `/casino balance` | Turn the group's economy/casino on or off; global casino bank and result per game. |
+| `/pay @mention <amount>` · `/pay me <amount>` | Credit a wallet. |
+| `/setsummaryprompt @<groupJid> <text>` | Opt a group into the weekly AI summary, with its prompt. |
+| `/ia <question>` | Ask the configured LLM. |
 
 ### Group approval workflow
 
@@ -56,7 +119,7 @@ Admin status is tracked per user/group in MongoDB (`isAdmin` field) and kept in 
 - **On promote/demote** (`group-participants.update`): admin status is updated in real time as the group's admin list changes.
 - **On removal** (`group-participants.update` with `action: "remove"`): the removed user's data is deleted from the database — this covers `/ban`, `/purge`, and manual kicks from the WhatsApp app alike, since they all funnel through the same event.
 
-Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`).
+Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive (`/ban`, `/purge`, `/reset`, `/setmessage`, `/groupconfig`).
 
 ### Quote Stickers
 
@@ -122,37 +185,44 @@ Known limitations: a few emoji ZWJ sequences (e.g. ❤️‍🔥, 🏳️‍🌈
 
 ```
 src/
-├── main.ts                       # Entry point
-├── bootstrap.ts                   # App wiring: DB init, command config seeding, WhatsApp client init
+├── main.ts                        # Entry point
+├── bootstrap.ts                   # App wiring: DB, command config seeding, WhatsApp client, schedulers
 ├── commands/
-│   ├── command.registry.ts        # List of active command handlers
-│   ├── handle-command.ts          # Parses incoming text, dispatches to the right handler
-│   ├── interfaces/                 # CommandHandler contract (requiresAdmin, requiresOwner, locked)
-│   ├── enums/                      # Command string constants
-│   ├── ping/ find/ findTop/ top/ job/
-│   ├── ban/ purge/ reset/ setMessages/
-│   ├── help/
-│   ├── utility/quote.command.ts  # /quote and /q
-│   └── approve/ reject/ groupConfig/ globalDisable/ globalEnable/   # owner-only
-├── core/quote/                    # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
-├── core/whatsapp/
-│   ├── client.ts                   # Baileys socket lifecycle (connect/reconnect)
-│   ├── message-cache.ts            # In-memory names / send times for /q
-│   ├── handlers/                   # connection, messages.upsert, groups.upsert, group-participants.update
-│   └── send-message.ts             # Outbound message helper (typing simulation, mentions)
+│   ├── command.interface.ts       # CommandHandler contract (requiresAdmin, requiresOwner, requiresCasino, locked)
+│   ├── commands.enum.ts           # Command string constants
+│   ├── command.registry.ts        # List of active command handlers (aliases are separate instances)
+│   ├── handle-command.ts          # Parses incoming text, applies config/role gates, dispatches
+│   ├── casino/                    # /casino, /cf, /sb, /r, /bj and their rules commands
+│   ├── config/                    # /groupconfig, /globaldisable, /globalenable, /setmessage, /setsummaryprompt
+│   ├── economy/                   # /balance, /pay, /payday, /shop
+│   ├── games/                     # /fish, /anvil, /inventory, /trade
+│   ├── moderation/                # /approve, /reject, /ban, /mute, /mimic, /purge, /reset (+ un- variants)
+│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug, /player,
+│                                  # /ia, /invoke, /sticker, /quote and /q
+├── core/
+│   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack: rules, payouts, machines, GIF/SVG renders
+│   ├── games/fishing/             # Rods, loot, XP, anvil pricing, cooldowns
+│   ├── player/                    # HP/regen, attack, catalogs (weapons, potions, drugs, luxuries), rank rewards
+│   ├── menus/                     # /help and shop/player menus
+│   ├── quote/                     # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
+│   ├── schedulers/                # Daily rank rewards, weekly AI summary (node-cron)
+│   ├── summary/                   # LLM providers (Gemini / OpenAI / OpenAI-compatible) and summary service
+│   └── whatsapp/
+│       ├── client.ts              # Baileys socket lifecycle (connect/reconnect)
+│       ├── handlers/              # connection, messages.upsert, groups.upsert, group-participants.update
+│       ├── send-message.ts        # Outbound helpers (text, image, sticker, GIF, buttons, reactions)
+│       ├── call-manager.ts        # Voice calls for /invoke
+│       ├── admin-sync.ts          # Admin sync on connect
+│       └── message-cache.ts       # In-memory names / send times for /q
 ├── database/
-│   ├── mongo.ts                    # Lazily-initialized Mongo client/db
-│   ├── models/                     # Typed collection accessors
-│   ├── services/                   # Business logic (find-or-create, counters, ranking, group/command config)
-│   │   ├── *.service.ts
-│   │   └── *.service.test.ts       # Unit tests, colocated with each service
+│   ├── mongo.ts                   # Lazily-initialized Mongo client/db
+│   ├── models/                    # Typed collection accessors
+│   ├── services/                  # Users, groups, wallets, casino bank, command config, summaries (+ tests)
 │   └── interfaces/
-└── shared/utils/
-    ├── jid.ts                       # WhatsApp JID parsing helpers
-    ├── owner.ts                     # OWNER_WHATSAPP_IDS parsing/lookup
-    ├── env.ts                       # Dev/prod group isolation
-    ├── pendingConfirmationStore.ts  # In-memory, TTL'd confirmation state for /purge and /reset
-    └── logger.ts                    # Leveled, namespaced logger
+├── scripts/                       # quote-preview.ts, run-weekly-summary.ts
+└── shared/utils/                  # jid, owner, env, logger, currency, retry, cache, concurrency, text,
+                                   # pendingConfirmationStore (TTL'd /purge and /reset confirmations)
+assets/fonts/                      # Bundled fonts (licences in assets/fonts/README.md)
 ```
 
 ## Prerequisites
@@ -189,6 +259,18 @@ DEV_ALLOWED_GROUP_JIDS=
 
 `OWNER_WHATSAPP_IDS` accepts a comma-separated list. `DEV_ALLOWED_GROUP_JIDS` only matters when `BOT_ENV=development` — leave it empty in production.
 
+Optional, for the weekly summary and `/ia`:
+
+```env
+AI_PROVIDER=gemini            # gemini | openai | openai-compatible
+AI_API_KEY=
+AI_MODEL=
+AI_BASE_URL=                  # only for openai-compatible (Groq, OpenRouter, Ollama, …)
+WEEKLY_SUMMARY_ENABLED=true   # false = scheduler off
+```
+
+Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` still work. Test a summary without WhatsApp (dry run, saved to Mongo, nothing sent): `bun run src/scripts/run-weekly-summary.ts [groupJid]`.
+
 ## Running the bot
 
 ### Locally
@@ -205,7 +287,7 @@ On first run, a QR code is printed to the terminal — scan it from WhatsApp (**
 docker compose up -d
 ```
 
-This spins up the bot alongside a MongoDB container. Check logs for the QR code on first run:
+This builds and starts the bot container (MongoDB is not included: point `DB_URI` at your own instance, e.g. MongoDB Atlas). The WhatsApp session is kept in `./auth`. Check logs for the QR code on first run:
 
 ```bash
 docker compose logs -f
@@ -219,12 +301,14 @@ bun test
 
 Tests are colocated with the code they cover (e.g. `user.service.ts` next to `user.service.test.ts`). Current coverage:
 
-- Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`)
+- Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
-- Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`)
+- Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
+- Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
+- Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/player`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/bj`
 - Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
-Individual command handlers (the `*.command.ts` classes) and the raw Baileys event listeners are intentionally left untested for now — they're thin orchestration over already-tested services.
+The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.
 
 CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-check, so a red badge above means either a failing test or a type error, not deployment status.
 
@@ -240,11 +324,13 @@ CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-
 - [x] **Per-group and global command configuration** (`/groupconfig`, `/globaldisable`, `/globalenable`)
 - [x] **Safe `/purge` and `/reset`** — two-step confirmation, DM-only responses, purge cooldown after reset
 - [x] **Dev/prod isolation** so a local bot instance can't respond in production groups
-- [ ] Unit tests for individual command handlers
+- [ ] Unit tests for the remaining command handlers (moderation, casino tables)
 - [ ] `sendMessageToGroup` should report send failures back to the caller instead of only logging them
 - [ ] Centralized environment validation at startup instead of failing on first DB access
 - [ ] **Funas/history system** — per-group moderation log (`/addfuna`, `/funa`), designed but not yet implemented
-- [ ] **LLM integration** (Gemini) for a subset of groups, with an automated weekly summary report — requires capturing message content first (currently only a per-user counter is stored), plus a retention/privacy decision before that's implemented
+- [x] **LLM integration** — opt-in weekly AI summary per group (14-day message retention) and owner `/ia`
+- [x] **Economy, casino, player system and fishing**
+- [x] **Stickers** — image/video (with sound) and Quote Stickers (`/q`)
 - [ ] **Admin dashboard** — a small web frontend over the same backend/MongoDB, with WhatsApp-verified login (a one-time code sent to the admin's own chat), for managing groups and command config without touching the database directly
 
 ## Built with
