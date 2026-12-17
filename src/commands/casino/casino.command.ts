@@ -38,6 +38,7 @@ export class CasinoCommand implements CommandHandler {
   // Admins + owner by default (HandleCommand); configurable per group with
   // /groupconfig (enable|disable, requiresAdmin|public).
   requiresAdmin = true;
+  locked: boolean | undefined = false;
 
   private readonly groupService = new GroupService();
   private readonly userService = new UserService();
@@ -58,7 +59,11 @@ export class CasinoCommand implements CommandHandler {
       return;
     }
 
-    const parts = message.trim().split(/\s+/).slice(1).map((p) => p.toLowerCase());
+    const parts = message
+      .trim()
+      .split(/\s+/)
+      .slice(1)
+      .map((p) => p.toLowerCase());
 
     if (parts.length === 1 && parts[0] === "rules") {
       await sendMessageToGroup(groupSender, buildCasinoGamesMenu());
@@ -70,7 +75,10 @@ export class CasinoCommand implements CommandHandler {
       return;
     }
 
-    if (parts.length === 1 && (parts[0] === "enable" || parts[0] === "disable")) {
+    if (
+      parts.length === 1 &&
+      (parts[0] === "enable" || parts[0] === "disable")
+    ) {
       await this.handleCasinoToggle(groupSender, parts[0] === "enable");
       return;
     }
@@ -81,10 +89,7 @@ export class CasinoCommand implements CommandHandler {
       parts[1] === "bo" &&
       (parts[2] === "enable" || parts[2] === "disable")
     ) {
-      await this.handleSicBoToggle(
-        groupSender,
-        parts[2] === "enable",
-      );
+      await this.handleSicBoToggle(groupSender, parts[2] === "enable");
       return;
     }
 
@@ -93,10 +98,7 @@ export class CasinoCommand implements CommandHandler {
       parts[0] === "roulette" &&
       (parts[1] === "enable" || parts[1] === "disable")
     ) {
-      await this.handleRouletteToggle(
-        groupSender,
-        parts[1] === "enable",
-      );
+      await this.handleRouletteToggle(groupSender, parts[1] === "enable");
       return;
     }
 
@@ -105,19 +107,14 @@ export class CasinoCommand implements CommandHandler {
       parts[0] === "blackjack" &&
       (parts[1] === "enable" || parts[1] === "disable")
     ) {
-      await this.handleBlackjackToggle(
-        groupSender,
-        parts[1] === "enable",
-      );
+      await this.handleBlackjackToggle(groupSender, parts[1] === "enable");
       return;
     }
 
     await sendMessageToGroup(groupSender, USAGE);
   }
 
-  private async handleBalance(
-    groupJid: string,
-  ): Promise<void> {
+  private async handleBalance(groupJid: string): Promise<void> {
     const bank = await this.casinoBankService.getOrCreate();
     await sendMessageToGroup(
       groupJid,
@@ -234,9 +231,7 @@ export class CasinoCommand implements CommandHandler {
     const stopped = sicBoMachine.stop(groupJid);
     await sendMessageToGroup(
       groupJid,
-      stopped
-        ? "Sic Bo machine stopped."
-        : "Sic Bo machine is not running.",
+      stopped ? "Sic Bo machine stopped." : "Sic Bo machine is not running.",
     );
   }
 
