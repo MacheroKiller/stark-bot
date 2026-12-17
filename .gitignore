@@ -468,3 +468,6 @@ FodyWeavers.xsd
 
 # Local Cursor rules / project agent config (not shared)
 .cursor/
+
+# Optional local colour emoji font (10–25 MB, see assets/fonts/README.md)
+assets/fonts/NotoColorEmoji.ttf

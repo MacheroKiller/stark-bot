@@ -1,0 +1,299 @@
+import type { proto, WAMessage } from "baileys";
+import {
+  isGroupJid,
+  isLidJid,
+  jidUser,
+  normalizeUserJid,
+  phoneFromJid,
+} from "../../shared/utils/jid/jid";
+import logger from "../../shared/utils/logger/logger";
+import { QUOTE_CONFIG } from "./quote.config";
+import type { QuoteMention, QuoteMessage } from "./quote.types";
+
+/**
+ * Baileys reply → normalized {@link QuoteMessage}.
+ *
+ * Every WhatsApp-side lookup is injected through {@link QuoteExtractorDeps},
+ * so this is testable with plain objects and the renderer never sees a
+ * Baileys type.
+ */
+
+export interface QuoteExtractorDeps {
+  /** Bot identities (PN JID and LID), to recognise quotes of its own messages. */
+  botJids(): string[];
+  botName(): string | undefined;
+  /** Known display name (pushName) for a JID or LID. */
+  lookupName(jid: string): string | undefined;
+  /** LID → phone-number JID, when WhatsApp shared the mapping. */
+  pnForLid(lid: string): Promise<string | null | undefined>;
+  /** Original send time (ms) and reply info, if the message was seen live. */
+  lookupMessage(
+    chatJid: string,
+    id: string,
+  ):
+    | {
+        timestamp?: number;
+        replyTo?: { participant?: string; preview: string; isImage: boolean };
+      }
+    | undefined;
+  getAvatar(jid: string): Promise<Buffer | undefined>;
+  downloadImage(stub: WAMessage): Promise<Buffer>;
+}
+
+export type ExtractResult =
+  | { ok: true; message: QuoteMessage }
+  | { ok: false; reason: "no-quote" | "empty" | "unsupported" };
+
+export interface ExtractOptions {
+  anonymous: boolean;
+  includeReply: boolean;
+}
+
+/** contextInfo of the command message, whatever its type. */
+export function getReplyContext(
+  msg: proto.IWebMessageInfo,
+): proto.IContextInfo | undefined {
+  const m = msg.message ? unwrap(msg.message) : undefined;
+  const ctx = m ? innerContext(m) : undefined;
+  return ctx?.quotedMessage ? ctx : undefined;
+}
+
+/** Unwraps ephemeral / edited containers; view-once stays recognisable. */
+function unwrap(message: proto.IMessage): proto.IMessage {
+  let current: proto.IMessage = message;
+  for (let i = 0; i < 4; i++) {
+    const inner =
+      current.ephemeralMessage?.message ??
+      current.documentWithCaptionMessage?.message ??
+      current.editedMessage?.message;
+    if (!inner) break;
+    current = inner;
+  }
+  return current;
+}
+
+function isViewOnce(message: proto.IMessage): boolean {
+  return Boolean(
+    message.viewOnceMessage ||
+      message.viewOnceMessageV2 ||
+      message.viewOnceMessageV2Extension ||
+      message.imageMessage?.viewOnce ||
+      message.videoMessage?.viewOnce,
+  );
+}
+
+function innerContext(message: proto.IMessage): proto.IContextInfo | undefined {
+  return (message.extendedTextMessage?.contextInfo ??
+    message.imageMessage?.contextInfo ??
+    message.videoMessage?.contextInfo ??
+    undefined) as proto.IContextInfo | undefined;
+}
+
+function textOf(message: proto.IMessage): string {
+  return (
+    message.conversation ??
+    message.extendedTextMessage?.text ??
+    message.imageMessage?.caption ??
+    message.videoMessage?.caption ??
+    message.documentMessage?.caption ??
+    ""
+  );
+}
+
+/** True when the reply targets content `/q` can draw (text or image). */
+export function isQuotableContent(message: proto.IMessage | null | undefined): boolean {
+  if (!message) return false;
+  const m = unwrap(message);
+  if (isViewOnce(m)) return false;
+  return Boolean(textOf(m).trim() || m.imageMessage);
+}
+
+function sameUser(a: string, b: string): boolean {
+  return normalizeUserJid(a) === normalizeUserJid(b);
+}
+
+/**
+ * Display name for a participant, best source first:
+ * bot's own name → cached pushName (JID, then its PN when it is a LID) →
+ * the requester's own pushName when they quote themselves → phone number →
+ * generic label. A bare LID is never shown.
+ */
+export async function resolveAuthorName(
+  jid: string | undefined,
+  deps: QuoteExtractorDeps,
+  hints: { requesterJid?: string; requesterName?: string | null } = {},
+): Promise<{ id: string; name: string }> {
+  if (!jid) return { id: "unknown", name: QUOTE_CONFIG.unknownAuthorName };
+  const id = normalizeUserJid(jid);
+
+  if (deps.botJids().some((b) => sameUser(b, jid))) {
+    return { id, name: deps.botName() || "Stark Bot" };
+  }
+
+  const direct = deps.lookupName(jid);
+  if (direct) return { id, name: direct };
+
+  if (hints.requesterJid && hints.requesterName && sameUser(hints.requesterJid, jid)) {
+    return { id, name: hints.requesterName };
+  }
+
+  let pn: string | undefined;
+  if (isLidJid(id)) {
+    try {
+      pn = (await deps.pnForLid(id)) ?? undefined;
+    } catch {
+      pn = undefined;
+    }
+    const viaPn = pn ? deps.lookupName(pn) : undefined;
+    if (viaPn) return { id, name: viaPn };
+  }
+
+  const phone = phoneFromJid(pn ?? id);
+  return { id, name: phone ?? QUOTE_CONFIG.unknownAuthorName };
+}
+
+async function resolveMentions(
+  message: proto.IMessage,
+  deps: QuoteExtractorDeps,
+): Promise<QuoteMention[]> {
+  const jids = innerContext(message)?.mentionedJid ?? [];
+  const out: QuoteMention[] = [];
+  for (const jid of jids.slice(0, 20)) {
+    if (!jid) continue;
+    const { name } = await resolveAuthorName(jid, deps);
+    out.push({ user: jidUser(jid), displayName: name });
+  }
+  return out;
+}
+
+async function buildNestedReply(
+  chatJid: string,
+  quoted: proto.IMessage,
+  quotedId: string | undefined,
+  deps: QuoteExtractorDeps,
+): Promise<QuoteMessage | undefined> {
+  // 1) WhatsApp sometimes keeps the inner quote inside the quoted message.
+  const inner = innerContext(quoted);
+  if (inner?.quotedMessage) {
+    const m = unwrap(inner.quotedMessage);
+    if (!isViewOnce(m)) {
+      const text = textOf(m).trim();
+      if (text || m.imageMessage) {
+        const author = await resolveAuthorName(inner.participant ?? undefined, deps);
+        return {
+          id: inner.stanzaId ?? "nested",
+          author: { id: author.id, displayName: author.name },
+          text,
+          type: m.imageMessage ? "image" : "text",
+        };
+      }
+    }
+  }
+
+  // 2) Otherwise, what we saw live when the quoted message arrived.
+  const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
+  const reply = meta?.replyTo;
+  if (reply && (reply.preview.trim() || reply.isImage)) {
+    const author = await resolveAuthorName(reply.participant, deps);
+    return {
+      id: "nested",
+      author: { id: author.id, displayName: author.name },
+      text: reply.preview,
+      type: reply.isImage ? "image" : "text",
+    };
+  }
+  return undefined;
+}
+
+export async function extractQuotedMessage(
+  msg: proto.IWebMessageInfo,
+  deps: QuoteExtractorDeps,
+  opts: ExtractOptions,
+): Promise<ExtractResult> {
+  const ctx = getReplyContext(msg);
+  if (!ctx?.quotedMessage) return { ok: false, reason: "no-quote" };
+
+  const chatJid = msg.key?.remoteJid ?? "";
+  const quoted = unwrap(ctx.quotedMessage as proto.IMessage);
+  // Never reveal view-once media (or its caption) through a quote.
+  if (isViewOnce(quoted)) return { ok: false, reason: "unsupported" };
+
+  // Author: `participant` in groups (and usually in DMs too); in a DM
+  // without it, the other side of the chat wrote it.
+  const authorJid =
+    ctx.participant ??
+    (chatJid && !isGroupJid(chatJid) ? chatJid : undefined) ??
+    undefined;
+
+  const text = textOf(quoted).trim();
+  const imageMessage = quoted.imageMessage ?? undefined;
+  if (!text && !imageMessage) return { ok: false, reason: "empty" };
+
+  const quotedId = ctx.stanzaId ?? undefined;
+  const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
+
+  let author: QuoteMessage["author"];
+  if (opts.anonymous) {
+    author = { id: "anonymous", displayName: QUOTE_CONFIG.anonymousName, anonymous: true };
+  } else {
+    const resolved = await resolveAuthorName(authorJid, deps, {
+      requesterJid: msg.key?.participant ?? msg.key?.remoteJid ?? undefined,
+      requesterName: msg.pushName,
+    });
+    const avatar = authorJid ? await deps.getAvatar(authorJid).catch(() => undefined) : undefined;
+    author = { id: resolved.id, displayName: resolved.name, avatar };
+  }
+
+  let attachment: QuoteMessage["attachment"];
+  if (imageMessage) {
+    const declared = Number(imageMessage.fileLength ?? 0);
+    if (declared <= QUOTE_CONFIG.imageMaxBytes) {
+      try {
+        const data = await deps.downloadImage({
+          key: {
+            remoteJid: chatJid,
+            id: quotedId,
+            fromMe: false,
+            participant: ctx.participant ?? undefined,
+          },
+          message: { imageMessage },
+        });
+        if (data.length <= QUOTE_CONFIG.imageMaxBytes) {
+          attachment = { type: "image", data };
+        }
+      } catch (error) {
+        logger.warn("[quote] Quoted image unavailable, using caption", {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    // Media expired / not downloadable and no caption: the thumbnail that
+    // came inside the reply is the only picture we legitimately have.
+    if (!attachment && !text && imageMessage.jpegThumbnail?.length) {
+      attachment = { type: "image", data: Buffer.from(imageMessage.jpegThumbnail) };
+    }
+    if (!attachment && !text) return { ok: false, reason: "empty" };
+  }
+
+  const message: QuoteMessage = {
+    id: quotedId ?? "unknown",
+    author,
+    text,
+    type: attachment ? "image" : "text",
+    timestamp: meta?.timestamp ? new Date(meta.timestamp) : undefined,
+    mentions: await resolveMentions(quoted, deps),
+    attachment,
+  };
+
+  if (opts.includeReply && QUOTE_CONFIG.maxQuoteDepth > 0) {
+    const nested = await buildNestedReply(chatJid, quoted, quotedId, deps);
+    if (nested) {
+      if (opts.anonymous && authorJid && nested.author.id === normalizeUserJid(authorJid)) {
+        nested.author = { ...author };
+      }
+      message.quotedMessage = nested;
+    }
+  }
+
+  return { ok: true, message };
+}

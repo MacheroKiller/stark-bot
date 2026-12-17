@@ -26,6 +26,7 @@ import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
 import { handlePendingStickerImage } from "../../../commands/utility/sticker.service";
+import { rememberMessage } from "../message-cache";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -46,6 +47,8 @@ export function MessageUpsertEvents(sock: WASocket) {
   sock.ev.on("messages.upsert", async ({ messages }) => {
     for (const msg of messages) {
       try {
+        // Names / send times for /q (memory only, bounded, expiring).
+        if (msg?.message) rememberMessage(msg);
         if (!msg?.message || msg.key?.fromMe) continue;
 
         const text =

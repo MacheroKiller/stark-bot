@@ -2,8 +2,9 @@
 FROM oven/bun:1.3.14
 
 # System fonts for Sharp/librsvg SVG text (bundled DejaVu also embedded in SVGs).
+# fonts-noto-color-emoji: colour emojis in /q quote stickers (Roboto ships in assets/fonts).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig \
+  && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji fontconfig \
   && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*
 
