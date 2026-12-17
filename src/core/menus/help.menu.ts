@@ -14,6 +14,7 @@ export type HelpSectionId =
   | "player"
   | "casino"
   | "shop"
+  | "fish"
   | "admin"
   | "owner";
 
@@ -54,6 +55,9 @@ const SECTION_ALIASES: Record<string, HelpSectionId> = {
   casino: "casino",
   shop: "shop",
   tienda: "shop",
+  fish: "fish",
+  pesca: "fish",
+  fishing: "fish",
   admin: "admin",
   owner: "owner",
 };
@@ -179,6 +183,43 @@ const SECTIONS: HelpSection[] = [
     ],
     footer: [
       "Compra y venta están en cada categoría.",
+      "Pesca: `/help fish`",
+      "Volver: `/help`",
+    ],
+  },
+  {
+    id: "fish",
+    title: "Pesca",
+    summary: "caña, botín, dinero y XP",
+    openCommand: "/help fish",
+    blocks: [
+      {
+        heading: "Pesca",
+        entries: [
+          { source: "/fish", command: "/fish", description: "lanzar la caña (cooldown 15s)" },
+          { source: "/anvil", command: "/anvil luck|lure", description: "aplicar libro a la caña (yunque + libro)" },
+          { source: "/fish", command: "/shop fish", description: "cañas, yunque y venta de pesca" },
+          { source: "/fish", command: "/shop buy fish rod <1-6>", description: "comprar y equipar caña" },
+          { source: "/fish", command: "/shop buy fish anvil", description: "comprar yunque" },
+          { source: "/fish", command: "/shop sell fish <n|all>", description: "vender botín" },
+          { source: "/inventory", command: "/inventory", description: "tus ítems de pesca, número y cantidad" },
+          { source: "/trade", command: "/trade @user <n> <qty>", description: "ofrecer un stack" },
+          { source: "/trade", command: "/trade accept", description: "intercambiar si ambos ofrecieron" },
+          { source: "/trade", command: "/trade cancel", description: "cancelar tus ofertas" },
+        ],
+      },
+      {
+        heading: "Dinero",
+        entries: [
+          { source: "/balance", command: "/balance", description: "tu saldo" },
+          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
+          { source: "/balance", command: "/balance top", description: "los 3 más ricos" },
+          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+        ],
+      },
+    ],
+    footer: [
+      "Disponible para todos (no requiere casino).",
       "Volver: `/help`",
     ],
   },
@@ -200,6 +241,7 @@ const SECTIONS: HelpSection[] = [
           { source: "/purge", command: "/purge", description: "sacar a quien tiene pocos mensajes" },
           { source: "/reset", command: "/reset", description: "reiniciar el contador de mensajes" },
           { source: "/setmessage", command: "/setmessage @user <number>", description: "fijar el contador de mensajes" },
+          { source: "/invoke", command: "/invoke @usuario", description: "iniciar llamada de voz a un usuario" },
         ],
       },
       {

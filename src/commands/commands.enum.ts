@@ -37,5 +37,10 @@ export enum Commands {
   DRINK = "/drink",
   DRUG = "/drug",
   IA = "/ia",
+  INVOKE = "/invoke",
   STICKER = "/sticker",
+  FISH = "/fish",
+  ANVIL = "/anvil",
+  INVENTORY = "/inventory",
+  TRADE = "/trade",
 }

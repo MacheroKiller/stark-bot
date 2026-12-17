@@ -11,6 +11,7 @@ import logger from "../../shared/utils/logger/logger";
 import * as path from "path";
 import { mkdir } from "fs/promises";
 import pino from "pino";
+import { bindCallManager, unbindCallManager } from "./call-manager";
 import { registerConnectionEvents } from "./handlers/connection.handler";
 import { MessageUpsertEvents } from "./handlers/upsert.handler";
 import { defaultAdminSyncDeps, syncGroupAdmins } from "./admin-sync";
@@ -46,6 +47,8 @@ export class WhatsAppClient {
   async cleanSocket(): Promise<void> {
     const old = this.sock;
     if (!old) return;
+
+    await unbindCallManager();
 
     // Remove listeners first so closing it doesn't trigger another reconnect.
     for (const event of [
@@ -115,6 +118,7 @@ export class WhatsAppClient {
     });
 
     this.sock.ev.on("creds.update", saveCreds);
+    bindCallManager(this.sock);
     const sock = this.sock;
     this.sock.ev.on("connection.update", (u) => {
       if (u.connection !== "open") return;
