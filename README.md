@@ -37,6 +37,8 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/approve <groupJid>` / `/reject <groupJid>`                                  | Approves or rejects a group pending registration. **Owner-only**, sent via DM.                                                                                                                                           |
 | `/groupconfig <groupJid> <command> <enable\|disable> [requiresAdmin\|public]` | Configures a command's availability and admin requirement for one specific group. **Owner-only.**                                                                                                                        |
 | `/globaldisable <command> [reason]` / `/globalenable <command>`               | Disables or re-enables a command across every group at once. **Owner-only.** A small set of commands that manage the bot itself is exempt from ever being disabled this way, so the owner can never lock themselves out. |
+| `/sticker`                                                                    | Turns an image or video (with sound) into a sticker; replying to a **text** message makes a Quote Sticker.                                                                                                                 |
+| `/q` / `/quote [dark\|light] [anonymous] [image] [reply] [help]`             | Reply to a message to turn it into a sticker that looks like a cropped WhatsApp screenshot. See [Quote Stickers](#quote-stickers).                                                                                        |
 
 ### Group approval workflow
 
@@ -56,6 +58,66 @@ Admin status is tracked per user/group in MongoDB (`isAdmin` field) and kept in 
 
 Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`).
 
+### Quote Stickers
+
+Reply to any text (or image with caption) with `/q` and the bot answers with a sticker of that message drawn as a WhatsApp bubble: the **original author's** avatar, coloured name, the text with its formatting, and the original time. Everything is rendered inside the bot (no external APIs, no browser).
+
+| Command | What it does |
+|---|---|
+| `/q` or `/quote` | Sticker of the replied message, dark theme |
+| `/q dark` · `/q light` | Dark (default) or light WhatsApp theme |
+| `/q anonymous` | Hides the author: generic avatar, "Anónimo", no profile picture fetched |
+| `/q image` | Sends a high-resolution PNG instead of a sticker |
+| `/q reply` | Also draws the message the author was replying to (when known) |
+| `/q help` | Options and examples |
+
+Options combine in any order: `/q light anonymous image`, `/q dark reply`. Spanish aliases work too (`claro`, `oscuro`, `anónimo`, `imagen`, `respuesta`, `ayuda`). `/sticker` replying to a text message produces a default `/q` sticker; images and videos keep working exactly as before.
+
+**What is rendered**
+
+- `*bold*`, `_italic_`, `~strike~`, `` `code` `` / ```` ```mono``` ```` (WhatsApp rules: markers only at word boundaries), links and @mentions (shown as names) highlighted.
+- Line breaks, paragraphs, repeated spaces, long words/URLs (broken by grapheme), any alphabet covered by Roboto/DejaVu, and colour emojis (skin tones, flags, ZWJ families) via Noto Color Emoji.
+- Long messages are cut at 1000 characters / 22 lines with "…" so a sticker can never become huge.
+- Images: the photo (aspect ratio kept, extreme ones cropped like WhatsApp thumbnails) with its caption below; if the photo can't be downloaded, the caption alone; view-once media is never quoted.
+- Output: 512×512 WebP with a transparent background, ≤ 100 KB (quality lowered step by step only if needed).
+
+**Where names and times come from.** WhatsApp doesn't include the author's name or the send time inside a reply. The bot keeps a small in-memory cache (bounded, expiring, never written to disk) of recent senders' display names and message times as messages arrive. So, for a message the bot saw live, `/q` shows the real name and time; for older messages (before a restart, or before the bot joined) it falls back to the phone number (or "Participante" for hidden-number LID users) and omits the time — it never prints the current time as if it were the original one. Profile pictures are fetched from WhatsApp on demand (HTTPS WhatsApp CDN only, 5 s timeout, 2 MB cap) and cached in memory for 15 minutes; private or missing pictures use a default silhouette.
+
+**Anonymous mode** hides the author's name, picture and id — it does **not** scrub personal data written inside the message text itself.
+
+**Try it without WhatsApp**
+
+```bash
+bun run quote:preview                 # writes PNG + WebP samples to artifacts/quote-previews/
+bun run quote:preview /tmp/previews   # or to any folder
+```
+
+The renderer only needs a plain object, so you can also call it directly:
+
+```ts
+import { renderQuotePng } from "./src/core/quote/quote.renderer";
+const png = await renderQuotePng(
+  { id: "1", type: "text", text: "Hola *mundo* 👋", author: { id: "x", displayName: "Ana" } },
+  { theme: "dark", includeReply: false },
+);
+```
+
+**Configuration** lives in `src/core/quote/quote.config.ts` (limits, sticker size, WebP quality, avatar cache TTL/size/timeout, max concurrent renders = 3 with a queue of 20, time zone). Colours are in `quote.themes.ts`.
+
+**Fonts / Docker.** Roboto and Roboto Mono ship in `assets/fonts/` (licences there). The colour emoji font is too large to commit: the Docker image installs `fonts-noto-color-emoji`; locally install it with your package manager or drop `NotoColorEmoji.ttf` into `assets/fonts/` (see `assets/fonts/README.md`). `@napi-rs/canvas` ships prebuilt binaries for linux x64/arm64 (glibc and musl), macOS and Windows — no system libraries needed.
+
+**Troubleshooting**
+
+| Symptom | Fix |
+|---|---|
+| Emojis look black & white | No colour emoji font found (warning in logs). Install `fonts-noto-color-emoji` or add `assets/fonts/NotoColorEmoji.ttf`. |
+| Name shows a phone number / "Participante" | The bot hasn't seen that person write since it started; names appear after they send any message. |
+| No time on the bubble | The quoted message is older than the bot's in-memory cache (24 h, cleared on restart). |
+| `/q reply` shows only the main message | The inner quote wasn't available (WhatsApp strips it from replies; the bot only knows it if it saw the message live). |
+| "Estoy generando muchas citas a la vez" | More than 23 quotes queued at once; retry in a few seconds. |
+
+Known limitations: a few emoji ZWJ sequences (e.g. ❤️‍🔥, 🏳️‍🌈) are drawn as their component emojis because of how Skia shapes them; CJK/Arabic text needs a system font that covers it (picked up automatically if installed, e.g. Noto Sans CJK); right-to-left text is not mirrored.
+
 ## Architecture
 
 ```
@@ -70,9 +132,12 @@ src/
 │   ├── ping/ find/ findTop/ top/ job/
 │   ├── ban/ purge/ reset/ setMessages/
 │   ├── help/
+│   ├── utility/quote.command.ts  # /quote and /q
 │   └── approve/ reject/ groupConfig/ globalDisable/ globalEnable/   # owner-only
+├── core/quote/                    # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
 ├── core/whatsapp/
 │   ├── client.ts                   # Baileys socket lifecycle (connect/reconnect)
+│   ├── message-cache.ts            # In-memory names / send times for /q
 │   ├── handlers/                   # connection, messages.upsert, groups.upsert, group-participants.update
 │   └── send-message.ts             # Outbound message helper (typing simulation, mentions)
 ├── database/
@@ -157,6 +222,7 @@ Tests are colocated with the code they cover (e.g. `user.service.ts` next to `us
 - Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`)
+- Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
 Individual command handlers (the `*.command.ts` classes) and the raw Baileys event listeners are intentionally left untested for now — they're thin orchestration over already-tested services.
 
@@ -188,6 +254,7 @@ CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-
 - [MongoDB](https://www.mongodb.com/) (native driver, no ORM)
 - [Pino](https://getpino.io/) — used internally by Baileys for its own logging
 - [Docker](https://www.docker.com/) — containerized deployment
+- [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (Skia) — quote sticker rendering; [sharp](https://sharp.pixelplumbing.com/) — image processing and WebP
 
 ## License
 
