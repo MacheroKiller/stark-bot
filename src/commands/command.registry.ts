@@ -29,11 +29,16 @@ import { UnmuteCommand } from "./moderation/unmute.command";
 import { AttackCommand } from "./utility/attack.command";
 import { DrinkCommand } from "./utility/drink.command";
 import { DrugCommand } from "./utility/drug.command";
+import { AnvilCommand } from "./games/anvil.command";
+import { FishCommand } from "./games/fish.command";
+import { InventoryCommand } from "./games/inventory.command";
+import { TradeCommand } from "./games/trade.command";
 import { FindCommand } from "./utility/find.command";
 import { FindTopCommand } from "./utility/findTop.command";
 import { HelpCommand } from "./utility/help.command";
 import { HpCommand } from "./utility/hp.command";
 import { IaCommand } from "./utility/ia.command";
+import { InvokeCommand } from "./utility/invoke.command";
 import { JobCommand } from "./utility/job.command";
 import { PingCommand } from "./utility/ping.command";
 import { PlayerCommand } from "./utility/player.command";
@@ -80,5 +85,10 @@ export const handlers: CommandHandler[] = [
   new DrugCommand(),
   new PlayerCommand(),
   new IaCommand(),
+  new InvokeCommand(),
   new StickerCommand(),
+  new FishCommand(),
+  new AnvilCommand(),
+  new InventoryCommand(),
+  new TradeCommand(),
 ];

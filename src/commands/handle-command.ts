@@ -18,7 +18,21 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
   Commands.CASINO,
   Commands.PAY,
   Commands.IA,
+  Commands.INVOKE,
 ];
+
+/** Fishing shop stays usable without /casino enable (fish is for all users). */
+function isFishingShopMessage(command: string, message: string): boolean {
+  if (command !== Commands.SHOP) return false;
+  const args = message.trim().slice(Commands.SHOP.length).trim().toLowerCase();
+  if (!args) return false;
+  return (
+    args === "fish" ||
+    args.startsWith("fish ") ||
+    args.startsWith("buy fish") ||
+    args.startsWith("sell fish")
+  );
+}
 
 export interface ContextMessageDTO {
   senderJid: string;
@@ -69,7 +83,12 @@ export class HandleCommand {
     const group = await this.groupService.findByWhatsappId(context.groupJid);
 
     // Casino economy / games: ignore silently while /casino enable is off.
-    if (handler.requiresCasino && !this.groupService.isCasinoEnabled(group)) {
+    // Exception: /shop fish* (rods/anvil/sell) so fishing works for all users.
+    if (
+      handler.requiresCasino &&
+      !this.groupService.isCasinoEnabled(group) &&
+      !isFishingShopMessage(handler.command, message)
+    ) {
       return;
     }
 
@@ -86,7 +105,8 @@ export class HandleCommand {
         context.groupJid,
         context.senderJid,
       );
-      if (!user?.isAdmin) {
+      // Owners can always run admin commands even if not flagged isAdmin in DB.
+      if (!user?.isAdmin && !isOwner(context.senderJid)) {
         await sendMessageToGroup(
           context.groupJid,
           "Este comando es solo para administradores.",

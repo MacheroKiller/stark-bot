@@ -61,9 +61,16 @@ describe("UserService.findOrCreateAndIncrement", () => {
           groupWhatsappId: "456",
           isAdmin: false,
           hp: 100,
-          inventory: { hand: [], potions: [], drugs: [] },
+          inventory: {
+            hand: [],
+            potions: [],
+            drugs: [],
+            fish: [],            enchantBooks: [],            fishingRod: null,
+          },
           ownedWeaponIds: [],
           ownedLuxuryIds: [],
+          hasAnvil: false,
+          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
         },
       }),
       expect.objectContaining({ upsert: true }),
@@ -83,9 +90,16 @@ describe("UserService.findOrCreatePlayer", () => {
       isAdmin: false,
       totalMessagesSent: 0,
       hp: 100,
-      inventory: { hand: [], potions: [], drugs: [] },
+      inventory: {
+        hand: [],
+        potions: [],
+        drugs: [],
+        fish: [],        enchantBooks: [],        fishingRod: null,
+      },
       ownedWeaponIds: [],
       ownedLuxuryIds: [],
+      hasAnvil: false,
+      rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
     };
     findOneAndUpdate.mockResolvedValueOnce(created);
 
@@ -100,9 +114,16 @@ describe("UserService.findOrCreatePlayer", () => {
           groupWhatsappId: "456",
           isAdmin: false,
           hp: 100,
-          inventory: { hand: [], potions: [], drugs: [] },
+          inventory: {
+            hand: [],
+            potions: [],
+            drugs: [],
+            fish: [],            enchantBooks: [],            fishingRod: null,
+          },
           ownedWeaponIds: [],
           ownedLuxuryIds: [],
+          hasAnvil: false,
+          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
           totalMessagesSent: 0,
         },
       },
@@ -122,9 +143,16 @@ describe("UserService.findOrCreatePlayer", () => {
     const patched = {
       ...legacy,
       hp: 100,
-      inventory: { hand: [], potions: [], drugs: [] },
+      inventory: {
+        hand: [],
+        potions: [],
+        drugs: [],
+        fish: [],        enchantBooks: [],        fishingRod: null,
+      },
       ownedWeaponIds: [],
       ownedLuxuryIds: [],
+      hasAnvil: false,
+      rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
     };
     findOneAndUpdate
       .mockResolvedValueOnce(legacy)
@@ -139,9 +167,16 @@ describe("UserService.findOrCreatePlayer", () => {
       {
         $set: {
           hp: 100,
-          inventory: { hand: [], potions: [], drugs: [] },
+          inventory: {
+            hand: [],
+            potions: [],
+            drugs: [],
+            fish: [],            enchantBooks: [],            fishingRod: null,
+          },
           ownedWeaponIds: [],
           ownedLuxuryIds: [],
+          hasAnvil: false,
+          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
         },
       },
       { returnDocument: "after" },
@@ -289,9 +324,16 @@ describe("UserService.resetGroupPlayers", () => {
       {
         $set: {
           hp: 100,
-          inventory: { hand: [], potions: [], drugs: [] },
+          inventory: {
+            hand: [],
+            potions: [],
+            drugs: [],
+            fish: [],            enchantBooks: [],            fishingRod: null,
+          },
           ownedWeaponIds: [],
           ownedLuxuryIds: [],
+          hasAnvil: false,
+          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
         },
         $unset: {
           hpRegenUntil: "",
@@ -366,9 +408,16 @@ describe("UserService.setAdminStatus", () => {
               whatsappId: "111",
               groupWhatsappId: "grupo-A",
               hp: 100,
-              inventory: { hand: [], potions: [], drugs: [] },
+              inventory: {
+                hand: [],
+                potions: [],
+                drugs: [],
+                fish: [],                enchantBooks: [],                fishingRod: null,
+              },
               ownedWeaponIds: [],
               ownedLuxuryIds: [],
+              hasAnvil: false,
+              rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
             },
             $set: { isAdmin: true },
           },
@@ -383,9 +432,16 @@ describe("UserService.setAdminStatus", () => {
               whatsappId: "222",
               groupWhatsappId: "grupo-A",
               hp: 100,
-              inventory: { hand: [], potions: [], drugs: [] },
+              inventory: {
+                hand: [],
+                potions: [],
+                drugs: [],
+                fish: [],                enchantBooks: [],                fishingRod: null,
+              },
               ownedWeaponIds: [],
               ownedLuxuryIds: [],
+              hasAnvil: false,
+              rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
             },
             $set: { isAdmin: false },
           },
@@ -651,9 +707,16 @@ describe("UserService.resetTotalMessagesSent", () => {
             groupWhatsappId: "grupo-A",
             isAdmin: false,
             hp: 100,
-            inventory: { hand: [], potions: [], drugs: [] },
+            inventory: {
+              hand: [],
+              potions: [],
+              drugs: [],
+              fish: [],              enchantBooks: [],              fishingRod: null,
+            },
             ownedWeaponIds: [],
             ownedLuxuryIds: [],
+            hasAnvil: false,
+            rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
           },
         },
         { upsert: true },
@@ -664,9 +727,16 @@ describe("UserService.resetTotalMessagesSent", () => {
 
 const playerFields = {
   hp: 100,
-  inventory: { hand: [], potions: [], drugs: [] },
+  inventory: {
+    hand: [],
+    potions: [],
+    drugs: [],
+    fish: [],    enchantBooks: [],    fishingRod: null,
+  },
   ownedWeaponIds: [] as string[],
   ownedLuxuryIds: [] as string[],
+  hasAnvil: false,
+  rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const }, fishingXp: 0,
 };
 
 describe("UserService HP regen", () => {

@@ -24,6 +24,14 @@ import {
   type WeaponTier,
 } from "./weapons.catalog";
 import {
+  ANVIL_PRICE,
+  FISHING_RODS,
+  formatAnvilPrice,
+  formatLootSellPrice,
+  formatRodPrice,
+  getLootById,
+} from "../games/fishing";
+import {
   joinMenu,
   menuCommand,
   menuFooter,
@@ -40,12 +48,62 @@ export function buildShopMenu(): string {
       menuCommand("/shop drug", "drogas y efectos"),
       menuCommand("/shop sword", "niveles de espadas"),
       menuCommand("/shop luxury", "lujos que no se roban"),
+      menuCommand("/shop fish", "pesca: cañas, yunque y venta"),
     ],
     menuFooter(
       "Abre una categoría para ver precios, compra y venta.",
       "Volver: `/help shop`",
     ),
   ]);
+}
+
+export function buildShopFishMenu(
+  fishStacks: readonly { id: string; qty: number }[] = [],
+): string {
+  const lines = [
+    menuTitle("Pesca"),
+    "_Cañas, yunque y venta del botín. Pescar: `/fish`._",
+    "",
+    menuHeading("Cañas"),
+  ];
+
+  for (const [index, rod] of FISHING_RODS.entries()) {
+    lines.push(
+      `*${index + 1}.* ${rod.name}`,
+      `   💰 *${formatRodPrice(rod.price)}*`,
+      `   _${rod.description}_`,
+      "",
+    );
+  }
+
+  lines.push(
+    menuHeading("Yunque"),
+    `💰 *${formatAnvilPrice(ANVIL_PRICE)}* · una vez · luego \`/anvil\` (con libro)`,
+    "_Los libros solo salen pescando (tesoro)._",
+    "",
+    menuCommand("/shop buy fish rod <1-6>", "comprar y equipar caña"),
+    menuCommand("/shop buy fish anvil", "comprar yunque"),
+    menuCommand("/shop sell fish <n>", "vender un stack del botín"),
+    menuCommand("/shop sell fish all", "vender todo el botín"),
+    "",
+  );
+
+  if (fishStacks.length === 0) {
+    lines.push("_Botín vacío. Usa `/fish` para pescar._");
+  } else {
+    lines.push(menuHeading("Tu botín"));
+    for (const [index, stack] of fishStacks.entries()) {
+      const loot = getLootById(stack.id);
+      const name = loot?.name ?? stack.id;
+      const unit = loot?.sellPrice ?? 0;
+      lines.push(
+        `*${index + 1}.* ${name} ×${stack.qty} · 💰 *${formatLootSellPrice(unit * stack.qty)}*`,
+      );
+    }
+  }
+
+  lines.push("", "Volver: `/shop`");
+  return lines.join("\n");
 }
 
 export function buildShopLuxuryMenu(

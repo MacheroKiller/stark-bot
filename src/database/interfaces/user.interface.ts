@@ -12,6 +12,19 @@ export interface PotionStack {
   qty: number;
 }
 
+/** Enchant levels on the equipped fishing rod (0 = none). */
+export type RodEnchantLevel = 0 | 1 | 2 | 3;
+
+export interface RodEnchantments {
+  luckOfTheSea: RodEnchantLevel;
+  lure: RodEnchantLevel;
+}
+
+export const DEFAULT_ROD_ENCHANTMENTS: RodEnchantments = {
+  luckOfTheSea: 0,
+  lure: 0,
+};
+
 /** Inventory slots currently supported for players. */
 export interface UserInventory {
   /** Items currently in the player's hand. */
@@ -20,6 +33,12 @@ export interface UserInventory {
   potions: PotionStack[];
   /** Timed-effect drugs (not equipped in hand). */
   drugs: PotionStack[];
+  /** Stacked fishing loot (Minecraft-style catches). */
+  fish: PotionStack[];
+  /** Enchanted books for `/anvil` (Luck of the Sea / Lure). */
+  enchantBooks: PotionStack[];
+  /** Equipped fishing rod (separate from attack hand). */
+  fishingRod: InventoryItem | null;
 }
 
 export const DEFAULT_PLAYER_HP = 100;
@@ -50,4 +69,10 @@ export interface User {
    * Several ids may share a category; the same id cannot repeat.
    */
   ownedLuxuryIds: string[];
+  /** True after buying the fishing anvil once. */
+  hasAnvil: boolean;
+  /** Enchantments on the currently equipped fishing rod. */
+  rodEnchantments: RodEnchantments;
+  /** Experience gained from fishing. */
+  fishingXp: number;
 }

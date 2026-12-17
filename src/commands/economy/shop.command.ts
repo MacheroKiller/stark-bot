@@ -11,8 +11,17 @@ import {
   type Luxury,
 } from "../../core/player/luxuries.catalog";
 import {
+  ANVIL_PRICE,
+  formatAnvilPrice,
+  formatLootSellPrice,
+  formatRodPrice,
+  getLootById,
+  getRodByIndex,
+} from "../../core/games/fishing";
+import {
   buildShopDrinkMenu,
   buildShopDrugMenu,
+  buildShopFishMenu,
   buildShopLuxuryCategoryMenu,
   buildShopLuxuryMenu,
   buildShopMenu,
@@ -65,7 +74,7 @@ function parseIndex(raw: string | undefined): number | null {
 
 export class ShopCommand implements CommandHandler {
   command = Commands.SHOP;
-  description = "Tienda: /shop · bebidas, drogas, espadas y lujos";
+  description = "Tienda: /shop · bebidas, drogas, espadas, lujos y pesca";
   requiresCasino = true;
 
   constructor(
@@ -196,6 +205,48 @@ export class ShopCommand implements CommandHandler {
         await sendMessageToGroup(groupSender, buildShopSwordTierList(tier));
         return;
       }
+    }
+
+    if (parts[0] === "fish" || parts[0] === "fishing") {
+      if (parts.length === 1) {
+        const player = await this.userService.findOrCreatePlayer(
+          groupSender,
+          userSender,
+        );
+        await sendMessageToGroup(
+          groupSender,
+          buildShopFishMenu(player.inventory.fish ?? []),
+        );
+        return;
+      }
+    }
+
+    if (
+      parts.length >= 3 &&
+      parts[0] === "buy" &&
+      (parts[1] === "fish" || parts[1] === "fishing")
+    ) {
+      if (parts[2] === "anvil") {
+        await this.handleBuyFishAnvil(groupSender, userSender);
+        return;
+      }
+      if (parts[2] === "rod" || parts[2] === "rods") {
+        await this.handleBuyFishRod(groupSender, userSender, parts[3]);
+        return;
+      }
+    }
+
+    if (
+      parts.length >= 3 &&
+      parts[0] === "sell" &&
+      (parts[1] === "fish" || parts[1] === "fishing")
+    ) {
+      if (parts[2] === "all") {
+        await this.handleSellFishAll(groupSender, userSender);
+        return;
+      }
+      await this.handleSellFishStack(groupSender, userSender, parts[2]);
+      return;
     }
 
     await sendMessageToGroup(groupSender, USAGE);
@@ -534,6 +585,184 @@ export class ShopCommand implements CommandHandler {
         `💎 @${removeLidSuffix(userJid)} vendió *${luxury.name}*`,
         `💰 Recuperas *${formatLuxuryPrice(payout)}* (90%)`,
         credited ? `Balance: *${formatCopCurrency(credited.balance)}*` : `Balance sin cambio.`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async handleBuyFishRod(
+    groupJid: string,
+    userJid: string,
+    rawIndex: string | undefined,
+  ): Promise<void> {
+    const index = parseIndex(rawIndex);
+    const rod = index ? getRodByIndex(index) : undefined;
+
+    if (!rod) {
+      await sendMessageToGroup(
+        groupJid,
+        "Uso: `/shop buy fish rod <1-6>`\nEjemplo: `/shop buy fish rod 1`",
+      );
+      return;
+    }
+
+    const debited = await this.walletService.debit(groupJid, userJid, rod.price);
+    if (!debited) {
+      await sendMessageToGroup(
+        groupJid,
+        `💸 @${removeLidSuffix(userJid)} no tiene suficiente balance para *${rod.name}* (*${formatRodPrice(rod.price)}*).`,
+        [userJid],
+      );
+      return;
+    }
+
+    await this.userService.setFishingRod(groupJid, userJid, {
+      id: rod.id,
+      name: rod.name,
+    });
+
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `🎣 @${removeLidSuffix(userJid)} compró *${rod.name}*`,
+        `💰 Precio: *${formatRodPrice(rod.price)}*`,
+        `_Los encantamientos de la caña anterior se reinician._`,
+        `Pescar: \`/fish\` · Balance: *${formatCopCurrency(debited.balance)}*`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async handleBuyFishAnvil(
+    groupJid: string,
+    userJid: string,
+  ): Promise<void> {
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    if (player.hasAnvil) {
+      await sendMessageToGroup(
+        groupJid,
+        `🔨 @${removeLidSuffix(userJid)} ya tiene un yunque. Usa \`/anvil\`.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const debited = await this.walletService.debit(
+      groupJid,
+      userJid,
+      ANVIL_PRICE,
+    );
+    if (!debited) {
+      await sendMessageToGroup(
+        groupJid,
+        `💸 @${removeLidSuffix(userJid)} no tiene suficiente balance para el yunque (*${formatAnvilPrice(ANVIL_PRICE)}*).`,
+        [userJid],
+      );
+      return;
+    }
+
+    await this.userService.setHasAnvil(groupJid, userJid);
+
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `🔨 @${removeLidSuffix(userJid)} compró un *yunque*`,
+        `💰 Precio: *${formatAnvilPrice(ANVIL_PRICE)}*`,
+        `Encantar caña: \`/anvil\` · Balance: *${formatCopCurrency(debited.balance)}*`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async handleSellFishStack(
+    groupJid: string,
+    userJid: string,
+    rawIndex: string | undefined,
+  ): Promise<void> {
+    const index = parseIndex(rawIndex);
+    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    const stacks = player.inventory.fish ?? [];
+    const stack = index ? stacks[index - 1] : undefined;
+
+    if (!stack) {
+      await sendMessageToGroup(
+        groupJid,
+        "Uso: `/shop sell fish <n>` o `/shop sell fish all`\nMirá tu botín en `/shop fish`.",
+      );
+      return;
+    }
+
+    const loot = getLootById(stack.id);
+    const unit = loot?.sellPrice ?? 0;
+    const payout = unit * stack.qty;
+    const name = loot?.name ?? stack.id;
+
+    const removed = await this.userService.removeFishLoot(
+      groupJid,
+      userJid,
+      stack.id,
+      stack.qty,
+    );
+    if (!removed) {
+      await sendMessageToGroup(
+        groupJid,
+        `🎣 @${removeLidSuffix(userJid)} no pudo vender ese botín.`,
+        [userJid],
+      );
+      return;
+    }
+
+    const credited =
+      payout > 0
+        ? await this.walletService.credit(groupJid, userJid, payout)
+        : null;
+
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `🎣 @${removeLidSuffix(userJid)} vendió *${name}* ×${stack.qty}`,
+        `💰 *${formatLootSellPrice(payout)}*`,
+        credited
+          ? `Balance: *${formatCopCurrency(credited.balance)}*`
+          : `Balance sin cambio.`,
+      ].join("\n"),
+      [userJid],
+    );
+  }
+
+  private async handleSellFishAll(
+    groupJid: string,
+    userJid: string,
+  ): Promise<void> {
+    const { removed } = await this.userService.clearFishLoot(groupJid, userJid);
+    if (removed.length === 0) {
+      await sendMessageToGroup(
+        groupJid,
+        `🎣 @${removeLidSuffix(userJid)} no tiene botín para vender.`,
+        [userJid],
+      );
+      return;
+    }
+
+    let payout = 0;
+    for (const stack of removed) {
+      const loot = getLootById(stack.id);
+      payout += (loot?.sellPrice ?? 0) * stack.qty;
+    }
+
+    const credited =
+      payout > 0
+        ? await this.walletService.credit(groupJid, userJid, payout)
+        : null;
+
+    await sendMessageToGroup(
+      groupJid,
+      [
+        `🎣 @${removeLidSuffix(userJid)} vendió todo el botín`,
+        `💰 *${formatLootSellPrice(payout)}*`,
+        credited
+          ? `Balance: *${formatCopCurrency(credited.balance)}*`
+          : `Balance sin cambio.`,
       ].join("\n"),
       [userJid],
     );

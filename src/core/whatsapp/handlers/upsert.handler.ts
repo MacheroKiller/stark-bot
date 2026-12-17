@@ -64,15 +64,6 @@ export function MessageUpsertEvents(sock: WASocket) {
         const context = handleCommand.getContext(msg);
         if (!context) continue;
 
-        console.log("[msg]", {
-          groupJid: context.groupJid,
-          senderJid: context.senderJid,
-          fromGroup: isFromGroup,
-          isCommand,
-          text: trimmedText || "(sin texto / media)",
-          msgId: msg.key?.id,
-        });
-
         if (isFromGroup && !isGroupAllowedInCurrentEnv(context.groupJid))
           continue;
 

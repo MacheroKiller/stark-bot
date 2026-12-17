@@ -11,7 +11,10 @@ const addPotion = mock();
 const addDrug = mock();
 const addLuxury = mock();
 const removeLuxury = mock();
-
+const setFishingRod = mock();
+const setHasAnvil = mock();
+const removeFishLoot = mock();
+const clearFishLoot = mock();
 mock.module("../../core/whatsapp/send-message", () => ({
   sendMessageToGroup,
 }));
@@ -29,6 +32,10 @@ const fakeUsers = {
   addDrug,
   addLuxury,
   removeLuxury,
+  setFishingRod,
+  setHasAnvil,
+  removeFishLoot,
+  clearFishLoot,
 } as unknown as UserService;
 
 const LUXURY_FIXTURE = [
@@ -59,20 +66,33 @@ describe("ShopCommand", () => {
     addDrug.mockReset();
     addLuxury.mockReset();
     removeLuxury.mockReset();
+    setFishingRod.mockReset();
+    setHasAnvil.mockReset();
+    removeFishLoot.mockReset();
+    clearFishLoot.mockReset();
     findOrCreatePlayer.mockResolvedValue({
       ownedWeaponIds: [],
       ownedLuxuryIds: [],
+      hasAnvil: false,
+      inventory: {
+        fish: [],
+        enchantBooks: [],
+        fishingRod: null,
+        hand: [],
+        potions: [],
+        drugs: [],
+      },
     });
   });
 
-  test("/shop muestra menú con bebidas, drogas, espadas y lujos", async () => {
+  test("/shop muestra menú con bebidas, drogas, espadas, lujos y pesca", async () => {
     const command = new ShopCommand();
     await command.execute("/shop", GROUP, SENDER);
 
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
       expect.stringMatching(
-        /Tienda[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury/,
+        /Tienda[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury[\s\S]*\/shop fish/,
       ),
     );
   });
@@ -247,4 +267,65 @@ describe("ShopCommand", () => {
     expect(removeLuxury).not.toHaveBeenCalled();
     expect(credit).not.toHaveBeenCalled();
   });
+
+  test("/shop fish lista cañas y yunque", async () => {
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop fish", GROUP, SENDER);
+
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("Caña de madera");
+    expect(message).toContain("yunque");
+    expect(message).toContain("/shop buy fish rod");
+  });
+
+  test("/shop buy fish rod compra y equipa", async () => {
+    debit.mockResolvedValue({ balance: 200 });
+    setFishingRod.mockResolvedValue({});
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop buy fish rod 1", GROUP, SENDER);
+
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 1_500);
+    expect(setFishingRod).toHaveBeenCalledWith(GROUP, SENDER, {
+      id: "rod-wood",
+      name: "Caña de madera",
+    });
+  });
+
+  test("/shop buy fish anvil compra una vez", async () => {
+    debit.mockResolvedValue({ balance: 100 });
+    setHasAnvil.mockResolvedValue({ hasAnvil: true });
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop buy fish anvil", GROUP, SENDER);
+
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 25_000);
+    expect(setHasAnvil).toHaveBeenCalledWith(GROUP, SENDER);
+  });
+
+  test("/shop buy fish anvil rechaza si ya lo tiene", async () => {
+    findOrCreatePlayer.mockResolvedValue({
+      hasAnvil: true,
+      inventory: { fish: [], fishingRod: null, hand: [], potions: [], drugs: [] },
+      ownedWeaponIds: [],
+      ownedLuxuryIds: [],
+    });
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop buy fish anvil", GROUP, SENDER);
+
+    expect(debit).not.toHaveBeenCalled();
+    expect(setHasAnvil).not.toHaveBeenCalled();
+  });
+
+  test("/shop sell fish all acredita el botín", async () => {
+    clearFishLoot.mockResolvedValue({
+      removed: [{ id: "raw-cod", qty: 2 }],
+      user: {},
+    });
+    credit.mockResolvedValue({ balance: 70 });
+    const command = new ShopCommand(fakeWallet, fakeUsers);
+    await command.execute("/shop sell fish all", GROUP, SENDER);
+
+    expect(clearFishLoot).toHaveBeenCalledWith(GROUP, SENDER);
+    expect(credit).toHaveBeenCalledWith(GROUP, SENDER, 70);
+  });
+
 });

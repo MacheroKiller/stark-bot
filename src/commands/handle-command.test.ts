@@ -12,6 +12,10 @@ const approveExecute = mock();
 const purgeExecute = mock(); // locked + requiresAdmin, para probar que el override no lo toca
 
 const paydayExecute = mock();
+const shopExecute = mock();
+const fishExecute = mock();
+const balanceExecute = mock();
+const payExecute = mock();
 
 const fakeHandlers = [
   { command: "/ping", description: "ping", execute: pingExecute },
@@ -39,6 +43,29 @@ const fakeHandlers = [
     description: "payday",
     requiresCasino: true,
     execute: paydayExecute,
+  },
+  {
+    command: "/shop",
+    description: "shop",
+    requiresCasino: true,
+    execute: shopExecute,
+  },
+  {
+    command: "/fish",
+    description: "fish",
+    execute: fishExecute,
+  },
+  {
+    command: "/balance",
+    description: "balance",
+    execute: balanceExecute,
+  },
+  {
+    command: "/pay",
+    description: "pay",
+    requiresOwner: true,
+    locked: true,
+    execute: payExecute,
   },
 ];
 
@@ -352,6 +379,10 @@ describe("HandleCommand.handle — commandOverrides por grupo", () => {
 describe("HandleCommand.handle — requiresCasino", () => {
   beforeEach(() => {
     paydayExecute.mockReset();
+    shopExecute.mockReset();
+    fishExecute.mockReset();
+    balanceExecute.mockReset();
+    payExecute.mockReset();
     sendMessageToGroup.mockReset();
     findByCommand.mockReset().mockResolvedValue(undefined);
     findByWhatsappId.mockReset();
@@ -385,6 +416,113 @@ describe("HandleCommand.handle — requiresCasino", () => {
 
     expect(paydayExecute).toHaveBeenCalledWith(
       "/payday",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
+  });
+
+  test("permite /shop fish aunque el casino esté apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/shop fish", context, fakeMsgObj);
+
+    expect(shopExecute).toHaveBeenCalledWith(
+      "/shop fish",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
+  });
+
+  test("sigue bloqueando /shop drink si el casino está apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/shop drink", context, fakeMsgObj);
+
+    expect(shopExecute).not.toHaveBeenCalled();
+  });
+
+  test("ejecuta /fish aunque el casino esté apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/fish", context, fakeMsgObj);
+
+    expect(fishExecute).toHaveBeenCalledWith(
+      "/fish",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
+  });
+
+  test("ejecuta /balance aunque el casino esté apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/balance top", context, fakeMsgObj);
+
+    expect(balanceExecute).toHaveBeenCalledWith(
+      "/balance top",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
+  });
+});
+
+describe("HandleCommand.handle — /pay owner sin casino", () => {
+  const originalOwner = process.env.OWNER_WHATSAPP_IDS;
+
+  beforeEach(() => {
+    payExecute.mockReset();
+    sendMessageToGroup.mockReset();
+    findByCommand.mockReset().mockResolvedValue(undefined);
+    findByWhatsappId.mockReset();
+    process.env.OWNER_WHATSAPP_IDS = context.senderJid;
+  });
+
+  afterEach(() => {
+    if (originalOwner === undefined) delete process.env.OWNER_WHATSAPP_IDS;
+    else process.env.OWNER_WHATSAPP_IDS = originalOwner;
+  });
+
+  test("owner puede /pay con casino apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    await handleCommand.handle("/pay me 100", context, fakeMsgObj);
+
+    expect(payExecute).toHaveBeenCalledWith(
+      "/pay me 100",
       context.groupJid,
       context.senderJid,
       fakeMsgObj,

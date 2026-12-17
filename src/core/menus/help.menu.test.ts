@@ -25,6 +25,7 @@ describe("help menus", () => {
     expect(text).toContain("/help player");
     expect(text).toContain("/help casino");
     expect(text).toContain("/help shop");
+    expect(text).toContain("/help fish");
     expect(text).not.toContain("/help grupo");
     expect(text).not.toContain("/help jugador");
     expect(text).not.toContain("/help tienda");
@@ -64,6 +65,8 @@ describe("help menus", () => {
     expect(resolveHelpSection("jugador")).toBe("player");
     expect(resolveHelpSection("economia")).toBe("player");
     expect(resolveHelpSection("tienda")).toBe("shop");
+    expect(resolveHelpSection("fish")).toBe("fish");
+    expect(resolveHelpSection("pesca")).toBe("fish");
     expect(resolveHelpSection("nope")).toBeNull();
   });
 
@@ -90,12 +93,14 @@ describe("help menus", () => {
     expect(canViewHelpSection("player", casinoOff)).toBe(false);
     expect(canViewHelpSection("casino", casinoOff)).toBe(false);
     expect(canViewHelpSection("shop", casinoOff)).toBe(false);
+    expect(canViewHelpSection("fish", casinoOff)).toBe(true);
     expect(canViewHelpSection("group", casinoOff)).toBe(true);
 
     const index = buildHelpIndex(casinoOff);
     expect(index).not.toContain("/help player");
     expect(index).not.toContain("/help casino");
     expect(index).not.toContain("/help shop");
+    expect(index).toContain("/help fish");
     expect(index).toContain("/help group");
   });
 
