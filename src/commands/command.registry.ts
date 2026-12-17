@@ -42,6 +42,7 @@ import { InvokeCommand } from "./utility/invoke.command";
 import { JobCommand } from "./utility/job.command";
 import { PingCommand } from "./utility/ping.command";
 import { PlayerCommand } from "./utility/player.command";
+import { QAliasCommand, QuoteCommand } from "./utility/quote.command";
 import { StickerCommand } from "./utility/sticker.command";
 import { TopCommand } from "./utility/top.command";
 
@@ -87,6 +88,8 @@ export const handlers: CommandHandler[] = [
   new IaCommand(),
   new InvokeCommand(),
   new StickerCommand(),
+  new QuoteCommand(),
+  new QAliasCommand(),
   new FishCommand(),
   new AnvilCommand(),
   new InventoryCommand(),
