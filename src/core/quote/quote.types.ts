@@ -12,6 +12,8 @@ export interface QuoteAuthor {
   /** Stable id used for the name colour (normalized JID / LID, or "anonymous"). */
   id: string;
   displayName: string;
+  /** WhatsApp @username without "@", shown in grey next to the name. */
+  username?: string;
   /** Raw image bytes (any format sharp can read). Optional. */
   avatar?: Buffer;
   /** Identity hidden: neutral name colour, generic avatar. */

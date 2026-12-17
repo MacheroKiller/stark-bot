@@ -6,7 +6,7 @@ import { normalizeUserJid } from "../../shared/utils/jid/jid";
  * Short-lived, in-memory knowledge about recent messages and senders.
  *
  * Baileys hands us the quoted message *content* in a reply, but not its
- * author's display name nor its send time. Both are remembered here from
+ * author's display name, @username nor its send time. They are remembered here from
  * the `messages.upsert` stream so `/q` can show them. Memory only, bounded,
  * expiring: nothing is persisted and message text is not stored (only a
  * short preview of what a message replied to, for `/q reply`).
@@ -32,6 +32,10 @@ const names = new TtlCache<string, string>({
   ttlMs: NAME_TTL_MS,
   maxEntries: 20_000,
 });
+const usernames = new TtlCache<string, string>({
+  ttlMs: NAME_TTL_MS,
+  maxEntries: 20_000,
+});
 const messages = new TtlCache<string, RecentMessageMeta>({
   ttlMs: MESSAGE_TTL_MS,
   maxEntries: 20_000,
@@ -50,6 +54,21 @@ export function rememberName(jid: string | null | undefined, name: string | null
 export function lookupName(jid: string | null | undefined): string | undefined {
   if (!jid) return undefined;
   return names.get(normalizeUserJid(jid));
+}
+
+/** Stores a WhatsApp @username (without "@"). */
+export function rememberUsername(
+  jid: string | null | undefined,
+  username: string | null | undefined,
+): void {
+  const clean = username?.trim().replace(/^@+/, "");
+  if (!jid || !clean) return;
+  usernames.set(normalizeUserJid(jid), clean);
+}
+
+export function lookupUsername(jid: string | null | undefined): string | undefined {
+  if (!jid) return undefined;
+  return usernames.get(normalizeUserJid(jid));
 }
 
 export function lookupMessage(
@@ -94,12 +113,25 @@ export function rememberMessage(msg: proto.IWebMessageInfo): void {
     if (!chatJid || !key?.id) return;
 
     const senderJid = key.participant || (key.fromMe ? undefined : chatJid) || undefined;
-    const alt = (key as { participantAlt?: string; remoteJidAlt?: string }).participantAlt ??
-      (key as { remoteJidAlt?: string }).remoteJidAlt;
+    const extra = key as {
+      participantAlt?: string;
+      remoteJidAlt?: string;
+      participantUsername?: string;
+      remoteJidUsername?: string;
+    };
+    const alt = extra.participantAlt ?? extra.remoteJidAlt;
 
-    if (!key.fromMe && msg.pushName) {
-      rememberName(senderJid, msg.pushName);
-      rememberName(alt, msg.pushName);
+    if (!key.fromMe) {
+      if (msg.pushName) {
+        rememberName(senderJid, msg.pushName);
+        rememberName(alt, msg.pushName);
+      }
+      // Groups: participant_username; DMs: the chat partner's username.
+      const username = key.participant ? extra.participantUsername : extra.remoteJidUsername;
+      if (username) {
+        rememberUsername(senderJid, username);
+        rememberUsername(alt, username);
+      }
     }
 
     const ctx = contextInfoOf(msg.message);
@@ -128,5 +160,6 @@ export function rememberMessage(msg: proto.IWebMessageInfo): void {
 /** Test helper. */
 export function clearMessageCache(): void {
   names.clear();
+  usernames.clear();
   messages.clear();
 }

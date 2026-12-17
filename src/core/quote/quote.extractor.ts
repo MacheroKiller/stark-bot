@@ -24,6 +24,10 @@ export interface QuoteExtractorDeps {
   botName(): string | undefined;
   /** Known display name (pushName) for a JID or LID. */
   lookupName(jid: string): string | undefined;
+  /** Known WhatsApp @username (without "@") seen on a message from this JID/LID. */
+  lookupUsername(jid: string): string | undefined;
+  /** @username of a group member from the group metadata (works for silent members). */
+  groupUsername(groupJid: string, jid: string): Promise<string | undefined>;
   /** LID → phone-number JID, when WhatsApp shared the mapping. */
   pnForLid(lid: string): Promise<string | null | undefined>;
   /** Original send time (ms) and reply info, if the message was seen live. */
@@ -112,17 +116,54 @@ function sameUser(a: string, b: string): boolean {
   return normalizeUserJid(a) === normalizeUserJid(b);
 }
 
+/** "@Carlos_99" / "carlos_99 " → "carlos_99"; undefined when blank. */
+export function cleanUsername(raw: string | null | undefined): string | undefined {
+  const value = raw?.trim().replace(/^@+/, "");
+  return value ? value : undefined;
+}
+
+export interface ResolvedAuthor {
+  id: string;
+  /** Label for the bubble: profile name, else "@username", else phone, else generic. */
+  name: string;
+  /** WhatsApp @username (without "@"), shown next to the name when both exist. */
+  username?: string;
+}
+
+async function resolveUsername(
+  jids: string[],
+  deps: QuoteExtractorDeps,
+  chatJid: string | undefined,
+): Promise<string | undefined> {
+  for (const jid of jids) {
+    const cached = cleanUsername(deps.lookupUsername(jid));
+    if (cached) return cached;
+  }
+  if (chatJid && isGroupJid(chatJid)) {
+    for (const jid of jids) {
+      try {
+        const fromGroup = cleanUsername(await deps.groupUsername(chatJid, jid));
+        if (fromGroup) return fromGroup;
+      } catch {
+        // Metadata unavailable: keep going with the other sources.
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
- * Display name for a participant, best source first:
+ * Name and @username for a participant, best source first:
  * bot's own name → cached pushName (JID, then its PN when it is a LID) →
- * the requester's own pushName when they quote themselves → phone number →
- * generic label. A bare LID is never shown.
+ * the requester's own pushName when they quote themselves → @username
+ * (seen on a message or from the group metadata) → phone number → generic
+ * label. A bare LID is never shown.
  */
 export async function resolveAuthorName(
   jid: string | undefined,
   deps: QuoteExtractorDeps,
-  hints: { requesterJid?: string; requesterName?: string | null } = {},
-): Promise<{ id: string; name: string }> {
+  hints: { requesterJid?: string; requesterName?: string | null; chatJid?: string } = {},
+): Promise<ResolvedAuthor> {
   if (!jid) return { id: "unknown", name: QUOTE_CONFIG.unknownAuthorName };
   const id = normalizeUserJid(jid);
 
@@ -130,37 +171,46 @@ export async function resolveAuthorName(
     return { id, name: deps.botName() || "Stark Bot" };
   }
 
-  const direct = deps.lookupName(jid);
-  if (direct) return { id, name: direct };
-
-  if (hints.requesterJid && hints.requesterName && sameUser(hints.requesterJid, jid)) {
-    return { id, name: hints.requesterName };
-  }
-
   let pn: string | undefined;
-  if (isLidJid(id)) {
+  const pnOnce = async () => {
+    if (pn !== undefined || !isLidJid(id)) return pn;
     try {
       pn = (await deps.pnForLid(id)) ?? undefined;
     } catch {
       pn = undefined;
     }
-    const viaPn = pn ? deps.lookupName(pn) : undefined;
-    if (viaPn) return { id, name: viaPn };
+    return pn;
+  };
+
+  let name = deps.lookupName(jid);
+  if (!name && hints.requesterJid && hints.requesterName && sameUser(hints.requesterJid, jid)) {
+    name = hints.requesterName.trim() || undefined;
+  }
+  if (!name && isLidJid(id)) {
+    const viaPn = await pnOnce();
+    name = viaPn ? deps.lookupName(viaPn) : undefined;
   }
 
-  const phone = phoneFromJid(pn ?? id);
+  const aliases = [jid, ...(pn ? [pn] : [])];
+  const username = await resolveUsername(aliases, deps, hints.chatJid);
+
+  if (name) return { id, name, username };
+  if (username) return { id, name: `@${username}` };
+
+  const phone = phoneFromJid((await pnOnce()) ?? id);
   return { id, name: phone ?? QUOTE_CONFIG.unknownAuthorName };
 }
 
 async function resolveMentions(
   message: proto.IMessage,
   deps: QuoteExtractorDeps,
+  chatJid: string,
 ): Promise<QuoteMention[]> {
   const jids = innerContext(message)?.mentionedJid ?? [];
   const out: QuoteMention[] = [];
   for (const jid of jids.slice(0, 20)) {
     if (!jid) continue;
-    const { name } = await resolveAuthorName(jid, deps);
+    const { name } = await resolveAuthorName(jid, deps, { chatJid });
     out.push({ user: jidUser(jid), displayName: name });
   }
   return out;
@@ -179,7 +229,7 @@ async function buildNestedReply(
     if (!isViewOnce(m)) {
       const text = textOf(m).trim();
       if (text || m.imageMessage) {
-        const author = await resolveAuthorName(inner.participant ?? undefined, deps);
+        const author = await resolveAuthorName(inner.participant ?? undefined, deps, { chatJid });
         return {
           id: inner.stanzaId ?? "nested",
           author: { id: author.id, displayName: author.name },
@@ -194,7 +244,7 @@ async function buildNestedReply(
   const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
   const reply = meta?.replyTo;
   if (reply && (reply.preview.trim() || reply.isImage)) {
-    const author = await resolveAuthorName(reply.participant, deps);
+    const author = await resolveAuthorName(reply.participant, deps, { chatJid });
     return {
       id: "nested",
       author: { id: author.id, displayName: author.name },
@@ -239,9 +289,15 @@ export async function extractQuotedMessage(
     const resolved = await resolveAuthorName(authorJid, deps, {
       requesterJid: msg.key?.participant ?? msg.key?.remoteJid ?? undefined,
       requesterName: msg.pushName,
+      chatJid,
     });
     const avatar = authorJid ? await deps.getAvatar(authorJid).catch(() => undefined) : undefined;
-    author = { id: resolved.id, displayName: resolved.name, avatar };
+    author = {
+      id: resolved.id,
+      displayName: resolved.name,
+      ...(resolved.username ? { username: resolved.username } : {}),
+      avatar,
+    };
   }
 
   let attachment: QuoteMessage["attachment"];
@@ -281,7 +337,7 @@ export async function extractQuotedMessage(
     text,
     type: attachment ? "image" : "text",
     timestamp: meta?.timestamp ? new Date(meta.timestamp) : undefined,
-    mentions: await resolveMentions(quoted, deps),
+    mentions: await resolveMentions(quoted, deps, chatJid),
     attachment,
   };
 

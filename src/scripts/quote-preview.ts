@@ -109,6 +109,21 @@ async function main() {
     },
     { name: "with-avatar", message: base({ text: "Mensaje con foto de perfil 📸" }) },
     {
+      name: "with-username",
+      message: base({
+        author: { ...carlos, username: "carlitos_dev" },
+        text: "Ahora también se ve mi @usuario 😎",
+      }),
+    },
+    {
+      name: "username-only",
+      message: base({
+        author: { id: "222222222222222@lid", displayName: "@solo_usuario" },
+        text: "No tengo nombre conocido, solo @usuario",
+      }),
+      opts: { theme: "light" },
+    },
+    {
       name: "no-avatar",
       message: base({ author: andres, text: "Yo no tengo foto de perfil 🙈" }),
     },

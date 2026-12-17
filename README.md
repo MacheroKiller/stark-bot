@@ -144,7 +144,7 @@ Options combine in any order: `/q light anonymous image`, `/q dark reply`. Spani
 - Images: the photo (aspect ratio kept, extreme ones cropped like WhatsApp thumbnails) with its caption below; if the photo can't be downloaded, the caption alone; view-once media is never quoted.
 - Output: 512×512 WebP with a transparent background, ≤ 100 KB (quality lowered step by step only if needed).
 
-**Where names and times come from.** WhatsApp doesn't include the author's name or the send time inside a reply. The bot keeps a small in-memory cache (bounded, expiring, never written to disk) of recent senders' display names and message times as messages arrive. So, for a message the bot saw live, `/q` shows the real name and time; for older messages (before a restart, or before the bot joined) it falls back to the phone number (or "Participante" for hidden-number LID users) and omits the time — it never prints the current time as if it were the original one. Profile pictures are fetched from WhatsApp on demand (HTTPS WhatsApp CDN only, 5 s timeout, 2 MB cap) and cached in memory for 15 minutes; private or missing pictures use a default silhouette.
+**Where names, @usernames and times come from.** WhatsApp doesn't include the author's name or the send time inside a reply. The bot keeps a small in-memory cache (bounded, expiring, never written to disk) of recent senders' display names, WhatsApp **@usernames** and message times as messages arrive. The bubble shows the profile name in the author's colour and, when the person has one, their `@username` in grey next to it. If the bot never saw the author write (e.g. after a restart), it looks the `@username` up in the group's member list (cached 10 minutes), so even silent members get `@username` instead of a generic label. Only when there is no name and no username does it fall back to the phone number, or "Participante" for hidden-number LID users. Unknown times are omitted — the current time is never printed as if it were the original one. Profile pictures are fetched from WhatsApp on demand (HTTPS WhatsApp CDN only, 5 s timeout, 2 MB cap) and cached in memory for 15 minutes; private or missing pictures use a default silhouette.
 
 **Anonymous mode** hides the author's name, picture and id — it does **not** scrub personal data written inside the message text itself.
 
@@ -174,7 +174,7 @@ const png = await renderQuotePng(
 | Symptom | Fix |
 |---|---|
 | Emojis look black & white | No colour emoji font found (warning in logs). Install `fonts-noto-color-emoji` or add `assets/fonts/NotoColorEmoji.ttf`. |
-| Name shows a phone number / "Participante" | The bot hasn't seen that person write since it started; names appear after they send any message. |
+| Name shows `@username`, a phone number or "Participante" | The bot hasn't seen that person write since it started (profile names are only learnt from their messages). `@username` comes from the group member list; "Participante" means the person has no `@username` and a hidden number. |
 | No time on the bubble | The quoted message is older than the bot's in-memory cache (24 h, cleared on restart). |
 | `/q reply` shows only the main message | The inner quote wasn't available (WhatsApp strips it from replies; the bot only knows it if it saw the message live). |
 | "Estoy generando muchas citas a la vez" | More than 23 quotes queued at once; retry in a few seconds. |

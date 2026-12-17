@@ -135,7 +135,9 @@ function findSpans(text: string, mentions: Map<string, string>): Span[] {
     const start = match.index ?? 0;
     const end = start + match[0].length;
     if (spans.some((s) => start < s.end && end > s.start)) continue;
-    spans.push({ start, end, kind: "mention", replacement: `@${name}` });
+    // Names that are already "@username" must not become "@@username".
+    const label = name.startsWith("@") ? name : `@${name}`;
+    spans.push({ start, end, kind: "mention", replacement: label });
   }
 
   return spans.sort((a, b) => a.start - b.start);

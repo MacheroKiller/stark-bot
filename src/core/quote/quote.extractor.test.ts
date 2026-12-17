@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { proto } from "baileys";
 import {
+  cleanUsername,
   extractQuotedMessage,
   getReplyContext,
   isQuotableContent,
@@ -21,6 +22,8 @@ function deps(over: Partial<QuoteExtractorDeps> = {}): QuoteExtractorDeps {
     botName: () => "Stark",
     lookupName: (jid) =>
       ({ [AUTHOR]: "Carlos", [REQUESTER]: "Requester" } as Record<string, string>)[jid],
+    lookupUsername: () => undefined,
+    groupUsername: async () => undefined,
     pnForLid: async () => null,
     lookupMessage: () => undefined,
     getAvatar: async () => undefined,
@@ -330,5 +333,62 @@ describe("resolveAuthorName", () => {
 
   test("no author at all", async () => {
     expect((await resolveAuthorName(undefined, deps())).name).toBe("Participante");
+  });
+});
+
+describe("@username", () => {
+  const LID_ONLY = "333333333333333@lid";
+
+  test("name plus @username from the message cache", async () => {
+    const r = await resolveAuthorName(AUTHOR, deps({ lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined) }));
+    expect(r).toEqual({ id: AUTHOR, name: "Carlos", username: "carlitos" });
+  });
+
+  test("unknown name falls back to @username instead of 'Participante'", async () => {
+    const r = await resolveAuthorName(LID_ONLY, deps({ lookupUsername: () => "solo_user" }));
+    expect(r.name).toBe("@solo_user");
+    expect(r.username).toBeUndefined(); // not repeated next to the name
+  });
+
+  test("group metadata provides the @username of members who never wrote", async () => {
+    const groupUsername = mock(async (g: string, j: string) =>
+      g === GROUP && j === LID_ONLY ? "@silencioso" : undefined,
+    );
+    const r = await resolveAuthorName(LID_ONLY, deps({ groupUsername }), { chatJid: GROUP });
+    expect(r.name).toBe("@silencioso");
+    expect(groupUsername).toHaveBeenCalled();
+  });
+
+  test("group metadata is not queried outside groups or when cached", async () => {
+    const groupUsername = mock(async () => "x");
+    await resolveAuthorName(LID_ONLY, deps({ groupUsername }), { chatJid: AUTHOR });
+    await resolveAuthorName(LID_ONLY, deps({ groupUsername, lookupUsername: () => "c" }), { chatJid: GROUP });
+    expect(groupUsername).not.toHaveBeenCalled();
+  });
+
+  test("metadata errors fall back to phone / Participante", async () => {
+    const r = await resolveAuthorName(
+      LID_ONLY,
+      deps({ groupUsername: async () => Promise.reject(new Error("forbidden")) }),
+      { chatJid: GROUP },
+    );
+    expect(r.name).toBe("Participante");
+  });
+
+  test("the quoted author carries the username; anonymous drops it", async () => {
+    const d = deps({ lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined) });
+    const r = await extractQuotedMessage(reply({ conversation: "hola" }), d, OPTS);
+    expect(r.ok && r.message.author.username).toBe("carlitos");
+    const anon = await extractQuotedMessage(reply({ conversation: "hola" }), d, {
+      anonymous: true,
+      includeReply: false,
+    });
+    expect(anon.ok && anon.message.author.username).toBeUndefined();
+  });
+
+  test("cleanUsername", () => {
+    expect(cleanUsername(" @@carlos ")).toBe("carlos");
+    expect(cleanUsername("@")).toBeUndefined();
+    expect(cleanUsername(undefined)).toBeUndefined();
   });
 });
