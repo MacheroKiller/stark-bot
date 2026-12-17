@@ -247,6 +247,8 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Mesas",
         entries: [
+          { source: "/casino", command: "/casino enable|disable", description: "activar o apagar el casino del grupo" },
+          { source: "/casino", command: "/casino balance", description: "banco global y resultado por juego" },
           { source: "/casino", command: "/casino sic bo enable|disable", description: "abrir o cerrar Sic Bo" },
           { source: "/casino", command: "/casino roulette enable|disable", description: "abrir o cerrar ruleta" },
           { source: "/casino", command: "/casino blackjack enable|disable", description: "abrir o cerrar blackjack" },
@@ -284,8 +286,6 @@ const SECTIONS: HelpSection[] = [
         entries: [
           { source: "/pay", command: "/pay @user <amount>", description: "acreditar saldo" },
           { source: "/pay", command: "/pay me <amount>", description: "acreditarte saldo" },
-          { source: "/casino", command: "/casino enable|disable", description: "activar o apagar el casino del grupo" },
-          { source: "/casino", command: "/casino balance", description: "banco global y resultado por juego" },
         ],
       },
     ],

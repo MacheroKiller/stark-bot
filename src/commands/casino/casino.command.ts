@@ -16,7 +16,6 @@ import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { isGroupJid } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
-import { isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
@@ -36,8 +35,9 @@ const USAGE = [
 export class CasinoCommand implements CommandHandler {
   command = Commands.CASINO;
   description = "Casino: /casino rules para ver los juegos";
-  // Auth is handled inside execute (owner vs admin subcommands).
-  locked = true;
+  // Admins + owner by default (HandleCommand); configurable per group with
+  // /groupconfig (enable|disable, requiresAdmin|public).
+  requiresAdmin = true;
 
   private readonly groupService = new GroupService();
   private readonly userService = new UserService();
@@ -47,7 +47,7 @@ export class CasinoCommand implements CommandHandler {
   async execute(
     message: string,
     groupSender: string,
-    userSender: string,
+    _userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
     if (!isGroupJid(groupSender)) {
@@ -66,12 +66,12 @@ export class CasinoCommand implements CommandHandler {
     }
 
     if (parts.length === 1 && parts[0] === "balance") {
-      await this.handleBalance(groupSender, userSender);
+      await this.handleBalance(groupSender);
       return;
     }
 
     if (parts.length === 1 && (parts[0] === "enable" || parts[0] === "disable")) {
-      await this.handleCasinoToggle(groupSender, userSender, parts[0] === "enable");
+      await this.handleCasinoToggle(groupSender, parts[0] === "enable");
       return;
     }
 
@@ -83,7 +83,6 @@ export class CasinoCommand implements CommandHandler {
     ) {
       await this.handleSicBoToggle(
         groupSender,
-        userSender,
         parts[2] === "enable",
       );
       return;
@@ -96,7 +95,6 @@ export class CasinoCommand implements CommandHandler {
     ) {
       await this.handleRouletteToggle(
         groupSender,
-        userSender,
         parts[1] === "enable",
       );
       return;
@@ -109,7 +107,6 @@ export class CasinoCommand implements CommandHandler {
     ) {
       await this.handleBlackjackToggle(
         groupSender,
-        userSender,
         parts[1] === "enable",
       );
       return;
@@ -120,16 +117,7 @@ export class CasinoCommand implements CommandHandler {
 
   private async handleBalance(
     groupJid: string,
-    userSender: string,
   ): Promise<void> {
-    if (!isOwner(userSender)) {
-      await sendMessageToGroup(
-        groupJid,
-        "Only the bot owner can view the casino balance.",
-      );
-      return;
-    }
-
     const bank = await this.casinoBankService.getOrCreate();
     await sendMessageToGroup(
       groupJid,
@@ -146,17 +134,8 @@ export class CasinoCommand implements CommandHandler {
 
   private async handleCasinoToggle(
     groupJid: string,
-    userSender: string,
     enabled: boolean,
   ): Promise<void> {
-    if (!isOwner(userSender)) {
-      await sendMessageToGroup(
-        groupJid,
-        "Only the bot owner can enable/disable casino for a group.",
-      );
-      return;
-    }
-
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
       await sendMessageToGroup(
@@ -222,18 +201,8 @@ export class CasinoCommand implements CommandHandler {
 
   private async handleSicBoToggle(
     groupJid: string,
-    userSender: string,
     enabled: boolean,
   ): Promise<void> {
-    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
-    if (!allowed) {
-      await sendMessageToGroup(
-        groupJid,
-        "Only group admins can start/stop Sic Bo.",
-      );
-      return;
-    }
-
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
       await sendMessageToGroup(
@@ -246,7 +215,7 @@ export class CasinoCommand implements CommandHandler {
     if (!this.groupService.isCasinoEnabled(group)) {
       await sendMessageToGroup(
         groupJid,
-        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+        "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
       return;
     }
@@ -273,18 +242,8 @@ export class CasinoCommand implements CommandHandler {
 
   private async handleBlackjackToggle(
     groupJid: string,
-    userSender: string,
     enabled: boolean,
   ): Promise<void> {
-    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
-    if (!allowed) {
-      await sendMessageToGroup(
-        groupJid,
-        "Solo los administradores del grupo pueden abrir o cerrar blackjack.",
-      );
-      return;
-    }
-
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
       await sendMessageToGroup(
@@ -297,7 +256,7 @@ export class CasinoCommand implements CommandHandler {
     if (!this.groupService.isCasinoEnabled(group)) {
       await sendMessageToGroup(
         groupJid,
-        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+        "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
       return;
     }
@@ -324,18 +283,8 @@ export class CasinoCommand implements CommandHandler {
 
   private async handleRouletteToggle(
     groupJid: string,
-    userSender: string,
     enabled: boolean,
   ): Promise<void> {
-    const allowed = await this.isGroupAdminOrOwner(groupJid, userSender);
-    if (!allowed) {
-      await sendMessageToGroup(
-        groupJid,
-        "Only group admins can start/stop Roulette.",
-      );
-      return;
-    }
-
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
       await sendMessageToGroup(
@@ -348,7 +297,7 @@ export class CasinoCommand implements CommandHandler {
     if (!this.groupService.isCasinoEnabled(group)) {
       await sendMessageToGroup(
         groupJid,
-        "Casino is not enabled in this group. Ask the bot owner to run /casino enable.",
+        "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
       return;
     }
@@ -371,14 +320,5 @@ export class CasinoCommand implements CommandHandler {
         ? "Roulette machine stopped."
         : "Roulette machine is not running.",
     );
-  }
-
-  private async isGroupAdminOrOwner(
-    groupJid: string,
-    userSender: string,
-  ): Promise<boolean> {
-    if (isOwner(userSender)) return true;
-    const user = await this.userService.findUser(groupJid, userSender);
-    return user?.isAdmin === true;
   }
 }
