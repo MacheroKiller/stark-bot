@@ -19,6 +19,14 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Unit tests** with Bun's built-in test runner, covering the database service layer, command dispatch, and shared utilities.
 - **Admin role management**: group admins are synced automatically on join and kept up to date in real time, powering admin-only commands.
 - **Self-documenting commands**: `/help` dynamically lists available commands, factoring in global and per-group configuration, and scoped to what the requesting user (member, admin, or owner) can actually run.
+- **Moderation helpers**: `/mute` deletes every new message from a user, `/mimic` echoes a user's text with all vowels turned into "i", and `/invoke` rings a member with a real WhatsApp voice call (the bot speaks a line when they answer).
+- **Group economy** (per group, opt-in with `/casino enable`): a wallet per user, `/payday` daily cash, a welcome bonus of $ 1.000 when someone joins an approved group, and **daily message-ranking rewards** paid automatically at 00:05 (America/Bogota) — 1st $ 1.000, 2nd $ 700, 3rd $ 500, down to the 10th place.
+- **Casino**: Sic Bo, Roulette and Blackjack tables (timed rounds, animated GIF results, WhatsApp buttons for blackjack) plus an always-on Coinflip; a rare "machine malfunction" pays x3, and long winning streaks can trigger the casino's "revenge" stealing part of the winnings. A global casino bank tracks the house result per game.
+- **Player system (RPG)**: HP that regenerates by the next day after a knockout, `/attack` with swords (a knockout steals the victim's money), healing liquors, timed drug buffs, and luxuries that can't be stolen — all bought in `/shop`.
+- **Fishing** (available without the casino): rods 1–6, loot tables with XP and levels, an anvil with Luck of the Sea / Lure enchanted books, an inventory, and player-to-player trades.
+- **Stickers**: `/sticker` turns images or videos (with sound) into stickers, and **Quote Stickers** (`/q`) turn any replied message into a WhatsApp-bubble sticker — see [Quote Stickers](#quote-stickers).
+- **Message-leader announcements**: the group is notified when someone takes the #1 spot of the message ranking.
+- **Weekly AI summary** (opt-in per group with `/setsummaryprompt`): every Friday at 16:50 (America/Bogota) an LLM (Gemini, OpenAI or any OpenAI-compatible API) writes a summary of the week's messages. Message text is logged only for opted-in groups and expires after 14 days. The owner can also ask the configured model directly with `/ia`.
 
 ### Current commands
 
@@ -71,31 +79,103 @@ Admin status is tracked per user/group in MongoDB (`isAdmin` field) and kept in 
 
 Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive or administrative (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`, `/approve`, `/reject`, `/groups`, `/enable`, `/disable`, `/id`). Public commands are left unlocked so the owner can restrict them per group.
 
+### Quote Stickers
+
+Reply to any text (or image with caption) with `/q` and the bot answers with a sticker of that message drawn as a WhatsApp bubble: the **original author's** avatar, coloured name, the text with its formatting, and the original time. Everything is rendered inside the bot (no external APIs, no browser).
+
+| Command | What it does |
+|---|---|
+| `/q` or `/quote` | Sticker of the replied message, dark theme |
+| `/q dark` · `/q light` | Dark (default) or light WhatsApp theme |
+| `/q anonymous` | Hides the author: generic avatar, "Anónimo", no profile picture fetched |
+| `/q image` | Sends a high-resolution PNG instead of a sticker |
+| `/q reply` | Also draws the message the author was replying to (when known) |
+| `/q help` | Options and examples |
+
+Options combine in any order: `/q light anonymous image`, `/q dark reply`. Spanish aliases work too (`claro`, `oscuro`, `anónimo`, `imagen`, `respuesta`, `ayuda`). `/sticker` replying to a text message produces a default `/q` sticker; images and videos keep working exactly as before.
+
+**What is rendered**
+
+- `*bold*`, `_italic_`, `~strike~`, `` `code` `` / ```` ```mono``` ```` (WhatsApp rules: markers only at word boundaries), links and @mentions (shown as names) highlighted.
+- Line breaks, paragraphs, repeated spaces, long words/URLs (broken by grapheme), any alphabet covered by Roboto/DejaVu, and colour emojis (skin tones, flags, ZWJ families) via Noto Color Emoji.
+- Long messages are cut at 1000 characters / 22 lines with "…" so a sticker can never become huge.
+- Images: the photo (aspect ratio kept, extreme ones cropped like WhatsApp thumbnails) with its caption below; if the photo can't be downloaded, the caption alone; view-once media is never quoted.
+- Output: 512×512 WebP with a transparent background, ≤ 100 KB (quality lowered step by step only if needed).
+
+**Where names, @usernames and times come from.** WhatsApp doesn't include the author's name or the send time inside a reply. The bot keeps a small in-memory cache (bounded, expiring, never written to disk) of recent senders' display names, WhatsApp **@usernames** and message times as messages arrive. The bubble shows the profile name in the author's colour and, when the person has one, their `@username` in grey next to it. If the bot never saw the author write (e.g. after a restart), it looks the `@username` up in the group's member list (cached 10 minutes), so even silent members get `@username` instead of a generic label. Only when there is no name and no username does it fall back to the phone number, or "Participante" for hidden-number LID users. Unknown times are omitted — the current time is never printed as if it were the original one. Profile pictures are fetched from WhatsApp on demand (HTTPS WhatsApp CDN only, 5 s timeout, 2 MB cap) and cached in memory for 15 minutes; private or missing pictures use a default silhouette.
+
+**Anonymous mode** hides the author's name, picture and id — it does **not** scrub personal data written inside the message text itself.
+
+**Try it without WhatsApp**
+
+```bash
+bun run quote:preview                 # writes PNG + WebP samples to artifacts/quote-previews/
+bun run quote:preview /tmp/previews   # or to any folder
+```
+
+The renderer only needs a plain object, so you can also call it directly:
+
+```ts
+import { renderQuotePng } from "./src/core/quote/quote.renderer";
+const png = await renderQuotePng(
+  { id: "1", type: "text", text: "Hola *mundo* 👋", author: { id: "x", displayName: "Ana" } },
+  { theme: "dark", includeReply: false },
+);
+```
+
+**Configuration** lives in `src/core/quote/quote.config.ts` (limits, sticker size, WebP quality, avatar cache TTL/size/timeout, max concurrent renders = 3 with a queue of 20, time zone). Colours are in `quote.themes.ts`.
+
+**Fonts / Docker.** Roboto and Roboto Mono ship in `assets/fonts/` (licences there). The colour emoji font is too large to commit: the Docker image installs `fonts-noto-color-emoji`; locally install it with your package manager or drop `NotoColorEmoji.ttf` into `assets/fonts/` (see `assets/fonts/README.md`). `@napi-rs/canvas` ships prebuilt binaries for linux x64/arm64 (glibc and musl), macOS and Windows — no system libraries needed.
+
+**Troubleshooting**
+
+| Symptom | Fix |
+|---|---|
+| Emojis look black & white | No colour emoji font found (warning in logs). Install `fonts-noto-color-emoji` or add `assets/fonts/NotoColorEmoji.ttf`. |
+| Name shows `@username`, a phone number or "Participante" | The bot hasn't seen that person write since it started (profile names are only learnt from their messages). `@username` comes from the group member list; "Participante" means the person has no `@username` and a hidden number. |
+| No time on the bubble | The quoted message is older than the bot's in-memory cache (24 h, cleared on restart). |
+| `/q reply` shows only the main message | The inner quote wasn't available (WhatsApp strips it from replies; the bot only knows it if it saw the message live). |
+| "Estoy generando muchas citas a la vez" | More than 23 quotes queued at once; retry in a few seconds. |
+
+Known limitations: a few emoji ZWJ sequences (e.g. ❤️‍🔥, 🏳️‍🌈) are drawn as their component emojis because of how Skia shapes them; CJK/Arabic text needs a system font that covers it (picked up automatically if installed, e.g. Noto Sans CJK); right-to-left text is not mirrored.
+
 ## Architecture
 
 ```
 src/
-├── main.ts                       # Entry point
-├── bootstrap.ts                   # App wiring: DB init, command config seeding, WhatsApp client init
+├── main.ts                        # Entry point
+├── bootstrap.ts                   # App wiring: DB, command config seeding, WhatsApp client, schedulers
 ├── commands/
-│   ├── command.registry.ts        # List of active command handlers
-│   ├── handle-command.ts          # Parses incoming text, dispatches to the right handler
-│   ├── interfaces/                 # CommandHandler contract (requiresAdmin, requiresOwner, locked)
-│   ├── enums/                      # Command string constants
-│   ├── ping/ find/ findTop/ top/ job/
-│   ├── ban/ purge/ reset/ setMessages/
-│   ├── help/
-│   └── approve/ reject/ groupConfig/ globalDisable/ globalEnable/   # owner-only
-├── core/whatsapp/
-│   ├── client.ts                   # Baileys socket lifecycle (connect/reconnect)
-│   ├── handlers/                   # connection, messages.upsert, groups.upsert, group-participants.update
-│   └── send-message.ts             # Outbound message helper (typing simulation, mentions)
+│   ├── command.interface.ts       # CommandHandler contract (requiresAdmin, requiresOwner, requiresCasino, locked)
+│   ├── commands.enum.ts           # Command string constants
+│   ├── command.registry.ts        # List of active command handlers (aliases are separate instances)
+│   ├── handle-command.ts          # Parses incoming text, applies config/role gates, dispatches
+│   ├── casino/                    # /casino, /cf, /sb, /r, /bj and their rules commands
+│   ├── config/                    # /groupconfig, /globaldisable, /globalenable, /setmessage, /setsummaryprompt
+│   ├── economy/                   # /balance, /pay, /payday, /shop
+│   ├── games/                     # /fish, /anvil, /inventory, /trade
+│   ├── moderation/                # /approve, /reject, /ban, /mute, /mimic, /purge, /reset (+ un- variants)
+│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug, /player,
+│                                  # /ia, /invoke, /sticker, /quote and /q
+├── core/
+│   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack: rules, payouts, machines, GIF/SVG renders
+│   ├── games/fishing/             # Rods, loot, XP, anvil pricing, cooldowns
+│   ├── player/                    # HP/regen, attack, catalogs (weapons, potions, drugs, luxuries), rank rewards
+│   ├── menus/                     # /help and shop/player menus
+│   ├── quote/                     # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
+│   ├── schedulers/                # Daily rank rewards, weekly AI summary (node-cron)
+│   ├── summary/                   # LLM providers (Gemini / OpenAI / OpenAI-compatible) and summary service
+│   └── whatsapp/
+│       ├── client.ts              # Baileys socket lifecycle (connect/reconnect)
+│       ├── handlers/              # connection, messages.upsert, groups.upsert, group-participants.update
+│       ├── send-message.ts        # Outbound helpers (text, image, sticker, GIF, buttons, reactions)
+│       ├── call-manager.ts        # Voice calls for /invoke
+│       ├── admin-sync.ts          # Admin sync on connect
+│       └── message-cache.ts       # In-memory names / send times for /q
 ├── database/
-│   ├── mongo.ts                    # Lazily-initialized Mongo client/db
-│   ├── models/                     # Typed collection accessors
-│   ├── services/                   # Business logic (find-or-create, counters, ranking, group/command config)
-│   │   ├── *.service.ts
-│   │   └── *.service.test.ts       # Unit tests, colocated with each service
+│   ├── mongo.ts                   # Lazily-initialized Mongo client/db
+│   ├── models/                    # Typed collection accessors
+│   ├── services/                  # Users, groups, wallets, casino bank, command config, summaries (+ tests)
 │   └── interfaces/
 └── shared/utils/
     ├── jid.ts                       # WhatsApp JID parsing helpers
@@ -139,6 +219,18 @@ DEV_ALLOWED_GROUP_JIDS=
 
 `OWNER_WHATSAPP_IDS` accepts a comma-separated list. `DEV_ALLOWED_GROUP_JIDS` only matters when `BOT_ENV=development` — leave it empty in production.
 
+Optional, for the weekly summary and `/ia`:
+
+```env
+AI_PROVIDER=gemini            # gemini | openai | openai-compatible
+AI_API_KEY=
+AI_MODEL=
+AI_BASE_URL=                  # only for openai-compatible (Groq, OpenRouter, Ollama, …)
+WEEKLY_SUMMARY_ENABLED=true   # false = scheduler off
+```
+
+Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` still work. Test a summary without WhatsApp (dry run, saved to Mongo, nothing sent): `bun run src/scripts/run-weekly-summary.ts [groupJid]`.
+
 ## Running the bot
 
 ### Locally
@@ -155,7 +247,7 @@ On first run, a QR code is printed to the terminal — scan it from WhatsApp (**
 docker compose up -d
 ```
 
-This spins up the bot alongside a MongoDB container. Check logs for the QR code on first run:
+This builds and starts the bot container (MongoDB is not included: point `DB_URI` at your own instance, e.g. MongoDB Atlas). The WhatsApp session is kept in `./auth`. Check logs for the QR code on first run:
 
 ```bash
 docker compose logs -f
@@ -169,11 +261,14 @@ bun test
 
 Tests are colocated with the code they cover (e.g. `user.service.ts` next to `user.service.test.ts`). Current coverage:
 
-- Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`)
+- Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
-- Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`)
+- Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
+- Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
+- Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/player`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/bj`
+- Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
-Individual command handlers (the `*.command.ts` classes) and the raw Baileys event listeners are intentionally left untested for now — they're thin orchestration over already-tested services.
+The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.
 
 CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-check, so a red badge above means either a failing test or a type error, not deployment status.
 
@@ -189,11 +284,13 @@ CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-
 - [x] **Per-group and global command configuration** (`/groupconfig`, `/globaldisable`, `/globalenable`)
 - [x] **Safe `/purge` and `/reset`** — two-step confirmation, DM-only responses, purge cooldown after reset
 - [x] **Dev/prod isolation** so a local bot instance can't respond in production groups
-- [ ] Unit tests for individual command handlers
+- [ ] Unit tests for the remaining command handlers (moderation, casino tables)
 - [ ] `sendMessageToGroup` should report send failures back to the caller instead of only logging them
 - [ ] Centralized environment validation at startup instead of failing on first DB access
 - [ ] **Funas/history system** — per-group moderation log (`/addfuna`, `/funa`), designed but not yet implemented
-- [ ] **LLM integration** (Gemini) for a subset of groups, with an automated weekly summary report — requires capturing message content first (currently only a per-user counter is stored), plus a retention/privacy decision before that's implemented
+- [x] **LLM integration** — opt-in weekly AI summary per group (14-day message retention) and owner `/ia`
+- [x] **Economy, casino, player system and fishing**
+- [x] **Stickers** — image/video (with sound) and Quote Stickers (`/q`)
 - [ ] **Admin dashboard** — a small web frontend over the same backend/MongoDB, with WhatsApp-verified login (a one-time code sent to the admin's own chat), for managing groups and command config without touching the database directly
 
 ## Built with
@@ -203,6 +300,7 @@ CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-
 - [MongoDB](https://www.mongodb.com/) (native driver, no ORM)
 - [Pino](https://getpino.io/) — used internally by Baileys for its own logging
 - [Docker](https://www.docker.com/) — containerized deployment
+- [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (Skia) — quote sticker rendering; [sharp](https://sharp.pixelplumbing.com/) — image processing and WebP
 
 ## License
 

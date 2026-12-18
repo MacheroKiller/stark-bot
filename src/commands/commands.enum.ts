@@ -39,6 +39,8 @@ export enum Commands {
   IA = "/ia",
   INVOKE = "/invoke",
   STICKER = "/sticker",
+  QUOTE = "/quote",
+  Q = "/q",
   FISH = "/fish",
   ANVIL = "/anvil",
   INVENTORY = "/inventory",
