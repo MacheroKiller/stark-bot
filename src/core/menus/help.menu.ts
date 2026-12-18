@@ -80,6 +80,8 @@ const SECTIONS: HelpSection[] = [
           { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
           { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
           { source: "/sticker", command: "/sticker", description: "sticker desde imagen o video (con sonido)" },
+          { source: "/q", command: "/q", description: "responder a un mensaje y convertirlo en sticker de cita" },
+          { source: "/q", command: "/q help", description: "opciones: dark, light, anonymous, image, reply" },
           { source: "/help", command: "/help", description: "volver al índice" },
         ],
       },

@@ -145,6 +145,7 @@ export async function sendImageToGroup(
   image: Buffer,
   caption?: string,
   mention?: string[],
+  opts?: { quoted?: WAMessage; mimetype?: string },
 ) {
   socket = whatsappClient.getSocket();
 
@@ -155,11 +156,16 @@ export async function sendImageToGroup(
 
   try {
     await simulateTyping(whatsappId, 800);
-    await socket.sendMessage(whatsappId, {
-      image,
-      caption: caption ?? "",
-      mentions: mention ?? [],
-    });
+    await socket.sendMessage(
+      whatsappId,
+      {
+        image,
+        caption: caption ?? "",
+        mentions: mention ?? [],
+        ...(opts?.mimetype ? { mimetype: opts.mimetype } : {}),
+      },
+      opts?.quoted ? { quoted: opts.quoted } : undefined,
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(`❌ Failed to send image: ${message}`);

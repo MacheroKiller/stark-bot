@@ -61,6 +61,8 @@ export function MessageUpsertEvents(sock: WASocket) {
   sock.ev.on("messages.upsert", async ({ messages }) => {
     for (const msg of messages) {
       try {
+        // Names / send times for /q (memory only, bounded, expiring).
+        if (msg?.message) rememberMessage(msg);
         if (!msg?.message || msg.key?.fromMe) continue;
 
         // A pressed `cmd:` / `gcmd:` button counts as typing its command.
