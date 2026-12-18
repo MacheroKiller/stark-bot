@@ -59,6 +59,7 @@ Every group starts in a `pending` state the moment the bot is added to it — it
 1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count, plus ✅ Aprobar / 🚫 Rechazar / 🔎 Ver detalle buttons.
 2. An owner runs `/approve <number|name>` or `/reject <number|name>` from their own DM with the bot (`/approve` alone lists the pending groups).
 3. On approval, the group is marked `approved` and gets a welcome message + `/help`. On rejection, it's marked `rejected` and stays silent from then on.
+4. If the bot is removed from the group (kicked, it leaves, or the group is deleted), everything stored for that group is deleted — the group record, its users, wallets, weekly-summary config, logged messages and reports — and the owners get a DM. Adding the bot back registers the group as `pending` again. The shared casino bank is not touched. Removals that happen while the bot is offline are not detected.
 
 ### Admin role management
 

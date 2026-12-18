@@ -1,4 +1,9 @@
-import { type WAMessage, type WASocket, type proto } from "baileys";
+import {
+  type GroupMetadata,
+  type WAMessage,
+  type WASocket,
+  type proto,
+} from "baileys";
 import {
   HandleCommand,
   type ContextMessageDTO,
@@ -29,7 +34,12 @@ import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
 import { handlePendingStickerImage } from "../../../commands/utility/sticker.service";
-import { isBotEnableCommand } from "../../../commands/config/botToggle.command";
+import {
+  isBotEnableCommand,
+  stopGroupActivity,
+} from "../../../commands/config/botToggle.command";
+import { GroupCleanupService } from "../../../database/services/GroupCleanupService/group-cleanup.service";
+import { includesSelf } from "../self-jid";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -45,6 +55,7 @@ export function MessageUpsertEvents(sock: WASocket) {
   const userService = new UserService();
   const walletService = new WalletService();
   const groupSummaryConfigService = new GroupSummaryConfigService();
+  const groupCleanupService = new GroupCleanupService();
   const messageHistoryService = new MessageHistoryService();
 
   sock.ev.on("messages.upsert", async ({ messages }) => {
@@ -207,6 +218,51 @@ export function MessageUpsertEvents(sock: WASocket) {
     }
   });
 
+  /**
+   * Registers a group the bot just joined as `pending` (or refreshes an
+   * existing one) and syncs its admins. Owners are notified only for new
+   * records. Re-joins arrive both as `groups.upsert` and as an `add` that
+   * includes the bot, so concurrent calls for one group are collapsed.
+   */
+  const registering = new Set<string>();
+  async function registerJoinedGroup(groupInfo: GroupMetadata): Promise<void> {
+    if (registering.has(groupInfo.id)) return;
+    registering.add(groupInfo.id);
+    try {
+      const existing = await groupService.findByWhatsappId(groupInfo.id);
+
+      const groupBuild: Group = {
+        whatsappId: groupInfo.id,
+        name: groupInfo.subject,
+        status: "pending",
+        requestedAt: new Date(),
+        casinoEnabled: false,
+      };
+
+      await groupService.findOrCreate(groupBuild); // Registrar nuevo
+      logger.info(
+        `Grupo sincronizado: ${groupBuild.whatsappId} (${groupBuild.name})`,
+      );
+
+      if (!existing) {
+        await notifyOwnersOfPendingGroup(
+          groupBuild,
+          groupInfo.participants?.length ?? 0,
+          groupService,
+        );
+      }
+
+      const adminUpdates = (groupInfo.participants ?? []).map((p) => ({
+        whatsappId: p.id,
+        isAdmin: p.admin != null, // Baileys: "admin" | "superadmin" | undefined
+      }));
+      await userService.setAdminStatus(groupInfo.id, adminUpdates);
+      logger.info(`Admins sincronizados...`);
+    } finally {
+      registering.delete(groupInfo.id);
+    }
+  }
+
   sock.ev.on("groups.upsert", async (groups) => {
     for (const groupInfo of groups) {
       try {
@@ -214,36 +270,7 @@ export function MessageUpsertEvents(sock: WASocket) {
           logger.warn(`Grupo no registrado: ${groupInfo}`);
           continue;
         }
-
-        const existing = await groupService.findByWhatsappId(groupInfo.id);
-
-        const groupBuild: Group = {
-          whatsappId: groupInfo.id,
-          name: groupInfo.subject,
-          status: "pending",
-          requestedAt: new Date(),
-          casinoEnabled: false,
-        };
-
-        await groupService.findOrCreate(groupBuild); // Registrar nuevo
-        logger.info(
-          `Grupo sincronizado: ${groupBuild.whatsappId} (${groupBuild.name})`,
-        );
-
-        if (!existing) {
-          await notifyOwnersOfPendingGroup(
-            groupBuild,
-            groupInfo.participants?.length ?? 0,
-            groupService,
-          );
-        }
-
-        const adminUpdates = (groupInfo.participants ?? []).map((p) => ({
-          whatsappId: p.id,
-          isAdmin: p.admin != null, // Baileys: "admin" | "superadmin" | undefined
-        }));
-        await userService.setAdminStatus(groupInfo.id, adminUpdates);
-        logger.info(`Admins sincronizados...`);
+        await registerJoinedGroup(groupInfo);
       } catch (error) {
         logger.error("Error procesando group.upsert", { error });
       }
@@ -255,6 +282,20 @@ export function MessageUpsertEvents(sock: WASocket) {
     async ({ id: groupJid, participants, action }) => {
       try {
         if (!isGroupAllowedInCurrentEnv(groupJid)) return;
+
+        // The bot itself was removed (kicked, left, or the group was
+        // deleted): forget the group entirely, so adding it back asks for
+        // approval again and starts from an empty economy.
+        if (action === "remove" && includesSelf(participants, sock.user)) {
+          await forgetGroup(groupJid, groupService, groupCleanupService);
+          return;
+        }
+
+        // The bot was added back to a group it had left.
+        if (action === "add" && includesSelf(participants, sock.user)) {
+          await registerJoinedGroup(await sock.groupMetadata(groupJid));
+          return;
+        }
 
         const idUserList = participants.map((whatssapId) => whatssapId.id);
 
@@ -291,6 +332,28 @@ export function MessageUpsertEvents(sock: WASocket) {
       }
     },
   );
+}
+
+async function forgetGroup(
+  groupJid: string,
+  groupService: GroupService,
+  groupCleanupService: GroupCleanupService,
+): Promise<void> {
+  const group = await groupService.findByWhatsappId(groupJid);
+  await stopGroupActivity(groupJid).catch((error) =>
+    logger.error("Stopping group activity failed", { groupJid, error }),
+  );
+  const removed = await groupCleanupService.purgeGroup(groupJid);
+  logger.info(`Bot fuera del grupo ${groupJid}: datos borrados`, removed);
+
+  if (!group) return;
+  const text =
+    `🗑️ Ya no estoy en *${group.name}*.\n` +
+    `Borré el grupo y sus datos (${removed.users} usuarios, ${removed.wallets} billeteras). ` +
+    `Si me vuelven a agregar, va a pedir aprobación de nuevo.`;
+  for (const ownerJid of getOwnerJids()) {
+    await sendMessageToGroup(ownerJid, text);
+  }
 }
 
 async function grantJoinCashBonus(

@@ -114,4 +114,13 @@ export class GroupSummaryConfigService {
       { $set: { lastSummaryAt: when, updatedAt: when } },
     );
   }
+
+  /**
+   * Removes a group's summary config (it is no longer enabled) and drops it
+   * from the in-memory cache. Used when the bot leaves the group.
+   */
+  async remove(groupWhatsappId: string): Promise<void> {
+    await getGroupSummaryConfigCollection().deleteOne({ groupWhatsappId });
+    enabledGroupIds.delete(groupWhatsappId);
+  }
 }

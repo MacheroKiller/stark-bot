@@ -22,7 +22,8 @@ async function defaultSend(jid: string, text: string): Promise<unknown> {
   return sendMessageToGroup(jid, text);
 }
 
-async function defaultStopGroupActivity(groupJid: string): Promise<void> {
+/** Stops the casino tables still running in a group. */
+export async function stopGroupActivity(groupJid: string): Promise<void> {
   const [{ sicBoMachine }, { rouletteMachine }, { blackjackMachine }] =
     await Promise.all([
       import("../../core/casino/sic-bo"),
@@ -62,7 +63,7 @@ abstract class BotToggleCommand implements CommandHandler {
       groupService: new GroupService(),
       send: defaultSend,
       getOwnerJids,
-      stopGroupActivity: defaultStopGroupActivity,
+      stopGroupActivity,
       ...deps,
     };
   }
