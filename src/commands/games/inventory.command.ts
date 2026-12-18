@@ -5,9 +5,10 @@ import {
 } from "../../core/games/fishing";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 export class InventoryCommand implements CommandHandler {
   command = Commands.INVENTORY;
@@ -21,13 +22,7 @@ export class InventoryCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n`/inventory` — tus ítems de pesca",
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, "`/inventory` — tus ítems de pesca"))) return;
 
     const player = await this.userService.findOrCreatePlayer(
       groupSender,

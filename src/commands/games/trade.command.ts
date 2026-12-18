@@ -7,7 +7,7 @@ import {
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import type { User } from "../../database/interfaces/user.interface";
 import { UserService } from "../../database/services/UserService/user.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import {
   clearPendingConfirmation,
   getPendingConfirmation,
@@ -16,6 +16,7 @@ import {
 } from "../../shared/utils/pendingConfirmationStore/pendingConfirmationStore";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const TRADE_TTL_MS = 2 * 60 * 1000;
 
@@ -64,13 +65,7 @@ export class TradeCommand implements CommandHandler {
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     const parts = message.trim().split(/\s+/);
     const sub = parts[1]?.toLowerCase();

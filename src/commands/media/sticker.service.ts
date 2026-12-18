@@ -3,10 +3,6 @@ import {
   type proto,
   type WAMessage,
 } from "baileys";
-import {
-  sendMessageToGroup,
-  sendStickerToGroup,
-} from "../../core/whatsapp/send-message";
 import logger from "../../shared/utils/logger/logger";
 import {
   imageToStickerWebp,
@@ -17,6 +13,11 @@ import {
   clearStickerPending,
   hasStickerPending,
 } from "./sticker.pending";
+
+/** Lazy: send-message → WhatsApp client → command registry. */
+async function senders() {
+  return import("../../core/whatsapp/send-message");
+}
 
 export function getImageMessage(
   msg: WAMessage | proto.IWebMessageInfo,
@@ -85,6 +86,8 @@ export async function createAndSendStickerFromMessage(opts: {
   const { chatJid, senderJid, sourceMsg, quoteMsg, clearPending } = opts;
   const isVideo = Boolean(getVideoMessage(sourceMsg));
   const isImage = Boolean(getImageMessage(sourceMsg));
+
+  const { sendMessageToGroup, sendStickerToGroup } = await senders();
 
   if (!isVideo && !isImage) {
     await sendMessageToGroup(

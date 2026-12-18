@@ -72,7 +72,21 @@ export async function createAndSendQuote(opts: {
 }): Promise<QuoteOutcome> {
   const { chatJid, options } = opts;
   const msg = opts.msg as WAMessage;
-  const deps = opts.deps ?? (await loadDefaultDeps());
+
+  let deps: QuoteServiceDeps;
+  try {
+    deps = opts.deps ?? (await loadDefaultDeps());
+  } catch (error) {
+    logger.error("[quote] Deps load failed", { chatJid, error });
+    // Best-effort reply without the full WhatsApp wiring.
+    try {
+      const { sendMessageToGroup } = await import("../whatsapp/send-message");
+      await sendMessageToGroup(chatJid, QUOTE_RENDER_ERROR_TEXT);
+    } catch {
+      /* ignore secondary send failure */
+    }
+    return "render-error";
+  }
 
   if (options.help) {
     await deps.sendText(chatJid, QUOTE_HELP_TEXT);

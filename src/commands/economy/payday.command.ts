@@ -6,9 +6,10 @@ import {
 } from "../../core/player/drug-buffs";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const PAYDAY_AMOUNT = 500;
 
@@ -24,11 +25,12 @@ export class PaydayCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
+    if (
+      !(await requireGroup(
         groupSender,
-        `Este comando solo funciona en un grupo.\n\`/payday\` — cobrar ${formatCopCurrency(500)} una vez al día`,
-      );
+        `\`/payday\` — cobrar ${formatCopCurrency(500)} una vez al día`,
+      ))
+    ) {
       return;
     }
 

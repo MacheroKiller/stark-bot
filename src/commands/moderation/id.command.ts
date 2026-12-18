@@ -3,11 +3,11 @@ import { formatUserInfo, resolveIdTarget } from "../../core/users/user-info";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
 import { isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 export interface IdCommandDeps {
   groupService: Pick<GroupService, "findByWhatsappId" | "isMuted" | "isMimicked">;
@@ -52,11 +52,7 @@ export class IdCommand implements CommandHandler {
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupJid)) {
-      await this.deps.send(
-        groupJid,
-        "Este comando solo funciona en un grupo.\nUso: `/id @user`",
-      );
+    if (!(await requireGroup(groupJid, "Uso: `/id @user`", this.deps.send))) {
       return;
     }
 

@@ -1,9 +1,9 @@
 import type { proto } from "baileys";
 import { buildPlayerHelp } from "../../core/player/player.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { isGroupJid } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const USAGE = [
   "*Jugador*",
@@ -28,13 +28,7 @@ export class PlayerCommand implements CommandHandler {
     _userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     const parts = message
       .trim()

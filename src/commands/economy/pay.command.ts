@@ -2,9 +2,10 @@ import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const USAGE = [
   "*Pago*",
@@ -29,13 +30,7 @@ export class PayCommand implements CommandHandler {
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupJid)) {
-      await sendMessageToGroup(
-        groupJid,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupJid, USAGE))) return;
 
     const parts = message.trim().split(/\s+/);
     const rawAmount = parts[parts.length - 1] ?? "";

@@ -1,11 +1,12 @@
 import type { proto } from "baileys";
 import type { Group } from "../../database/interfaces/group.interface";
 import { GroupService } from "../../database/services/GroupService/group.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
 import { getOwnerJids } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 export interface BotToggleDeps {
   groupService: Pick<GroupService, "findByWhatsappId" | "setBotEnabled">;
@@ -77,8 +78,7 @@ abstract class BotToggleCommand implements CommandHandler {
     const usage = `Uso: \`${this.command} bot\``;
     const [, target] = message.trim().toLowerCase().split(/\s+/);
 
-    if (!isGroupJid(groupJid)) {
-      await this.deps.send(groupJid, `Este comando solo funciona en un grupo.\n${usage}`);
+    if (!(await requireGroup(groupJid, usage, this.deps.send))) {
       return;
     }
     if (target !== "bot") {

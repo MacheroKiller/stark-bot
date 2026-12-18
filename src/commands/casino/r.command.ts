@@ -12,10 +12,11 @@ import {
 } from "../../core/whatsapp/send-message";
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const USAGE = [
   "*Ruleta*",
@@ -68,13 +69,7 @@ export class RCommand implements CommandHandler {
       );
     };
 
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     if (!rouletteMachine.isRunning(groupSender)) {
       await reject("Roulette is not running.");

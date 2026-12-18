@@ -2,14 +2,16 @@ import type { proto } from "baileys";
 import { placeVoiceCall } from "../../core/whatsapp/call-manager";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import logger from "../../shared/utils/logger/logger";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const USAGE = [
   "*INVOKE*",
   "",
   "`/invoke @usuario` — inicia una *llamada de voz* a ese usuario",
+  "`/invoke me` — te llama a vos (prueba temporal)",
   "",
   "Solo admins / owner.",
 ].join("\n");
@@ -21,21 +23,19 @@ export class InvokeCommand implements CommandHandler {
   locked = true;
 
   async execute(
-    _message: string,
+    message: string,
     chatJid: string,
-    _userSender: string,
+    userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(chatJid)) {
-      await sendMessageToGroup(
-        chatJid,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(chatJid, USAGE))) return;
 
-    const targetJid =
+    const arg = message.trim().split(/\s+/).slice(1)[0]?.toLowerCase();
+    const mentionedJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
+
+    // TEMP: `/invoke me` self-call for testing the invoke audio clip.
+    const targetJid = arg === "me" ? userSender : mentionedJid;
 
     if (!targetJid) {
       await sendMessageToGroup(chatJid, USAGE);
@@ -46,7 +46,6 @@ export class InvokeCommand implements CommandHandler {
 
     try {
       await placeVoiceCall(targetJid, {
-        speakText: "va jugar o que perro triple hijueputa",
         onActive: async () => {
           await sendMessageToGroup(
             chatJid,
