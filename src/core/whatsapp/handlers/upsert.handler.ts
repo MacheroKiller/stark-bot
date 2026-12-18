@@ -1,4 +1,9 @@
-import { type WAMessage, type WASocket, type proto } from "baileys";
+import {
+  type GroupMetadata,
+  type WAMessage,
+  type WASocket,
+  type proto,
+} from "baileys";
 import {
   HandleCommand,
   type ContextMessageDTO,
@@ -16,8 +21,11 @@ import { UserService } from "../../../database/services/UserService/user.service
 import { getOwnerJids, isOwner } from "../../../shared/utils/owner/owner";
 import {
   deleteMessageInGroup,
+  reactToMessage,
   sendMessageToGroup,
 } from "../send-message";
+import { commandButton, pressedCommandFromMessage } from "../buttons";
+import { sendButtons } from "../send-buttons";
 import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
@@ -26,6 +34,12 @@ import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
 import { handlePendingStickerImage } from "../../../commands/utility/sticker.service";
+import {
+  isBotEnableCommand,
+  stopGroupActivity,
+} from "../../../commands/config/botToggle.command";
+import { GroupCleanupService } from "../../../database/services/GroupCleanupService/group-cleanup.service";
+import { includesSelf } from "../self-jid";
 import { rememberMessage } from "../message-cache";
 
 /** Starting cash granted once when a user joins an approved group. */
@@ -42,6 +56,7 @@ export function MessageUpsertEvents(sock: WASocket) {
   const userService = new UserService();
   const walletService = new WalletService();
   const groupSummaryConfigService = new GroupSummaryConfigService();
+  const groupCleanupService = new GroupCleanupService();
   const messageHistoryService = new MessageHistoryService();
 
   sock.ev.on("messages.upsert", async ({ messages }) => {
@@ -51,7 +66,11 @@ export function MessageUpsertEvents(sock: WASocket) {
         if (msg?.message) rememberMessage(msg);
         if (!msg?.message || msg.key?.fromMe) continue;
 
+        // A pressed `cmd:` / `gcmd:` button counts as typing its command.
+        const pressed = pressedCommandFromMessage(msg);
+
         const text =
+          pressed?.command ||
           msg.message?.conversation ||
           msg.message?.extendedTextMessage?.text ||
           msg.message?.imageMessage?.caption ||
@@ -67,11 +86,33 @@ export function MessageUpsertEvents(sock: WASocket) {
         const context = handleCommand.getContext(msg);
         if (!context) continue;
 
-        if (isFromGroup && !isGroupAllowedInCurrentEnv(context.groupJid))
+        // `gcmd:` buttons pressed in a private chat (e.g. /reset confirm sent
+        // to the admin's DM) run in their group, with the same checks as if
+        // typed there. Inside a group the chat itself is always the target.
+        const runsInOtherGroup = !isFromGroup && Boolean(pressed?.groupJid);
+        if (runsInOtherGroup) {
+          context.groupJid = pressed!.groupJid!;
+          // A DM may identify the user by phone while the group knows them by
+          // LID (or the other way round): use whichever the group has.
+          const alt = msg.key?.remoteJidAlt;
+          if (
+            alt &&
+            !(await userService.findUser(context.groupJid, context.senderJid)) &&
+            (await userService.findUser(context.groupJid, alt))
+          ) {
+            context.senderJid = alt;
+          }
+        }
+
+        if (
+          (isFromGroup || runsInOtherGroup) &&
+          !isGroupAllowedInCurrentEnv(context.groupJid)
+        )
           continue;
 
         if (isCommand && !isFromGroup && isOwner(context.senderJid)) {
           await handleCommand.handle(trimmedText, context, msg);
+          if (runsInOtherGroup) await reactToMessage(sender, msg.key, "✅");
           continue;
         }
 
@@ -87,6 +128,15 @@ export function MessageUpsertEvents(sock: WASocket) {
               context.groupJid,
               "This groups isn't authorized.",
             );
+          }
+          continue;
+        }
+
+        // /disable bot: the group is ignored entirely (no counting, no
+        // moderation, no commands) except for `/enable bot`.
+        if (!groupService.isBotEnabled(group)) {
+          if (isCommand && isBotEnableCommand(trimmedText)) {
+            await handleCommand.handle(trimmedText, context, msg);
           }
           continue;
         }
@@ -159,7 +209,10 @@ export function MessageUpsertEvents(sock: WASocket) {
           if (handledButton) continue;
         }
 
-        if (isCommand) await handleCommand.handle(trimmedText, context, msg);
+        if (isCommand) {
+          await handleCommand.handle(trimmedText, context, msg);
+          if (runsInOtherGroup) await reactToMessage(sender, msg.key, "✅");
+        }
       } catch (error) {
         logger.error("Error procesando mensaje individual en messages.upsert", {
           error,
@@ -168,6 +221,51 @@ export function MessageUpsertEvents(sock: WASocket) {
     }
   });
 
+  /**
+   * Registers a group the bot just joined as `pending` (or refreshes an
+   * existing one) and syncs its admins. Owners are notified only for new
+   * records. Re-joins arrive both as `groups.upsert` and as an `add` that
+   * includes the bot, so concurrent calls for one group are collapsed.
+   */
+  const registering = new Set<string>();
+  async function registerJoinedGroup(groupInfo: GroupMetadata): Promise<void> {
+    if (registering.has(groupInfo.id)) return;
+    registering.add(groupInfo.id);
+    try {
+      const existing = await groupService.findByWhatsappId(groupInfo.id);
+
+      const groupBuild: Group = {
+        whatsappId: groupInfo.id,
+        name: groupInfo.subject,
+        status: "pending",
+        requestedAt: new Date(),
+        casinoEnabled: false,
+      };
+
+      await groupService.findOrCreate(groupBuild); // Registrar nuevo
+      logger.info(
+        `Grupo sincronizado: ${groupBuild.whatsappId} (${groupBuild.name})`,
+      );
+
+      if (!existing) {
+        await notifyOwnersOfPendingGroup(
+          groupBuild,
+          groupInfo.participants?.length ?? 0,
+          groupService,
+        );
+      }
+
+      const adminUpdates = (groupInfo.participants ?? []).map((p) => ({
+        whatsappId: p.id,
+        isAdmin: p.admin != null, // Baileys: "admin" | "superadmin" | undefined
+      }));
+      await userService.setAdminStatus(groupInfo.id, adminUpdates);
+      logger.info(`Admins sincronizados...`);
+    } finally {
+      registering.delete(groupInfo.id);
+    }
+  }
+
   sock.ev.on("groups.upsert", async (groups) => {
     for (const groupInfo of groups) {
       try {
@@ -175,35 +273,7 @@ export function MessageUpsertEvents(sock: WASocket) {
           logger.warn(`Grupo no registrado: ${groupInfo}`);
           continue;
         }
-
-        const existing = await groupService.findByWhatsappId(groupInfo.id);
-
-        const groupBuild: Group = {
-          whatsappId: groupInfo.id,
-          name: groupInfo.subject,
-          status: "pending",
-          requestedAt: new Date(),
-          casinoEnabled: false,
-        };
-
-        await groupService.findOrCreate(groupBuild); // Registrar nuevo
-        logger.info(
-          `Grupo sincronizado: ${groupBuild.whatsappId} (${groupBuild.name})`,
-        );
-
-        if (!existing) {
-          await notifyOwnersOfPendingGroup(
-            groupBuild,
-            groupInfo.participants?.length ?? 0,
-          );
-        }
-
-        const adminUpdates = (groupInfo.participants ?? []).map((p) => ({
-          whatsappId: p.id,
-          isAdmin: p.admin != null, // Baileys: "admin" | "superadmin" | undefined
-        }));
-        await userService.setAdminStatus(groupInfo.id, adminUpdates);
-        logger.info(`Admins sincronizados...`);
+        await registerJoinedGroup(groupInfo);
       } catch (error) {
         logger.error("Error procesando group.upsert", { error });
       }
@@ -215,6 +285,20 @@ export function MessageUpsertEvents(sock: WASocket) {
     async ({ id: groupJid, participants, action }) => {
       try {
         if (!isGroupAllowedInCurrentEnv(groupJid)) return;
+
+        // The bot itself was removed (kicked, left, or the group was
+        // deleted): forget the group entirely, so adding it back asks for
+        // approval again and starts from an empty economy.
+        if (action === "remove" && includesSelf(participants, sock.user)) {
+          await forgetGroup(groupJid, groupService, groupCleanupService);
+          return;
+        }
+
+        // The bot was added back to a group it had left.
+        if (action === "add" && includesSelf(participants, sock.user)) {
+          await registerJoinedGroup(await sock.groupMetadata(groupJid));
+          return;
+        }
 
         const idUserList = participants.map((whatssapId) => whatssapId.id);
 
@@ -253,6 +337,28 @@ export function MessageUpsertEvents(sock: WASocket) {
   );
 }
 
+async function forgetGroup(
+  groupJid: string,
+  groupService: GroupService,
+  groupCleanupService: GroupCleanupService,
+): Promise<void> {
+  const group = await groupService.findByWhatsappId(groupJid);
+  await stopGroupActivity(groupJid).catch((error) =>
+    logger.error("Stopping group activity failed", { groupJid, error }),
+  );
+  const removed = await groupCleanupService.purgeGroup(groupJid);
+  logger.info(`Bot fuera del grupo ${groupJid}: datos borrados`, removed);
+
+  if (!group) return;
+  const text =
+    `🗑️ Ya no estoy en *${group.name}*.\n` +
+    `Borré el grupo y sus datos (${removed.users} usuarios, ${removed.wallets} billeteras). ` +
+    `Si me vuelven a agregar, va a pedir aprobación de nuevo.`;
+  for (const ownerJid of getOwnerJids()) {
+    await sendMessageToGroup(ownerJid, text);
+  }
+}
+
 async function grantJoinCashBonus(
   groupJid: string,
   userJids: string[],
@@ -261,6 +367,7 @@ async function grantJoinCashBonus(
 ): Promise<void> {
   const group = await groupService.findByWhatsappId(groupJid);
   if (!group || group.status !== "approved") return;
+  if (!groupService.isBotEnabled(group)) return;
 
   const grantedMentions: string[] = [];
   const lines: string[] = [];
@@ -292,17 +399,28 @@ async function grantJoinCashBonus(
 async function notifyOwnersOfPendingGroup(
   group: Group,
   participantCount: number,
+  groupService: GroupService,
 ) {
+  // Same numbering as /groups, so the owner can answer "/approve 7".
+  const all = await groupService.findAll();
+  const index = all.findIndex((g) => g.whatsappId === group.whatsappId) + 1;
+  const ref = index > 0 ? String(index) : group.whatsappId;
+
   const text =
     `Nuevo grupo pendiente de aprobación:\n\n` +
-    `*${group.name}*\n` +
-    `JID: ${group.whatsappId}\n` +
-    `Participantes: ${participantCount}\n\n` +
-    `Para aprobar: /approve ${group.whatsappId}\n` +
-    `Para rechazar: /reject ${group.whatsappId}`;
+    `*${index > 0 ? `${index}. ` : ""}${group.name}*\n` +
+    `Participantes: ${participantCount}`;
 
   for (const ownerJid of getOwnerJids()) {
-    await sendMessageToGroup(ownerJid, text);
+    await sendButtons(ownerJid, {
+      body: text,
+      footer: "Ver todos: /groups",
+      buttons: [
+        commandButton("✅ Aprobar", `/approve ${ref}`),
+        commandButton("🚫 Rechazar", `/reject ${ref}`),
+        commandButton("🔎 Ver detalle", `/groups ${ref}`),
+      ],
+    });
   }
 }
 async function countMessage(

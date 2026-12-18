@@ -5,8 +5,26 @@ interface PendingEntry<T> {
 
 const store = new Map<string, PendingEntry<unknown>>();
 
+/**
+ * Drops every expired entry. Expired entries are otherwise only removed when
+ * read, so one that is never read again (e.g. `/sticker` with no image after
+ * it) would stay in memory until restart.
+ */
+function sweepExpired(now: number) {
+  for (const [key, entry] of store) {
+    if (now > entry.expiresAt) store.delete(key);
+  }
+}
+
 export function setPendingConfirmation<T>(key: string, data: T, ttlMs: number) {
-  store.set(key, { data, expiresAt: Date.now() + ttlMs });
+  const now = Date.now();
+  sweepExpired(now);
+  store.set(key, { data, expiresAt: now + ttlMs });
+}
+
+/** Number of stored entries, expired ones included (for tests/diagnostics). */
+export function pendingConfirmationCount(): number {
+  return store.size;
 }
 
 export function getPendingConfirmation<T>(key: string): T | null {

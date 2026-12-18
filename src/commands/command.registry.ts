@@ -8,6 +8,9 @@ import { RCommand } from "./casino/r.command";
 import { RouletteCommand } from "./casino/roulette.command";
 import { SbCommand } from "./casino/sb.command";
 import { SicCommand } from "./casino/sic.command";
+import { DisableBotCommand, EnableBotCommand } from "./config/botToggle.command";
+import { GroupsCommand } from "./config/groups.command";
+import { IdCommand } from "./moderation/id.command";
 import { GlobalDisableCommand } from "./config/globalDisable.command";
 import { GlobalEnableCommand } from "./config/globalEnable.command";
 import { GroupConfigCommand } from "./config/groupConfig.command";
@@ -94,4 +97,8 @@ export const handlers: CommandHandler[] = [
   new AnvilCommand(),
   new InventoryCommand(),
   new TradeCommand(),
+  new EnableBotCommand(),
+  new DisableBotCommand(),
+  new GroupsCommand(),
+  new IdCommand(),
 ];

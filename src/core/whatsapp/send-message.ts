@@ -34,32 +34,16 @@ export async function sendBlackjackTurnButtons(
   whatsappId: string,
   message: string,
 ): Promise<boolean> {
-  socket = whatsappClient.getSocket();
-
-  if (!whatsappId || !message) {
-    logger.error("❌ Invalid whatsappId or message");
-    return false;
-  }
-
-  try {
-    await simulateTyping(whatsappId, 800);
-    await socket.sendMessage(whatsappId, {
-      interactive: {
-        body: message,
-        nativeFlow: {
-          buttons: [
-            { type: "quick_reply", id: BJ_HIT_BUTTON, text: "Pedir carta" },
-            { type: "quick_reply", id: BJ_STAND_BUTTON, text: "Quedarme" },
-          ],
-        },
-      },
-    });
-    return true;
-  } catch (err: unknown) {
-    const errorMessage = err instanceof Error ? err.message : String(err);
-    logger.error(`❌ Failed to send blackjack buttons: ${errorMessage}`);
-    return false;
-  }
+  const { sendButtons } = await import("./send-buttons");
+  return sendButtons(whatsappId, {
+    body: message,
+    buttons: [
+      { type: "quick_reply", id: BJ_HIT_BUTTON, text: "Pedir carta" },
+      { type: "quick_reply", id: BJ_STAND_BUTTON, text: "Quedarme" },
+    ],
+    // The blackjack machine sends its own "/bj hit | /bj stand" fallback.
+    fallback: false,
+  });
 }
 
 /**

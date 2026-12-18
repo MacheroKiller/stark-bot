@@ -1,4 +1,5 @@
-import { getInteractiveResponse, type proto } from "baileys";
+import type { proto } from "baileys";
+import { buttonIdFromMessage } from "../../core/whatsapp/buttons";
 import { blackjackMachine } from "../../core/casino/blackjack";
 import {
   reactToMessage,
@@ -10,23 +11,13 @@ export { parseBjButtonId } from "./bj.buttons.parse";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 
-export function blackjackButtonIdFromMessage(
-  msg: proto.IWebMessageInfo,
-): string | undefined {
-  const response = getInteractiveResponse(msg);
-  if (!response) return undefined;
-  if (response.type === "native_flow") return response.id;
-  if (response.type === "list") return response.id;
-  return response.id;
-}
-
 export async function handleBlackjackButtonPress(
   groupJid: string,
   userJid: string,
   msg: proto.IWebMessageInfo,
   groupService: GroupService = new GroupService(),
 ): Promise<boolean> {
-  const action = parseBjButtonId(blackjackButtonIdFromMessage(msg));
+  const action = parseBjButtonId(buttonIdFromMessage(msg));
   if (!action) return false;
 
   const reject = async (reason: string): Promise<void> => {

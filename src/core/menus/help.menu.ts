@@ -1,3 +1,5 @@
+import type { NativeFlowButton } from "baileys";
+import { MAX_QUICK_REPLIES, commandButton } from "../whatsapp/buttons";
 import type { CommandHandler } from "../../commands/command.interface";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import type { Group } from "../../database/interfaces/group.interface";
@@ -244,6 +246,14 @@ const SECTIONS: HelpSection[] = [
           { source: "/reset", command: "/reset", description: "reiniciar el contador de mensajes" },
           { source: "/setmessage", command: "/setmessage @user <number>", description: "fijar el contador de mensajes" },
           { source: "/invoke", command: "/invoke @usuario", description: "iniciar llamada de voz a un usuario" },
+          { source: "/id", command: "/id @user", description: "datos del usuario, por privado" },
+        ],
+      },
+      {
+        heading: "Bot",
+        entries: [
+          { source: "/disable", command: "/disable bot", description: "apagar todas las funciones del bot en el grupo" },
+          { source: "/enable", command: "/enable bot", description: "volver a prender el bot" },
         ],
       },
       {
@@ -269,9 +279,10 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Grupos",
         entries: [
-          { source: "/approve", command: "/approve", description: "aprobar un grupo pendiente" },
-          { source: "/reject", command: "/reject", description: "rechazar un grupo pendiente" },
-          { source: "/groupconfig", command: "/groupconfig <jid> <command> <enable|disable>", description: "configurar un comando del grupo" },
+          { source: "/groups", command: "/groups [número|nombre]", description: "lista de grupos o detalle de uno (privado)" },
+          { source: "/approve", command: "/approve [número|nombre]", description: "aprobar un grupo pendiente (sin nada: ver pendientes)" },
+          { source: "/reject", command: "/reject [número|nombre]", description: "rechazar un grupo pendiente" },
+          { source: "/groupconfig", command: "/groupconfig [grupo] /comando enable|disable [admin|public]", description: "configurar un comando del grupo" },
         ],
       },
       {
@@ -362,6 +373,13 @@ function formatEntry(entry: HelpEntry, viewer: HelpViewer): string | null {
   if (viewer.hiddenCommands.has(entry.source)) return null;
   const status = viewer.commandStatus.get(entry.source) ?? "";
   return menuCommand(entry.command, entry.description, status);
+}
+
+/** One button per section the viewer can open (at most 10, WhatsApp's limit). */
+export function helpIndexButtons(viewer: HelpViewer): NativeFlowButton[] {
+  return visibleSections(viewer)
+    .slice(0, MAX_QUICK_REPLIES)
+    .map((section) => commandButton(section.title, section.openCommand));
 }
 
 export function buildHelpIndex(viewer: HelpViewer): string {

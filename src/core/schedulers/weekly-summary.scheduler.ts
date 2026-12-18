@@ -133,6 +133,10 @@ export class WeeklySummaryScheduler {
         logger.info(`${label} Group status is "${group.status}" — skipping`);
         return;
       }
+      if (!this.groupService.isBotEnabled(group)) {
+        logger.info(`${label} Bot disabled in this group — skipping`);
+        return;
+      }
 
       // Window: since the last successful report, but never more than 7 days
       // back. A double run (or a retry after a failure) therefore doesn't

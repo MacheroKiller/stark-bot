@@ -10,7 +10,7 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Persistent storage** in MongoDB: groups are registered on join, and messages sent per user/group are tracked.
 - **Group allowlist**: new groups start `pending` and stay inert until an OWNER approves or rejects them via DM — no group runs commands or gets counted until it's explicitly allowed in.
 - **Owner role**: a fixed list of WhatsApp numbers (set via env, never in the database) that can approve/reject groups, and manage command access globally — the highest privilege level is never database-configurable, so it can't be granted by a bug or unauthorized DB access.
-- **Per-group and global command configuration**: any group's admins can enable/disable individual commands or change their admin requirement for that group; the bot owner can additionally disable a command across every group at once — useful while testing changes.
+- **Per-group and global command configuration**: the bot owner can enable/disable individual commands or change their admin requirement for one group (`/groupconfig`), or disable a command across every group at once (`/globaldisable`) — useful while testing changes. Group admins can switch the whole bot off and on in their group (`/disable bot` / `/enable bot`).
 - **Command system**: a simple, extensible command registry — each command is its own class implementing a shared interface, looked up via a `Map` for O(1) dispatch.
 - **Safe destructive operations**: `/purge` and `/reset` require a two-step confirmation (dry-run, then `confirm`, with a 2-minute window) and respond over DM to the admin who ran them, never in the group itself. `/purge` also respects a cooldown after a recent `/reset`, so it can't wipe an entire group's counters in one pass.
 - **Dev/prod isolation**: in development mode, the bot only responds in an explicit allowlist of test groups (`DEV_ALLOWED_GROUP_JIDS`), so a local instance can't collide with the production bot in real groups.
@@ -30,86 +30,44 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 
 ### Current commands
 
-`/help` is always the up-to-date, role-aware list inside WhatsApp (`/help group`, `/help player`, `/help casino`, `/help shop`, `/help fish`, `/help admin`, `/help owner`). Commands marked *casino* only respond in groups where the owner ran `/casino enable` (the fishing shop is the exception).
+| Command                                                                       | Description                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/ping`                                                                       | Health check — replies "Pong!"                                                                                                                                                                                           |
+| `/find [@mention]`                                                            | Shows a user's message count and ranking position in the group. Defaults to the sender if no one is mentioned.                                                                                                           |
+| `/findtop <position>`                                                         | Shows whoever holds a given ranking position — e.g. `/findtop 1` returns the top sender.                                                                                                                                 |
+| `/help`                                                                       | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role.                                                                                                            |
+| `/job`                                                                        | Shows a list of places to look for job opportunities.                                                                                                                                                                    |
+| `/top`                                                                        | Shows the top message senders in the current group. **Admin-only.**                                                                                                                                                      |
+| `/reset` | Resets the message counter (`totalMessagesSent`) for every user in the group. **Admin-only.** The admin gets a DM with ✅ Confirmar / ❌ Cancelar buttons (or `/reset confirm` / `/reset cancel` in the group, within 2 minutes). |
+| `/ban [@mention]`                                                             | Removes a user from the group. **Admin-only** — requires the bot itself to be a group admin.                                                                                                                             |
+| `/purge` | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only.** The admin gets a DM with the count and ✅ Confirmar / ❌ Cancelar buttons (or `/purge confirm` / `/purge cancel` in the group, within 2 minutes); blocked for a cooldown period after a recent `/reset`. |
+| `/setmessages @mention <n>`                                                   | Manually sets a user's message counter — useful to shield someone from `/purge`. **Admin-only.**                                                                                                                         |
+| `/groups [number\|name]` | Lists every group the bot knows (numbered, with status, bot on/off and whether the bot is still in it), or shows one group's status and configuration. **Owner-only, private chat only.** |
+| `/approve [number\|name]` / `/reject [number\|name]` | Approves or rejects a pending group. The group can be given by its `/groups` number, its name (accents/case ignored, a unique fragment is enough) or its JID; with no argument, lists the pending groups. **Owner-only.** |
+| `/groupconfig [group] /command <enable\|disable> [admin\|public]` | Configures a command's availability and admin requirement for one group. The group is a `/groups` number, name or JID, and can be omitted when run inside that group. Toggling alone keeps the access level set before. **Owner-only.** |
+| `/enable bot` / `/disable bot` | Master switch for the group. While disabled the bot ignores the group completely — no commands, no message counting, no moderation, rewards or summaries — except `/enable bot`. Both post a notice in the group and DM the owners. **Admins + owner, locked**, and exempt from `/groupconfig` and `/globaldisable`. |
+| `/id [@mention]` | Sends the user's data (JID, number when visible, role, messages and ranking, HP, balance, mute/mimic state) to the requester's private chat. Defaults to the replied-to user, then the sender. **Admins + owner, locked.** |
+| `/globaldisable <command> [reason]` / `/globalenable <command>`               | Disables or re-enables a command across every group at once. **Owner-only.** A small set of commands that manage the bot itself is exempt from ever being disabled this way, so the owner can never lock themselves out. |
 
-**Group & utilities**
+### Interactive buttons
 
-| Command | Description |
-| --- | --- |
-| `/ping` | Health check — replies "Pong!". |
-| `/help [section]` | Lists available commands, scoped to global config, per-group overrides, the casino switch and the requester's role. |
-| `/top` | Top message senders of the group. |
-| `/find [@mention]` | A user's message count and ranking position. Defaults to the sender. |
-| `/findtop <position>` | Whoever holds a ranking position — e.g. `/findtop 1`. |
-| `/job` | Places to look for job opportunities. |
-| `/sticker` | Turns an image or video (animated, with sound, max ~10 s) into a sticker — attach it with the caption `/sticker`, reply to it, or send it within 2 minutes. Replying to a **text** makes a Quote Sticker. |
-| `/q` / `/quote [dark\|light] [anonymous] [image] [reply] [help]` | Reply to a message to turn it into a sticker that looks like a cropped WhatsApp screenshot. See [Quote Stickers](#quote-stickers). |
+Several replies carry WhatsApp buttons (`sendButtons` in `src/core/whatsapp/send-buttons.ts`; helpers and limits in `src/core/whatsapp/buttons.ts`). WhatsApp allows up to **10 quick-reply buttons** per message, or up to **3 call-to-action buttons** (link, copy, call), never both kinds in one message.
 
-**Player & economy** *(casino)*
+A button runs a command, exactly as if the user had typed it, so every permission check still applies and a forged button grants nothing:
 
-| Command | Description |
-| --- | --- |
-| `/balance [@mention\|top]` | Your wallet, someone else's, or the 3 richest players. |
-| `/payday` | Claim $ 500 once per day. |
-| `/hp [me\|@mention]` | Hit points of a player. |
-| `/attack @mention` | Hit a player with the sword in your hand (15 s cooldown); a knockout steals all their cash. |
-| `/drink <1-5>` | Drink a healing liquor from your bag. |
-| `/drug <1-4>` | Use a timed buff from your bag. |
-| `/player help` | Player menu. |
-| `/shop [drink\|drug\|sword\|luxury\|fish]` | Shop menu; buy and sell inside each category (swords unlock progressively). |
+- `cmd:<command>` runs in the chat where it is pressed (`commandButton`).
+- `gcmd:<groupJid> <command>` runs in that group even when pressed in a private chat (`groupCommandButton`) — used by the `/reset` and `/purge` confirmations sent to the admin's DM. The bot reacts ✅ to the press in the DM.
 
-**Fishing** *(no casino needed)*
-
-| Command | Description |
-| --- | --- |
-| `/fish` | Cast the equipped rod (15 s cooldown): loot, money value and XP. |
-| `/shop fish` · `/shop buy fish rod <1-6>` · `/shop buy fish anvil` · `/shop sell fish <n\|all>` | Rods, the anvil, and selling your catch. |
-| `/anvil luck\|lure` | Apply an enchanted book to your rod (needs the anvil and XP). |
-| `/inventory` | Your fishing items, numbered, with quantities. |
-| `/trade @mention <n> <qty>` · `/trade accept` · `/trade cancel` | Offer a stack to another player; the swap happens when both accept. |
-
-**Casino** *(casino)*
-
-| Command | Description |
-| --- | --- |
-| `/casino rules` | Index of games. |
-| `/cf head\|tail <amount>` · `/coinflip rules` | Coinflip, always open (15 s cooldown per player). |
-| `/sb <bet>` · `/sic bo rules` | Sic Bo bets during a running round (30 s betting + 10 s lock). |
-| `/r <bet>` · `/roulette rules` | Roulette bets during a running round (30 s betting + 10 s lock). |
-| `/bj <amount>` · `/bj hit` · `/bj stand` · `/blackjack rules` | Blackjack rounds, with *Pedir carta* / *Quedarme* buttons. |
-
-**Admin**
-
-| Command | Description |
-| --- | --- |
-| `/ban @mention` | Removes a user from the group (the bot must be a group admin). |
-| `/mute @mention` / `/unmute @mention` | Delete (or stop deleting) every message from a user. |
-| `/mimic @mention` / `/unmimic @mention` | Repeat (or stop repeating) a user's messages with every vowel turned into "i". |
-| `/purge` | Removes every user with fewer than 5 messages. **Requires `/purge confirm`**; answers in the admin's DM; blocked for a while after a `/reset`. |
-| `/reset` | Resets everyone's message counter. **Requires `/reset confirm`**; answers in the admin's DM. |
-| `/setmessage @mention <n>` | Sets a user's message counter — e.g. to shield someone from `/purge`. |
-| `/invoke @mention` | Rings the user with a WhatsApp voice call; the bot speaks when they answer and hangs up if nobody does. |
-| `/casino sic bo\|roulette\|blackjack enable\|disable` | Open or close a casino table. |
-
-**Owner** (numbers in `OWNER_WHATSAPP_IDS`)
-
-| Command | Description |
-| --- | --- |
-| `/approve <groupJid>` / `/reject <groupJid>` | Approve or reject a pending group (via DM). |
-| `/groupconfig <groupJid> <command> <enable\|disable> [requiresAdmin\|public]` | Configure a command for one group. |
-| `/globaldisable <command> [reason]` / `/globalenable <command>` | Disable or re-enable a command everywhere. Commands that manage the bot itself are exempt, so the owner can never lock themselves out. |
-| `/casino enable\|disable` · `/casino balance` | Turn the group's economy/casino on or off; global casino bank and result per game. |
-| `/pay @mention <amount>` · `/pay me <amount>` | Credit a wallet. |
-| `/setsummaryprompt @<groupJid> <text>` | Opt a group into the weekly AI summary, with its prompt. |
-| `/ia <question>` | Ask the configured LLM. |
+Where they appear: `/help` (one button per section), the pending-group DM to owners (Aprobar / Rechazar / Ver detalle), `/approve` and `/reject` with no argument (one button per pending group), `/groups` (one per group; under a group's detail: approve/reject, bot on/off, casino on/off), and the `/reset` / `/purge` confirmations. If buttons can't be sent the bot falls back to plain text with the commands. The casino keeps its own `bj:` buttons for blackjack.
 
 ### Group approval workflow
 
 Every group starts in a `pending` state the moment the bot is added to it — it stays functionally inert (no message counting, one "not authorized" notice per command attempt) until an owner explicitly approves it:
 
-1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's name, JID, and participant count.
-2. An owner runs `/approve <groupJid>` or `/reject <groupJid>` from their own DM with the bot.
+1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count, plus ✅ Aprobar / 🚫 Rechazar / 🔎 Ver detalle buttons.
+2. An owner runs `/approve <number|name>` or `/reject <number|name>` from their own DM with the bot (`/approve` alone lists the pending groups).
 3. On approval, the group is marked `approved` and gets a welcome message + `/help`. On rejection, it's marked `rejected` and stays silent from then on.
+4. If the bot is removed from the group (kicked, it leaves, or the group is deleted), everything stored for that group is deleted — the group record, its users, wallets, weekly-summary config, logged messages and reports — and the owners get a DM. Adding the bot back registers the group as `pending` again. The shared casino bank is not touched. Removals that happen while the bot is offline are not detected.
 
 ### Admin role management
 
@@ -119,7 +77,7 @@ Admin status is tracked per user/group in MongoDB (`isAdmin` field) and kept in 
 - **On promote/demote** (`group-participants.update`): admin status is updated in real time as the group's admin list changes.
 - **On removal** (`group-participants.update` with `action: "remove"`): the removed user's data is deleted from the database — this covers `/ban`, `/purge`, and manual kicks from the WhatsApp app alike, since they all funnel through the same event.
 
-Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive (`/ban`, `/purge`, `/reset`, `/setmessage`, `/groupconfig`).
+Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive or administrative (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`, `/approve`, `/reject`, `/groups`, `/enable`, `/disable`, `/id`). Public commands are left unlocked so the owner can restrict them per group.
 
 ### Quote Stickers
 
@@ -219,10 +177,12 @@ src/
 │   ├── models/                    # Typed collection accessors
 │   ├── services/                  # Users, groups, wallets, casino bank, command config, summaries (+ tests)
 │   └── interfaces/
-├── scripts/                       # quote-preview.ts, run-weekly-summary.ts
-└── shared/utils/                  # jid, owner, env, logger, currency, retry, cache, concurrency, text,
-                                   # pendingConfirmationStore (TTL'd /purge and /reset confirmations)
-assets/fonts/                      # Bundled fonts (licences in assets/fonts/README.md)
+└── shared/utils/
+    ├── jid.ts                       # WhatsApp JID parsing helpers
+    ├── owner.ts                     # OWNER_WHATSAPP_IDS parsing/lookup
+    ├── env.ts                       # Dev/prod group isolation
+    ├── pendingConfirmationStore.ts  # In-memory, TTL'd state for /purge, /reset, /trade and /sticker (expired entries are swept on every write)
+    └── logger.ts                    # Leveled, namespaced logger
 ```
 
 ## Prerequisites

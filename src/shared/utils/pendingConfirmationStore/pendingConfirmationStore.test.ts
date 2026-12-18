@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import {
   clearPendingConfirmation,
   getPendingConfirmation,
+  pendingConfirmationCount,
   setPendingConfirmation,
 } from "./pendingConfirmationStore";
 
@@ -56,5 +57,19 @@ describe("pendingConfirmationStore", () => {
   test("soporta cualquier tipo de data (boolean, no solo arrays)", () => {
     setPendingConfirmation(KEY_B, true, 5000);
     expect(getPendingConfirmation<boolean>(KEY_B)).toBe(true);
+  });
+
+  test("guardar una entrada nueva borra las vencidas que nadie volvió a leer", async () => {
+    const orphan = "sticker:group-a@g.us:user-x";
+    setPendingConfirmation(orphan, { requestedAt: 0 }, 1);
+    await Bun.sleep(5);
+    const before = pendingConfirmationCount();
+
+    setPendingConfirmation(KEY_A, ["111"], 5000);
+
+    // El huérfano se fue y entró KEY_A: el tamaño no creció.
+    expect(pendingConfirmationCount()).toBe(before);
+    expect(getPendingConfirmation(orphan)).toBeNull();
+    expect(getPendingConfirmation<string[]>(KEY_A)).toEqual(["111"]);
   });
 });
