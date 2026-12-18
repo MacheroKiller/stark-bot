@@ -3,8 +3,12 @@ import {
   findGroup,
   formatGroupDetail,
   formatGroupList,
+  groupDetailButtons,
+  groupListButtons,
   groupLookupErrorText,
 } from "../../core/groups/group-lookup";
+import { sendButtons as defaultSendButtons } from "../../core/whatsapp/send-buttons";
+import type { NativeFlowButton } from "baileys";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { GroupSummaryConfigService } from "../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { isGroupJid } from "../../shared/utils/jid/jid";
@@ -21,6 +25,7 @@ export interface GroupsCommandDeps {
   /** Undefined when WhatsApp can't be asked right now. */
   fetchParticipating: () => Promise<ParticipatingGroups | undefined>;
   send: (jid: string, text: string) => Promise<unknown>;
+  sendButtons: typeof defaultSendButtons;
 }
 
 const FETCH_TIMEOUT_MS = 8_000;
@@ -68,6 +73,7 @@ export class GroupsCommand implements CommandHandler {
       isSummaryEnabled: (jid) => summaries.isEnabled(jid),
       fetchParticipating: defaultFetchParticipating,
       send: defaultSend,
+      sendButtons: defaultSendButtons,
       ...deps,
     };
   }
@@ -90,9 +96,10 @@ export class GroupsCommand implements CommandHandler {
     ]);
 
     if (!query) {
-      await this.deps.send(
+      await this.reply(
         chatJid,
         formatGroupList(groups, participating && new Set(participating.keys())),
+        groupListButtons(groups),
       );
       return;
     }
@@ -104,13 +111,26 @@ export class GroupsCommand implements CommandHandler {
     }
 
     const jid = lookup.group.whatsappId;
-    await this.deps.send(
+    await this.reply(
       chatJid,
       formatGroupDetail(lookup.group, lookup.index, {
         inGroup: participating ? participating.has(jid) : undefined,
         participants: participating?.get(jid),
         summaryEnabled: this.deps.isSummaryEnabled(jid),
       }),
+      groupDetailButtons(lookup.group, lookup.index),
     );
+  }
+
+  /** Text with buttons; plain text when there are none or they fail. */
+  private async reply(
+    chatJid: string,
+    body: string,
+    buttons: NativeFlowButton[],
+  ): Promise<void> {
+    const sent =
+      buttons.length > 0 &&
+      (await this.deps.sendButtons(chatJid, { body, buttons, fallback: false }));
+    if (!sent) await this.deps.send(chatJid, body);
   }
 }

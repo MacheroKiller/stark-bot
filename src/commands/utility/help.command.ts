@@ -3,11 +3,13 @@ import {
   buildHelpIndex,
   buildHelpSection,
   buildUnknownHelpSection,
+  helpIndexButtons,
   canViewHelpSection,
   collectCommandVisibility,
   resolveHelpSection,
   type HelpViewer,
 } from "../../core/menus/help.menu";
+import { sendButtons as defaultSendButtons } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { GlobalCommandConfigService } from "../../database/services/GlobalCommandConfigService/globalCommandConfig.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
@@ -26,6 +28,7 @@ export class HelpCommand implements CommandHandler {
     private readonly groupService: GroupService = new GroupService(),
     private readonly globalCommandConfigService: GlobalCommandConfigService = new GlobalCommandConfigService(),
     private readonly userService: UserService = new UserService(),
+    private readonly sendButtons: typeof defaultSendButtons = defaultSendButtons,
   ) {}
 
   async execute(
@@ -59,7 +62,14 @@ export class HelpCommand implements CommandHandler {
     const sectionArg = message.trim().split(/\s+/)[1]?.toLowerCase();
 
     if (!sectionArg) {
-      await sendMessageToGroup(groupSender, buildHelpIndex(viewer));
+      const index = buildHelpIndex(viewer);
+      // One button per section; plain index if the buttons can't be sent.
+      const sent = await this.sendButtons(groupSender, {
+        body: index,
+        buttons: helpIndexButtons(viewer),
+        fallback: false,
+      });
+      if (!sent) await sendMessageToGroup(groupSender, index);
       return;
     }
 

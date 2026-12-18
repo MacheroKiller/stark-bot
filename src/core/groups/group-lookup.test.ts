@@ -5,6 +5,9 @@ import {
   formatGroupDetail,
   formatGroupList,
   formatPendingGroups,
+  groupDetailButtons,
+  groupListButtons,
+  pendingGroupButtons,
   groupLookupErrorText,
   normalizeGroupName,
   parseGroupConfigArgs,
@@ -136,5 +139,30 @@ describe("formatters", () => {
     expect(text).toContain("Silenciados (/mute): 1");
     expect(text).toContain("🚫 /casino");
     expect(text).toContain("✅ /sticker · público");
+  });
+});
+
+describe("buttons", () => {
+  test("pendientes: un botón por grupo con su número", () => {
+    const ids = pendingGroupButtons(groups, "/approve", "✅").map((b) => ("id" in b ? b.id : ""));
+    expect(ids).toEqual(["cmd:/approve 2", "cmd:/approve 4"]);
+  });
+
+  test("lista: como mucho 10", () => {
+    const many: Group[] = Array.from({ length: 12 }, (_, i) => ({
+      whatsappId: `${i}@g.us`,
+      name: `G${i}`,
+      status: "approved",
+    }));
+    expect(groupListButtons(many)).toHaveLength(10);
+  });
+
+  test("detalle: rechazado se puede aprobar; con bot apagado no hay botón de casino", () => {
+    const ids = (g: Group, n: number) => groupDetailButtons(g, n).map((b) => ("id" in b ? b.id : ""));
+    expect(ids(groups[2]!, 3)).toEqual(["cmd:/approve 3", "cmd:/groups"]);
+    expect(ids({ ...groups[0]!, botEnabled: false }, 1)).toEqual([
+      "gcmd:111@g.us /enable bot",
+      "cmd:/groups",
+    ]);
   });
 });

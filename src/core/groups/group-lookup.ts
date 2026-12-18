@@ -1,3 +1,9 @@
+import type { NativeFlowButton } from "baileys";
+import {
+  MAX_QUICK_REPLIES,
+  commandButton,
+  groupCommandButton,
+} from "../whatsapp/buttons";
 import type {
   Group,
   GroupStatus,
@@ -259,4 +265,72 @@ export function formatPendingGroups(
     "",
     `Uso: \`${command} <número|nombre>\``,
   ].join("\n");
+}
+
+/**
+ * One button per pending group (at most 10, WhatsApp's limit) that runs
+ * `<command> <number>`, e.g. "✅ 3. Familia" → `/approve 3`.
+ */
+export function pendingGroupButtons(
+  groups: readonly Pick<Group, "name" | "status">[],
+  command: string,
+  icon: string,
+): NativeFlowButton[] {
+  return groups
+    .map((group, i) => ({ group, index: i + 1 }))
+    .filter(({ group }) => group.status === "pending")
+    .slice(0, MAX_QUICK_REPLIES)
+    .map(({ group, index }) =>
+      commandButton(`${icon} ${index}. ${group.name}`, `${command} ${index}`),
+    );
+}
+
+/** `/groups` list: one button per group (first 10) that opens its detail. */
+export function groupListButtons(
+  groups: readonly Pick<Group, "name">[],
+): NativeFlowButton[] {
+  return groups
+    .slice(0, MAX_QUICK_REPLIES)
+    .map((group, i) => commandButton(`${i + 1}. ${group.name}`, `/groups ${i + 1}`));
+}
+
+/**
+ * Actions under a `/groups <n>` detail (owner, private chat). Group
+ * switches use `gcmd:` so they run inside the group itself.
+ */
+export function groupDetailButtons(
+  group: Pick<Group, "whatsappId" | "status" | "botEnabled" | "casinoEnabled">,
+  index: number,
+): NativeFlowButton[] {
+  const buttons: NativeFlowButton[] = [];
+
+  if (group.status !== "approved") {
+    buttons.push(commandButton("✅ Aprobar", `/approve ${index}`));
+  }
+  if (group.status === "pending") {
+    buttons.push(commandButton("🚫 Rechazar", `/reject ${index}`));
+  }
+
+  if (group.status === "approved") {
+    const botOn = isBotEnabled(group);
+    buttons.push(
+      groupCommandButton(
+        botOn ? "💤 Apagar bot" : "✅ Prender bot",
+        group.whatsappId,
+        botOn ? "/disable bot" : "/enable bot",
+      ),
+    );
+    if (botOn) {
+      buttons.push(
+        groupCommandButton(
+          group.casinoEnabled ? "🎰 Apagar casino" : "🎰 Prender casino",
+          group.whatsappId,
+          group.casinoEnabled ? "/casino disable" : "/casino enable",
+        ),
+      );
+    }
+  }
+
+  buttons.push(commandButton("📋 Lista", "/groups"));
+  return buttons;
 }

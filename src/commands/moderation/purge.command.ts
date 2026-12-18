@@ -1,5 +1,7 @@
 import { delay } from "baileys";
 import { whatsappClient } from "../../core/whatsapp/client";
+import { groupCommandButton } from "../../core/whatsapp/buttons";
+import { sendButtons } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
@@ -44,7 +46,25 @@ export class PurgeCommand implements CommandHandler {
       return;
     }
 
+    if (subcommand === "cancel") {
+      await this.executeCancel(groupJid, userSender);
+      return;
+    }
+
     await this.executeDryRun(groupJid, userSender);
+  }
+
+  private async executeCancel(
+    groupJid: string,
+    userSender: string,
+  ): Promise<void> {
+    const pending = getPendingConfirmation<PendingPurge>(`purge:${groupJid}`);
+    if (!pending) {
+      await sendMessageToGroup(userSender, "No hay un purge pendiente.");
+      return;
+    }
+    clearPendingConfirmation(`purge:${groupJid}`);
+    await sendMessageToGroup(userSender, "↩️ Purge cancelado.");
   }
 
   private async executeDryRun(
@@ -86,10 +106,14 @@ export class PurgeCommand implements CommandHandler {
 
     setPendingConfirmation(`purge:${groupJid}`, pending, PURGE_CONFIRM_TTL_MS);
 
-    await sendMessageToGroup(
-      userSender,
-      `${inactiveUsers.length} users would be removed from ${group?.name} (fewer than ${PURGE_MESSAGE_THRESHOLD} messages). Run /purge confirm in the group within 2 minutes to proceed.`,
-    );
+    // Sent to the admin's DM; the buttons run in the group (gcmd:).
+    await sendButtons(userSender, {
+      body: `⚠️ Se sacarían *${inactiveUsers.length}* personas de *${group?.name}* (menos de ${PURGE_MESSAGE_THRESHOLD} mensajes).\nTenés 2 minutos para confirmar (o \`/purge confirm\` en el grupo).`,
+      buttons: [
+        groupCommandButton("✅ Confirmar", groupJid, "/purge confirm"),
+        groupCommandButton("❌ Cancelar", groupJid, "/purge cancel"),
+      ],
+    });
   }
 
   private async executeConfirm(

@@ -18,18 +18,20 @@ const OWNER = "owner-test@lid";
 const findByWhatsappId = mock();
 const findUser = mock();
 const findAll = mock();
+const sendButtons = mock();
 
 const fakeGroups = { findByWhatsappId } as unknown as GroupService;
 const fakeUsers = { findUser } as unknown as UserService;
 const fakeConfigs = { findAll } as unknown as GlobalCommandConfigService;
 
 function command() {
-  return new HelpCommand(fakeGroups, fakeConfigs, fakeUsers);
+  return new HelpCommand(fakeGroups, fakeConfigs, fakeUsers, sendButtons);
 }
 
 describe("HelpCommand", () => {
   beforeEach(() => {
     sendMessageToGroup.mockReset();
+    sendButtons.mockReset().mockResolvedValue(false);
     findByWhatsappId.mockReset();
     findUser.mockReset();
     findAll.mockReset();
@@ -52,6 +54,21 @@ describe("HelpCommand", () => {
     expect(text).toContain("/help group");
     expect(text).toContain("/help casino");
     expect(text).not.toContain("`/mute");
+  });
+
+  test("/help manda un botón por sección visible", async () => {
+    sendButtons.mockResolvedValue(true);
+    await command().execute("/help", GROUP, SENDER);
+
+    expect(sendMessageToGroup).not.toHaveBeenCalled();
+    const [jid, options] = sendButtons.mock.calls[0]!;
+    expect(jid).toBe(GROUP);
+    expect(options.body).toContain("*Stark Bot*");
+    const ids = options.buttons.map((b: { id: string }) => b.id);
+    expect(ids).toContain("cmd:/help group");
+    expect(ids).toContain("cmd:/help casino");
+    expect(ids).not.toContain("cmd:/help admin");
+    expect(ids).not.toContain("cmd:/help owner");
   });
 
   test("/help group muestra la sección", async () => {

@@ -2,10 +2,12 @@ import type { proto } from "baileys";
 import type { CommandHandler } from "../command.interface";
 import { Commands } from "../commands.enum";
 import { GroupService } from "../../database/services/GroupService/group.service";
+import { sendButtons } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import {
   findGroup,
   formatPendingGroups,
+  pendingGroupButtons,
   groupLookupErrorText,
 } from "../../core/groups/group-lookup";
 
@@ -31,7 +33,12 @@ export class ApproveCommand implements CommandHandler {
     const groups = await this.groupService.findAll();
 
     if (!query) {
-      await sendMessageToGroup(groupSender, formatPendingGroups(groups, this.command));
+      const list = formatPendingGroups(groups, this.command);
+      const buttons = pendingGroupButtons(groups, this.command, "✅");
+      const sent =
+        buttons.length > 0 &&
+        (await sendButtons(groupSender, { body: list, buttons, fallback: false }));
+      if (!sent) await sendMessageToGroup(groupSender, list);
       return;
     }
 

@@ -1,3 +1,5 @@
+import { groupCommandButton } from "../../core/whatsapp/buttons";
+import { sendButtons } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
@@ -39,13 +41,35 @@ export class ResetCommand implements CommandHandler {
       return;
     }
 
+    if (subcommand === "cancel") {
+      await this.executeCancel(groupJid, userSender);
+      return;
+    }
+
     const pending: PendingReset = { initiatedBy: userSender };
     setPendingConfirmation(`reset:${groupJid}`, pending, RESET_CONFIRM_TTL_MS);
 
-    await sendMessageToGroup(
-      userSender,
-      `This will reset the message counter for every user in ${group?.name}. Run /reset confirm in the group within 2 minutes to proceed.`,
-    );
+    // Sent to the admin's DM; the buttons run in the group (gcmd:).
+    await sendButtons(userSender, {
+      body: `⚠️ Esto reinicia el contador de mensajes de todos en *${group?.name}*.\nTenés 2 minutos para confirmar (o \`/reset confirm\` en el grupo).`,
+      buttons: [
+        groupCommandButton("✅ Confirmar", groupJid, "/reset confirm"),
+        groupCommandButton("❌ Cancelar", groupJid, "/reset cancel"),
+      ],
+    });
+  }
+
+  private async executeCancel(
+    groupJid: string,
+    userSender: string,
+  ): Promise<void> {
+    const pending = getPendingConfirmation<PendingReset>(`reset:${groupJid}`);
+    if (!pending) {
+      await sendMessageToGroup(userSender, "No hay un reset pendiente.");
+      return;
+    }
+    clearPendingConfirmation(`reset:${groupJid}`);
+    await sendMessageToGroup(userSender, "↩️ Reset cancelado.");
   }
 
   private async executeConfirm(

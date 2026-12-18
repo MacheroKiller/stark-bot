@@ -30,9 +30,9 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/help`                                                                       | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role.                                                                                                            |
 | `/job`                                                                        | Shows a list of places to look for job opportunities.                                                                                                                                                                    |
 | `/top`                                                                        | Shows the top message senders in the current group. **Admin-only.**                                                                                                                                                      |
-| `/reset`                                                                      | Resets the message counter (`totalMessagesSent`) for every user in the group. **Admin-only, requires `/reset confirm`.** Responses go to the admin's DM.                                                                 |
+| `/reset` | Resets the message counter (`totalMessagesSent`) for every user in the group. **Admin-only.** The admin gets a DM with ✅ Confirmar / ❌ Cancelar buttons (or `/reset confirm` / `/reset cancel` in the group, within 2 minutes). |
 | `/ban [@mention]`                                                             | Removes a user from the group. **Admin-only** — requires the bot itself to be a group admin.                                                                                                                             |
-| `/purge`                                                                      | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only, requires `/purge confirm`.** Responses go to the admin's DM; blocked for a cooldown period after a recent `/reset`.          |
+| `/purge` | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only.** The admin gets a DM with the count and ✅ Confirmar / ❌ Cancelar buttons (or `/purge confirm` / `/purge cancel` in the group, within 2 minutes); blocked for a cooldown period after a recent `/reset`. |
 | `/setmessages @mention <n>`                                                   | Manually sets a user's message counter — useful to shield someone from `/purge`. **Admin-only.**                                                                                                                         |
 | `/groups [number\|name]` | Lists every group the bot knows (numbered, with status, bot on/off and whether the bot is still in it), or shows one group's status and configuration. **Owner-only, private chat only.** |
 | `/approve [number\|name]` / `/reject [number\|name]` | Approves or rejects a pending group. The group can be given by its `/groups` number, its name (accents/case ignored, a unique fragment is enough) or its JID; with no argument, lists the pending groups. **Owner-only.** |
@@ -41,11 +41,22 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/id [@mention]` | Sends the user's data (JID, number when visible, role, messages and ranking, HP, balance, mute/mimic state) to the requester's private chat. Defaults to the replied-to user, then the sender. **Admins + owner, locked.** |
 | `/globaldisable <command> [reason]` / `/globalenable <command>`               | Disables or re-enables a command across every group at once. **Owner-only.** A small set of commands that manage the bot itself is exempt from ever being disabled this way, so the owner can never lock themselves out. |
 
+### Interactive buttons
+
+Several replies carry WhatsApp buttons (`sendButtons` in `src/core/whatsapp/send-buttons.ts`; helpers and limits in `src/core/whatsapp/buttons.ts`). WhatsApp allows up to **10 quick-reply buttons** per message, or up to **3 call-to-action buttons** (link, copy, call), never both kinds in one message.
+
+A button runs a command, exactly as if the user had typed it, so every permission check still applies and a forged button grants nothing:
+
+- `cmd:<command>` runs in the chat where it is pressed (`commandButton`).
+- `gcmd:<groupJid> <command>` runs in that group even when pressed in a private chat (`groupCommandButton`) — used by the `/reset` and `/purge` confirmations sent to the admin's DM. The bot reacts ✅ to the press in the DM.
+
+Where they appear: `/help` (one button per section), the pending-group DM to owners (Aprobar / Rechazar / Ver detalle), `/approve` and `/reject` with no argument (one button per pending group), `/groups` (one per group; under a group's detail: approve/reject, bot on/off, casino on/off), and the `/reset` / `/purge` confirmations. If buttons can't be sent the bot falls back to plain text with the commands. The casino keeps its own `bj:` buttons for blackjack.
+
 ### Group approval workflow
 
 Every group starts in a `pending` state the moment the bot is added to it — it stays functionally inert (no message counting, one "not authorized" notice per command attempt) until an owner explicitly approves it:
 
-1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count.
+1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count, plus ✅ Aprobar / 🚫 Rechazar / 🔎 Ver detalle buttons.
 2. An owner runs `/approve <number|name>` or `/reject <number|name>` from their own DM with the bot (`/approve` alone lists the pending groups).
 3. On approval, the group is marked `approved` and gets a welcome message + `/help`. On rejection, it's marked `rejected` and stays silent from then on.
 

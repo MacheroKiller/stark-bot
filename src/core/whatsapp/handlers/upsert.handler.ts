@@ -16,8 +16,11 @@ import { UserService } from "../../../database/services/UserService/user.service
 import { getOwnerJids, isOwner } from "../../../shared/utils/owner/owner";
 import {
   deleteMessageInGroup,
+  reactToMessage,
   sendMessageToGroup,
 } from "../send-message";
+import { commandButton, pressedCommandFromMessage } from "../buttons";
+import { sendButtons } from "../send-buttons";
 import { isGroupAllowedInCurrentEnv } from "../../../shared/utils/env/env";
 import { GroupSummaryConfigService } from "../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { MessageHistoryService } from "../../../database/services/MessageHistoryService/messageHistory.service";
@@ -49,7 +52,11 @@ export function MessageUpsertEvents(sock: WASocket) {
       try {
         if (!msg?.message || msg.key?.fromMe) continue;
 
+        // A pressed `cmd:` / `gcmd:` button counts as typing its command.
+        const pressed = pressedCommandFromMessage(msg);
+
         const text =
+          pressed?.command ||
           msg.message?.conversation ||
           msg.message?.extendedTextMessage?.text ||
           msg.message?.imageMessage?.caption ||
@@ -65,11 +72,33 @@ export function MessageUpsertEvents(sock: WASocket) {
         const context = handleCommand.getContext(msg);
         if (!context) continue;
 
-        if (isFromGroup && !isGroupAllowedInCurrentEnv(context.groupJid))
+        // `gcmd:` buttons pressed in a private chat (e.g. /reset confirm sent
+        // to the admin's DM) run in their group, with the same checks as if
+        // typed there. Inside a group the chat itself is always the target.
+        const runsInOtherGroup = !isFromGroup && Boolean(pressed?.groupJid);
+        if (runsInOtherGroup) {
+          context.groupJid = pressed!.groupJid!;
+          // A DM may identify the user by phone while the group knows them by
+          // LID (or the other way round): use whichever the group has.
+          const alt = msg.key?.remoteJidAlt;
+          if (
+            alt &&
+            !(await userService.findUser(context.groupJid, context.senderJid)) &&
+            (await userService.findUser(context.groupJid, alt))
+          ) {
+            context.senderJid = alt;
+          }
+        }
+
+        if (
+          (isFromGroup || runsInOtherGroup) &&
+          !isGroupAllowedInCurrentEnv(context.groupJid)
+        )
           continue;
 
         if (isCommand && !isFromGroup && isOwner(context.senderJid)) {
           await handleCommand.handle(trimmedText, context, msg);
+          if (runsInOtherGroup) await reactToMessage(sender, msg.key, "✅");
           continue;
         }
 
@@ -166,7 +195,10 @@ export function MessageUpsertEvents(sock: WASocket) {
           if (handledButton) continue;
         }
 
-        if (isCommand) await handleCommand.handle(trimmedText, context, msg);
+        if (isCommand) {
+          await handleCommand.handle(trimmedText, context, msg);
+          if (runsInOtherGroup) await reactToMessage(sender, msg.key, "✅");
+        }
       } catch (error) {
         logger.error("Error procesando mensaje individual en messages.upsert", {
           error,
@@ -311,13 +343,18 @@ async function notifyOwnersOfPendingGroup(
   const text =
     `Nuevo grupo pendiente de aprobación:\n\n` +
     `*${index > 0 ? `${index}. ` : ""}${group.name}*\n` +
-    `Participantes: ${participantCount}\n\n` +
-    `Para aprobar: /approve ${ref}\n` +
-    `Para rechazar: /reject ${ref}\n` +
-    `Ver todos: /groups`;
+    `Participantes: ${participantCount}`;
 
   for (const ownerJid of getOwnerJids()) {
-    await sendMessageToGroup(ownerJid, text);
+    await sendButtons(ownerJid, {
+      body: text,
+      footer: "Ver todos: /groups",
+      buttons: [
+        commandButton("✅ Aprobar", `/approve ${ref}`),
+        commandButton("🚫 Rechazar", `/reject ${ref}`),
+        commandButton("🔎 Ver detalle", `/groups ${ref}`),
+      ],
+    });
   }
 }
 async function countMessage(

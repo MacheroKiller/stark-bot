@@ -1,3 +1,5 @@
+import type { NativeFlowButton } from "baileys";
+import { MAX_QUICK_REPLIES, commandButton } from "../whatsapp/buttons";
 import type { CommandHandler } from "../../commands/command.interface";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import type { Group } from "../../database/interfaces/group.interface";
@@ -369,6 +371,13 @@ function formatEntry(entry: HelpEntry, viewer: HelpViewer): string | null {
   if (viewer.hiddenCommands.has(entry.source)) return null;
   const status = viewer.commandStatus.get(entry.source) ?? "";
   return menuCommand(entry.command, entry.description, status);
+}
+
+/** One button per section the viewer can open (at most 10, WhatsApp's limit). */
+export function helpIndexButtons(viewer: HelpViewer): NativeFlowButton[] {
+  return visibleSections(viewer)
+    .slice(0, MAX_QUICK_REPLIES)
+    .map((section) => commandButton(section.title, section.openCommand));
 }
 
 export function buildHelpIndex(viewer: HelpViewer): string {
