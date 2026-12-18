@@ -16,6 +16,7 @@ const shopExecute = mock();
 const fishExecute = mock();
 const balanceExecute = mock();
 const payExecute = mock();
+const enableExecute = mock();
 
 const fakeHandlers = [
   { command: "/ping", description: "ping", execute: pingExecute },
@@ -66,6 +67,13 @@ const fakeHandlers = [
     requiresOwner: true,
     locked: true,
     execute: payExecute,
+  },
+  {
+    command: "/enable",
+    description: "enable bot",
+    requiresAdmin: true,
+    locked: true,
+    execute: enableExecute,
   },
 ];
 
@@ -527,5 +535,47 @@ describe("HandleCommand.handle — /pay owner sin casino", () => {
       context.senderJid,
       fakeMsgObj,
     );
+  });
+});
+
+describe("HandleCommand.handle — /enable siempre disponible", () => {
+  beforeEach(() => {
+    enableExecute.mockReset();
+    findUser.mockReset().mockResolvedValue({ isAdmin: true });
+    findByCommand.mockReset();
+    findByWhatsappId.mockReset();
+  });
+
+  test("ignora un override de grupo que lo desactive", async () => {
+    findByCommand.mockResolvedValue(undefined);
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      commandOverrides: { "/enable": { enabled: false } },
+    });
+
+    await createHandleCommand().handle("/enable bot", context, fakeMsgObj);
+
+    expect(enableExecute).toHaveBeenCalled();
+  });
+
+  test("ignora /globaldisable", async () => {
+    findByCommand.mockResolvedValue({ command: "/enable", enabled: false });
+    findByWhatsappId.mockResolvedValue(null);
+
+    await createHandleCommand().handle("/enable bot", context, fakeMsgObj);
+
+    expect(enableExecute).toHaveBeenCalled();
+  });
+
+  test("sigue pidiendo admin", async () => {
+    findByCommand.mockResolvedValue(undefined);
+    findByWhatsappId.mockResolvedValue(null);
+    findUser.mockResolvedValue({ isAdmin: false });
+
+    await createHandleCommand().handle("/enable bot", context, fakeMsgObj);
+
+    expect(enableExecute).not.toHaveBeenCalled();
   });
 });

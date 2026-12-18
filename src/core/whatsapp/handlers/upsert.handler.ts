@@ -26,6 +26,7 @@ import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { announceMessageLeaderChange } from "../../player/message-rank-leader";
 import { handleBlackjackButtonPress } from "../../../commands/casino/bj.buttons";
 import { handlePendingStickerImage } from "../../../commands/utility/sticker.service";
+import { isBotEnableCommand } from "../../../commands/config/botToggle.command";
 
 /** Starting cash granted once when a user joins an approved group. */
 const JOIN_CASH_BONUS = 1_000;
@@ -84,6 +85,15 @@ export function MessageUpsertEvents(sock: WASocket) {
               context.groupJid,
               "This groups isn't authorized.",
             );
+          }
+          continue;
+        }
+
+        // /disable bot: the group is ignored entirely (no counting, no
+        // moderation, no commands) except for `/enable bot`.
+        if (!groupService.isBotEnabled(group)) {
+          if (isCommand && isBotEnableCommand(trimmedText)) {
+            await handleCommand.handle(trimmedText, context, msg);
           }
           continue;
         }
@@ -192,6 +202,7 @@ export function MessageUpsertEvents(sock: WASocket) {
           await notifyOwnersOfPendingGroup(
             groupBuild,
             groupInfo.participants?.length ?? 0,
+            groupService,
           );
         }
 
@@ -258,6 +269,7 @@ async function grantJoinCashBonus(
 ): Promise<void> {
   const group = await groupService.findByWhatsappId(groupJid);
   if (!group || group.status !== "approved") return;
+  if (!groupService.isBotEnabled(group)) return;
 
   const grantedMentions: string[] = [];
   const lines: string[] = [];
@@ -289,14 +301,20 @@ async function grantJoinCashBonus(
 async function notifyOwnersOfPendingGroup(
   group: Group,
   participantCount: number,
+  groupService: GroupService,
 ) {
+  // Same numbering as /groups, so the owner can answer "/approve 7".
+  const all = await groupService.findAll();
+  const index = all.findIndex((g) => g.whatsappId === group.whatsappId) + 1;
+  const ref = index > 0 ? String(index) : group.whatsappId;
+
   const text =
     `Nuevo grupo pendiente de aprobación:\n\n` +
-    `*${group.name}*\n` +
-    `JID: ${group.whatsappId}\n` +
+    `*${index > 0 ? `${index}. ` : ""}${group.name}*\n` +
     `Participantes: ${participantCount}\n\n` +
-    `Para aprobar: /approve ${group.whatsappId}\n` +
-    `Para rechazar: /reject ${group.whatsappId}`;
+    `Para aprobar: /approve ${ref}\n` +
+    `Para rechazar: /reject ${ref}\n` +
+    `Ver todos: /groups`;
 
   for (const ownerJid of getOwnerJids()) {
     await sendMessageToGroup(ownerJid, text);

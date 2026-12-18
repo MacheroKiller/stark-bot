@@ -242,6 +242,14 @@ const SECTIONS: HelpSection[] = [
           { source: "/reset", command: "/reset", description: "reiniciar el contador de mensajes" },
           { source: "/setmessage", command: "/setmessage @user <number>", description: "fijar el contador de mensajes" },
           { source: "/invoke", command: "/invoke @usuario", description: "iniciar llamada de voz a un usuario" },
+          { source: "/id", command: "/id @user", description: "datos del usuario, por privado" },
+        ],
+      },
+      {
+        heading: "Bot",
+        entries: [
+          { source: "/disable", command: "/disable bot", description: "apagar todas las funciones del bot en el grupo" },
+          { source: "/enable", command: "/enable bot", description: "volver a prender el bot" },
         ],
       },
       {
@@ -267,9 +275,10 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Grupos",
         entries: [
-          { source: "/approve", command: "/approve", description: "aprobar un grupo pendiente" },
-          { source: "/reject", command: "/reject", description: "rechazar un grupo pendiente" },
-          { source: "/groupconfig", command: "/groupconfig <jid> <command> <enable|disable>", description: "configurar un comando del grupo" },
+          { source: "/groups", command: "/groups [número|nombre]", description: "lista de grupos o detalle de uno (privado)" },
+          { source: "/approve", command: "/approve [número|nombre]", description: "aprobar un grupo pendiente (sin nada: ver pendientes)" },
+          { source: "/reject", command: "/reject [número|nombre]", description: "rechazar un grupo pendiente" },
+          { source: "/groupconfig", command: "/groupconfig [grupo] /comando enable|disable [admin|public]", description: "configurar un comando del grupo" },
         ],
       },
       {

@@ -203,7 +203,7 @@ describe("GroupService.findApprovedWithCasino", () => {
     toArray.mockReset();
   });
 
-  test("solo busca grupos aprobados con el casino activo", async () => {
+  test("solo busca grupos aprobados con el casino activo y el bot prendido", async () => {
     toArray.mockResolvedValue([]);
 
     const service = new GroupService();
@@ -212,7 +212,35 @@ describe("GroupService.findApprovedWithCasino", () => {
     expect(find).toHaveBeenCalledWith({
       status: "approved",
       casinoEnabled: true,
+      botEnabled: { $ne: false },
     });
+  });
+});
+
+describe("GroupService bot switch", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("setBotEnabled guarda el estado", async () => {
+    findOneAndUpdate.mockResolvedValue(null);
+
+    await new GroupService().setBotEnabled("123-456@g.us", false);
+
+    expect(findOneAndUpdate).toHaveBeenCalledWith(
+      { whatsappId: "123-456@g.us" },
+      { $set: { botEnabled: false } },
+      { returnDocument: "after" },
+    );
+  });
+
+  test("isBotEnabled: prendido salvo botEnabled === false", () => {
+    const service = new GroupService();
+    expect(service.isBotEnabled(null)).toBe(true);
+    expect(service.isBotEnabled({ whatsappId: "g", name: "G", status: "approved" })).toBe(true);
+    expect(
+      service.isBotEnabled({ whatsappId: "g", name: "G", status: "approved", botEnabled: false }),
+    ).toBe(false);
   });
 });
 

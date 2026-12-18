@@ -3,11 +3,17 @@ import type { CommandHandler } from "../command.interface";
 import { Commands } from "../commands.enum";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import {
+  findGroup,
+  formatPendingGroups,
+  groupLookupErrorText,
+} from "../../core/groups/group-lookup";
 
 export class RejectCommand implements CommandHandler {
   command = Commands.REJECT;
   description = "Rechaza un grupo pendiente de registro (OWNER)";
   requiresOwner = true;
+  locked = true;
 
   private readonly groupService = new GroupService();
 
@@ -17,21 +23,25 @@ export class RejectCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    const [, targetGroupJid] = message.trim().split(/\s+/);
+    const query = message.trim().slice(this.command.length).trim();
+    const groups = await this.groupService.findAll();
 
-    if (!targetGroupJid) {
-      await sendMessageToGroup(groupSender, "Uso: /reject <groupJid>");
+    if (!query) {
+      await sendMessageToGroup(groupSender, formatPendingGroups(groups, this.command));
       return;
     }
 
-    const group = await this.groupService.findByWhatsappId(targetGroupJid);
-    if (!group) {
-      await sendMessageToGroup(
-        groupSender,
-        `No encontré un grupo con ese JID: ${targetGroupJid}`,
-      );
+    // ---
+    // Target group lookup: number from /groups, name or JID
+    // ---
+
+    const lookup = findGroup(query, groups);
+    if (!lookup.ok) {
+      await sendMessageToGroup(groupSender, groupLookupErrorText(lookup, query));
       return;
     }
+    const group = lookup.group;
+    const targetGroupJid = group.whatsappId;
 
     await this.groupService.updateStatus(
       targetGroupJid,
@@ -40,7 +50,7 @@ export class RejectCommand implements CommandHandler {
     );
     await sendMessageToGroup(
       groupSender,
-      `Grupo rechazado: ${group.name} (${targetGroupJid})`,
+      `🚫 Grupo rechazado: *${group.name}*`,
     );
   }
 }

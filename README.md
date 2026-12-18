@@ -10,7 +10,7 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Persistent storage** in MongoDB: groups are registered on join, and messages sent per user/group are tracked.
 - **Group allowlist**: new groups start `pending` and stay inert until an OWNER approves or rejects them via DM — no group runs commands or gets counted until it's explicitly allowed in.
 - **Owner role**: a fixed list of WhatsApp numbers (set via env, never in the database) that can approve/reject groups, and manage command access globally — the highest privilege level is never database-configurable, so it can't be granted by a bug or unauthorized DB access.
-- **Per-group and global command configuration**: any group's admins can enable/disable individual commands or change their admin requirement for that group; the bot owner can additionally disable a command across every group at once — useful while testing changes.
+- **Per-group and global command configuration**: the bot owner can enable/disable individual commands or change their admin requirement for one group (`/groupconfig`), or disable a command across every group at once (`/globaldisable`) — useful while testing changes. Group admins can switch the whole bot off and on in their group (`/disable bot` / `/enable bot`).
 - **Command system**: a simple, extensible command registry — each command is its own class implementing a shared interface, looked up via a `Map` for O(1) dispatch.
 - **Safe destructive operations**: `/purge` and `/reset` require a two-step confirmation (dry-run, then `confirm`, with a 2-minute window) and respond over DM to the admin who ran them, never in the group itself. `/purge` also respects a cooldown after a recent `/reset`, so it can't wipe an entire group's counters in one pass.
 - **Dev/prod isolation**: in development mode, the bot only responds in an explicit allowlist of test groups (`DEV_ALLOWED_GROUP_JIDS`), so a local instance can't collide with the production bot in real groups.
@@ -34,16 +34,19 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/ban [@mention]`                                                             | Removes a user from the group. **Admin-only** — requires the bot itself to be a group admin.                                                                                                                             |
 | `/purge`                                                                      | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only, requires `/purge confirm`.** Responses go to the admin's DM; blocked for a cooldown period after a recent `/reset`.          |
 | `/setmessages @mention <n>`                                                   | Manually sets a user's message counter — useful to shield someone from `/purge`. **Admin-only.**                                                                                                                         |
-| `/approve <groupJid>` / `/reject <groupJid>`                                  | Approves or rejects a group pending registration. **Owner-only**, sent via DM.                                                                                                                                           |
-| `/groupconfig <groupJid> <command> <enable\|disable> [requiresAdmin\|public]` | Configures a command's availability and admin requirement for one specific group. **Owner-only.**                                                                                                                        |
+| `/groups [number\|name]` | Lists every group the bot knows (numbered, with status, bot on/off and whether the bot is still in it), or shows one group's status and configuration. **Owner-only, private chat only.** |
+| `/approve [number\|name]` / `/reject [number\|name]` | Approves or rejects a pending group. The group can be given by its `/groups` number, its name (accents/case ignored, a unique fragment is enough) or its JID; with no argument, lists the pending groups. **Owner-only.** |
+| `/groupconfig [group] /command <enable\|disable> [admin\|public]` | Configures a command's availability and admin requirement for one group. The group is a `/groups` number, name or JID, and can be omitted when run inside that group. Toggling alone keeps the access level set before. **Owner-only.** |
+| `/enable bot` / `/disable bot` | Master switch for the group. While disabled the bot ignores the group completely — no commands, no message counting, no moderation, rewards or summaries — except `/enable bot`. Both post a notice in the group and DM the owners. **Admins + owner, locked**, and exempt from `/groupconfig` and `/globaldisable`. |
+| `/id [@mention]` | Sends the user's data (JID, number when visible, role, messages and ranking, HP, balance, mute/mimic state) to the requester's private chat. Defaults to the replied-to user, then the sender. **Admins + owner, locked.** |
 | `/globaldisable <command> [reason]` / `/globalenable <command>`               | Disables or re-enables a command across every group at once. **Owner-only.** A small set of commands that manage the bot itself is exempt from ever being disabled this way, so the owner can never lock themselves out. |
 
 ### Group approval workflow
 
 Every group starts in a `pending` state the moment the bot is added to it — it stays functionally inert (no message counting, one "not authorized" notice per command attempt) until an owner explicitly approves it:
 
-1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's name, JID, and participant count.
-2. An owner runs `/approve <groupJid>` or `/reject <groupJid>` from their own DM with the bot.
+1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count.
+2. An owner runs `/approve <number|name>` or `/reject <number|name>` from their own DM with the bot (`/approve` alone lists the pending groups).
 3. On approval, the group is marked `approved` and gets a welcome message + `/help`. On rejection, it's marked `rejected` and stays silent from then on.
 
 ### Admin role management
@@ -54,7 +57,7 @@ Admin status is tracked per user/group in MongoDB (`isAdmin` field) and kept in 
 - **On promote/demote** (`group-participants.update`): admin status is updated in real time as the group's admin list changes.
 - **On removal** (`group-participants.update` with `action: "remove"`): the removed user's data is deleted from the database — this covers `/ban`, `/purge`, and manual kicks from the WhatsApp app alike, since they all funnel through the same event.
 
-Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`).
+Commands can be restricted to admins by setting `requiresAdmin: true` on the handler — the check runs centrally in `HandleCommand`, so individual commands don't need to implement authorization logic themselves. A command marked `locked: true` has its admin requirement fixed permanently — no per-group override can turn a locked command public, which is enforced for anything destructive or administrative (`/ban`, `/purge`, `/reset`, `/setmessages`, `/groupconfig`, `/approve`, `/reject`, `/groups`, `/enable`, `/disable`, `/id`). Public commands are left unlocked so the owner can restrict them per group.
 
 ## Architecture
 
@@ -86,7 +89,7 @@ src/
     ├── jid.ts                       # WhatsApp JID parsing helpers
     ├── owner.ts                     # OWNER_WHATSAPP_IDS parsing/lookup
     ├── env.ts                       # Dev/prod group isolation
-    ├── pendingConfirmationStore.ts  # In-memory, TTL'd confirmation state for /purge and /reset
+    ├── pendingConfirmationStore.ts  # In-memory, TTL'd state for /purge, /reset, /trade and /sticker (expired entries are swept on every write)
     └── logger.ts                    # Leveled, namespaced logger
 ```
 

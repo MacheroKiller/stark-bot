@@ -3,11 +3,17 @@ import type { CommandHandler } from "../command.interface";
 import { Commands } from "../commands.enum";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import {
+  findGroup,
+  formatPendingGroups,
+  groupLookupErrorText,
+} from "../../core/groups/group-lookup";
 
 export class ApproveCommand implements CommandHandler {
   command = Commands.APPROVE;
   description = "Approves a pending group registration (OWNER)";
   requiresOwner = true;
+  locked = true;
 
   private readonly groupService = new GroupService();
 
@@ -21,28 +27,28 @@ export class ApproveCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    const [, targetGroupJid] = message.trim().split(/\s+/);
+    const query = message.trim().slice(this.command.length).trim();
+    const groups = await this.groupService.findAll();
 
-    if (!targetGroupJid) {
-      await sendMessageToGroup(groupSender, "Usage: /approve <groupJid>");
+    if (!query) {
+      await sendMessageToGroup(groupSender, formatPendingGroups(groups, this.command));
       return;
     }
 
     // ---
-    // Target group lookup
+    // Target group lookup: number from /groups, name or JID
     // ---
 
-    const group = await this.groupService.findByWhatsappId(targetGroupJid);
-    if (!group) {
-      await sendMessageToGroup(
-        groupSender,
-        `No group found with this JID: ${targetGroupJid}`,
-      );
+    const lookup = findGroup(query, groups);
+    if (!lookup.ok) {
+      await sendMessageToGroup(groupSender, groupLookupErrorText(lookup, query));
       return;
     }
+    const group = lookup.group;
+    const targetGroupJid = group.whatsappId;
 
     if (group.status === "approved") {
-      await sendMessageToGroup(groupSender, "This group is already approved.");
+      await sendMessageToGroup(groupSender, "Este grupo ya está aprobado.");
       return;
     }
 
@@ -58,7 +64,7 @@ export class ApproveCommand implements CommandHandler {
 
     await sendMessageToGroup(
       groupSender,
-      `Group approved: ${group.name} (${targetGroupJid})`,
+      `✅ Grupo aprobado: *${group.name}*`,
     );
     await sendMessageToGroup(
       targetGroupJid,

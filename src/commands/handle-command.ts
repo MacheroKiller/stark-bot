@@ -19,7 +19,12 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
   Commands.PAY,
   Commands.IA,
   Commands.INVOKE,
+  Commands.ENABLE,
+  Commands.DISABLE,
 ];
+
+/** The bot's master switch can never be turned off per group. */
+const GROUP_OVERRIDE_EXEMPT: string[] = [Commands.ENABLE, Commands.DISABLE];
 
 /** Fishing shop stays usable without /casino enable (fish is for all users). */
 function isFishingShopMessage(command: string, message: string): boolean {
@@ -94,7 +99,12 @@ export class HandleCommand {
 
     const override = group?.commandOverrides?.[handler.command];
 
-    if (override && !override.enabled) return;
+    if (
+      override &&
+      !override.enabled &&
+      !GROUP_OVERRIDE_EXEMPT.includes(handler.command)
+    )
+      return;
 
     const requiresAdmin = handler.locked
       ? (handler.requiresAdmin ?? false)

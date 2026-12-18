@@ -54,6 +54,11 @@ export class GroupService {
     return updated != null;
   }
 
+  /** Every registered group in registration order (the `/groups` numbering). */
+  async findAll(): Promise<Group[]> {
+    return getGroupCollection().find({}).sort({ _id: 1 }).toArray();
+  }
+
   async findApproved(): Promise<Group[]> {
     return getGroupCollection().find({ status: "approved" }).toArray();
   }
@@ -61,7 +66,7 @@ export class GroupService {
   /** Approved groups where `/casino enable` is on. */
   async findApprovedWithCasino(): Promise<Group[]> {
     return getGroupCollection()
-      .find({ status: "approved", casinoEnabled: true })
+      .find({ status: "approved", casinoEnabled: true, botEnabled: { $ne: false } })
       .toArray();
   }
 
@@ -79,6 +84,7 @@ export class GroupService {
         whatsappId,
         status: "approved",
         casinoEnabled: true,
+        botEnabled: { $ne: false },
         $or: [
           { lastRankRewardAt: { $exists: false } },
           { lastRankRewardAt: null },
@@ -148,6 +154,18 @@ export class GroupService {
       { $set: { casinoEnabled: enabled } },
       { returnDocument: "after" },
     );
+  }
+
+  async setBotEnabled(whatsappId: string, enabled: boolean) {
+    return getGroupCollection().findOneAndUpdate(
+      { whatsappId },
+      { $set: { botEnabled: enabled } },
+      { returnDocument: "after" },
+    );
+  }
+
+  isBotEnabled(group: Group | null | undefined): boolean {
+    return group?.botEnabled !== false;
   }
 
   isCasinoEnabled(group: Group | null | undefined): boolean {
