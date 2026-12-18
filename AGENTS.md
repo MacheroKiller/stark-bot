@@ -73,7 +73,7 @@ assets/fonts/                    bundled fonts (see assets/fonts/README.md for l
   pushNames and send times from `messages.upsert` (memory only).
 - Never surface view-once media.
 - Static stickers: 512×512 WebP ≤ 100 KB; animated ≤ ~1 MB
-  (`commands/utility/sticker.convert.ts`).
+  (`commands/media/sticker.convert.ts`).
 
 ## Testing
 

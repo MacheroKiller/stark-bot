@@ -18,9 +18,10 @@ import {
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 type ResolveAttackFn = (input: ResolveAttackInput) => HitOutcome;
 
@@ -49,13 +50,7 @@ export class AttackCommand implements CommandHandler {
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     const targetJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];

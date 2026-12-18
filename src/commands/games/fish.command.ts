@@ -10,9 +10,10 @@ import {
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { DEFAULT_ROD_ENCHANTMENTS } from "../../database/interfaces/user.interface";
 import { UserService } from "../../database/services/UserService/user.service";
-import { isGroupJid, removeLidSuffix } from "../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 const USAGE = [
   "*Fish*",
@@ -35,13 +36,7 @@ export class FishCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     const player = await this.userService.findOrCreatePlayer(
       groupSender,

@@ -1,7 +1,6 @@
 import type {
   InventoryItem,
   RodEnchantments,
-  RodEnchantLevel,
   User,
 } from "../../interfaces/user.interface";
 import {
@@ -9,18 +8,9 @@ import {
   DEFAULT_ROD_ENCHANTMENTS,
 } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import { clampHp, roundHp } from "../../../core/player/body-parts";
-import {
-  isHpRegenerating,
-  nextDayStartInBogota,
-  regeneratedHp,
-} from "../../../core/player/hp-regen";
-
-const CLEAR_HP_REGEN = {
-  hpRegenUntil: "" as const,
-  hpRegenFrom: "" as const,
-  hpRegenStartHp: "" as const,
-};
+import { addToStacks, removeFromStacks } from "./inventory-stacks";
+import * as userFishing from "./user.fishing";
+import * as userHp from "./user.hp";
 
 function emptyInventory() {
   return {
@@ -158,7 +148,7 @@ export class UserService {
       !needsRodEnchants &&
       !needsFishingXp
     ) {
-      return this.materializeHp(user);
+      return userHp.materializeHp(user);
     }
 
     const patch: Record<string, unknown> = {};
@@ -202,7 +192,7 @@ export class UserService {
       );
     }
 
-    return this.materializeHp(patched);
+    return userHp.materializeHp(patched);
   }
 
   /** Restores HP, inventory, weapons and luxuries for every player in a group. */
@@ -516,75 +506,8 @@ export class UserService {
   }
 
   /**
-   * Applies knockout regeneration so stored HP matches the current time.
-   * HP climbs from the last checkpoint to full at the next Bogota day.
-   */
-  private async materializeHp(user: User, now: Date = new Date()): Promise<User> {
-    const until = user.hpRegenUntil ? new Date(user.hpRegenUntil) : null;
-
-    if (user.hp <= 0 && !until) {
-      return this.beginHpRegen(user.groupWhatsappId, user.whatsappId, now);
-    }
-
-    if (!until) return user;
-
-    if (now.getTime() >= until.getTime()) {
-      const restored = await getUserCollection().findOneAndUpdate(
-        { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
-        {
-          $set: { hp: DEFAULT_PLAYER_HP },
-          $unset: CLEAR_HP_REGEN,
-        },
-        { returnDocument: "after" },
-      );
-      return restored ?? { ...user, hp: DEFAULT_PLAYER_HP, hpRegenUntil: null };
-    }
-
-    const from = user.hpRegenFrom ? new Date(user.hpRegenFrom) : now;
-    const startHp =
-      typeof user.hpRegenStartHp === "number" ? user.hpRegenStartHp : user.hp;
-    const hp = regeneratedHp(startHp, from, until, now);
-    if (hp === user.hp) return user;
-
-    const updated = await getUserCollection().findOneAndUpdate(
-      { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
-      { $set: { hp } },
-      { returnDocument: "after" },
-    );
-    return updated ?? { ...user, hp };
-  }
-
-  private async beginHpRegen(
-    groupWhatsappId: string,
-    whatsappId: string,
-    now: Date,
-  ): Promise<User> {
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      {
-        $set: {
-          hp: 0,
-          hpRegenFrom: now,
-          hpRegenUntil: nextDayStartInBogota(now),
-          hpRegenStartHp: 0,
-        },
-      },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to beginHpRegen for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
-  }
-
-  /**
    * Subtracts HP (1 decimal) and clamps at 0.
    * Reaching 0 starts regeneration until the next Bogota day.
-   * @returns Updated user.
    */
   async damageHp(
     groupWhatsappId: string,
@@ -592,39 +515,13 @@ export class UserService {
     amount: number,
     now: Date = new Date(),
   ): Promise<User> {
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new Error(`Invalid damage amount: ${amount}`);
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const nextHp = clampHp(roundHp(player.hp - amount));
-
-    if (nextHp <= 0) {
-      return this.beginHpRegen(groupWhatsappId, whatsappId, now);
-    }
-
-    const regenerating = isHpRegenerating(player.hpRegenUntil, now);
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      regenerating
-        ? {
-            $set: {
-              hp: nextHp,
-              hpRegenFrom: now,
-              hpRegenStartHp: nextHp,
-            },
-          }
-        : { $set: { hp: nextHp } },
-      { returnDocument: "after" },
+    return userHp.damageHp(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      amount,
+      now,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to damageHp for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
   }
 
   /**
@@ -637,46 +534,13 @@ export class UserService {
     amount: number,
     now: Date = new Date(),
   ): Promise<User> {
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new Error(`Invalid heal amount: ${amount}`);
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const nextHp = clampHp(roundHp(player.hp + amount));
-    const regenerating = isHpRegenerating(player.hpRegenUntil, now);
-
-    const update =
-      nextHp >= DEFAULT_PLAYER_HP
-        ? {
-            $set: { hp: nextHp },
-            $unset: CLEAR_HP_REGEN,
-          }
-        : regenerating || player.hp <= 0
-          ? {
-              $set: {
-                hp: nextHp,
-                hpRegenFrom: now,
-                hpRegenStartHp: nextHp,
-                ...(player.hpRegenUntil
-                  ? {}
-                  : { hpRegenUntil: nextDayStartInBogota(now) }),
-              },
-            }
-          : { $set: { hp: nextHp } };
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      update,
-      { returnDocument: "after" },
+    return userHp.healHp(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      amount,
+      now,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to healHp for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
   }
 
   /** Adds `qty` of a potion id to the player's potion bag. */
@@ -691,13 +555,7 @@ export class UserService {
     }
 
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const potions = [...(player.inventory.potions ?? [])];
-    const existing = potions.find((p) => p.id === potionId);
-    if (existing) {
-      existing.qty += qty;
-    } else {
-      potions.push({ id: potionId, qty });
-    }
+    const potions = addToStacks(player.inventory.potions ?? [], potionId, qty);
 
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
@@ -724,14 +582,8 @@ export class UserService {
     potionId: string,
   ): Promise<User | null> {
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const potions = [...(player.inventory.potions ?? [])];
-    const existing = potions.find((p) => p.id === potionId);
-    if (!existing || existing.qty < 1) {
-      return null;
-    }
-
-    existing.qty -= 1;
-    const next = potions.filter((p) => p.qty > 0);
+    const next = removeFromStacks(player.inventory.potions ?? [], potionId, 1);
+    if (!next) return null;
 
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
@@ -760,13 +612,7 @@ export class UserService {
     }
 
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const drugs = [...(player.inventory.drugs ?? [])];
-    const existing = drugs.find((d) => d.id === drugId);
-    if (existing) {
-      existing.qty += qty;
-    } else {
-      drugs.push({ id: drugId, qty });
-    }
+    const drugs = addToStacks(player.inventory.drugs ?? [], drugId, qty);
 
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
@@ -793,14 +639,8 @@ export class UserService {
     drugId: string,
   ): Promise<User | null> {
     const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const drugs = [...(player.inventory.drugs ?? [])];
-    const existing = drugs.find((d) => d.id === drugId);
-    if (!existing || existing.qty < 1) {
-      return null;
-    }
-
-    existing.qty -= 1;
-    const next = drugs.filter((d) => d.qty > 0);
+    const next = removeFromStacks(player.inventory.drugs ?? [], drugId, 1);
+    if (!next) return null;
 
     const user = await getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
@@ -864,33 +704,18 @@ export class UserService {
     );
   }
 
-  /**
-   * Equips a fishing rod and clears rod enchantments (new rod = fresh enchants).
-   */
+  /** Equips a fishing rod and clears rod enchantments (new rod = fresh enchants). */
   async setFishingRod(
     groupWhatsappId: string,
     whatsappId: string,
     item: InventoryItem,
   ): Promise<User> {
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      {
-        $set: {
-          "inventory.fishingRod": item,
-          rodEnchantments: { ...DEFAULT_ROD_ENCHANTMENTS },
-        },
-      },
-      { returnDocument: "after" },
+    return userFishing.setFishingRod(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      item,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to setFishingRod for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return user;
   }
 
   /** Marks the fishing anvil as owned (once). */
@@ -898,20 +723,11 @@ export class UserService {
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<User> {
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { hasAnvil: true } },
-      { returnDocument: "after" },
+    return userFishing.setHasAnvil(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to setHasAnvil for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return user;
   }
 
   async setRodEnchantments(
@@ -919,20 +735,12 @@ export class UserService {
     whatsappId: string,
     enchants: RodEnchantments,
   ): Promise<User> {
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { rodEnchantments: enchants } },
-      { returnDocument: "after" },
+    return userFishing.setRodEnchantments(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      enchants,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to setRodEnchantments for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return user;
   }
 
   /**
@@ -944,17 +752,13 @@ export class UserService {
     whatsappId: string,
     kind: "luck" | "lure",
   ): Promise<User | null> {
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const current = player.rodEnchantments ?? { ...DEFAULT_ROD_ENCHANTMENTS };
-    const key = kind === "luck" ? "luckOfTheSea" : "lure";
-    const level = current[key] as RodEnchantLevel;
-    if (level >= 3) return null;
-
-    const next: RodEnchantments = {
-      ...current,
-      [key]: (level + 1) as RodEnchantLevel,
-    };
-    return this.setRodEnchantments(groupWhatsappId, whatsappId, next);
+    return userFishing.upgradeRodEnchant(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      (group, user, enchants) => this.setRodEnchantments(group, user, enchants),
+      groupWhatsappId,
+      whatsappId,
+      kind,
+    );
   }
 
   async addFishLoot(
@@ -963,31 +767,13 @@ export class UserService {
     lootId: string,
     qty = 1,
   ): Promise<User> {
-    if (!Number.isInteger(qty) || qty < 1) {
-      throw new Error("qty must be a positive integer");
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const fish = [...(player.inventory.fish ?? [])];
-    const existing = fish.find((stack) => stack.id === lootId);
-    if (existing) {
-      existing.qty += qty;
-    } else {
-      fish.push({ id: lootId, qty });
-    }
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.fish": fish } },
-      { returnDocument: "after" },
+    return userFishing.addFishLoot(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      lootId,
+      qty,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to addFishLoot for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return user;
   }
 
   async addEnchantBook(
@@ -996,31 +782,13 @@ export class UserService {
     bookId: string,
     qty = 1,
   ): Promise<User> {
-    if (!Number.isInteger(qty) || qty < 1) {
-      throw new Error("qty must be a positive integer");
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const books = [...(player.inventory.enchantBooks ?? [])];
-    const existing = books.find((stack) => stack.id === bookId);
-    if (existing) {
-      existing.qty += qty;
-    } else {
-      books.push({ id: bookId, qty });
-    }
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.enchantBooks": books } },
-      { returnDocument: "after" },
+    return userFishing.addEnchantBook(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      bookId,
+      qty,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to addEnchantBook for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return user;
   }
 
   /**
@@ -1033,27 +801,12 @@ export class UserService {
     bookId: string,
     qty = 1,
   ): Promise<User | null> {
-    if (!Number.isInteger(qty) || qty < 1) {
-      throw new Error("qty must be a positive integer");
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const books = [...(player.inventory.enchantBooks ?? [])];
-    const idx = books.findIndex((stack) => stack.id === bookId);
-    if (idx < 0 || books[idx]!.qty < qty) return null;
-
-    const nextQty = books[idx]!.qty - qty;
-    const next =
-      nextQty <= 0
-        ? books.filter((_, i) => i !== idx)
-        : books.map((stack, i) =>
-            i === idx ? { ...stack, qty: nextQty } : stack,
-          );
-
-    return getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.enchantBooks": next } },
-      { returnDocument: "after" },
+    return userFishing.removeEnchantBook(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      bookId,
+      qty,
     );
   }
 
@@ -1067,62 +820,27 @@ export class UserService {
     lootId: string,
     qty = 1,
   ): Promise<User | null> {
-    if (!Number.isInteger(qty) || qty < 1) {
-      throw new Error("qty must be a positive integer");
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const fish = [...(player.inventory.fish ?? [])];
-    const idx = fish.findIndex((stack) => stack.id === lootId);
-    if (idx < 0 || fish[idx]!.qty < qty) return null;
-
-    const nextQty = fish[idx]!.qty - qty;
-    const next =
-      nextQty <= 0
-        ? fish.filter((_, i) => i !== idx)
-        : fish.map((stack, i) =>
-            i === idx ? { ...stack, qty: nextQty } : stack,
-          );
-
-    return getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.fish": next } },
-      { returnDocument: "after" },
+    return userFishing.removeFishLoot(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      lootId,
+      qty,
     );
   }
 
-  /** Clears all fishing loot stacks and returns what was removed. */
-  /**
-   * Adds fishing XP and returns the updated total.
-   */
+  /** Adds fishing XP and returns the updated total. */
   async addFishingXp(
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
   ): Promise<{ gained: number; total: number; user: User }> {
-    if (!Number.isInteger(amount) || amount < 1) {
-      throw new Error("amount must be a positive integer");
-    }
-
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $inc: { fishingXp: amount } },
-      { returnDocument: "after" },
+    return userFishing.addFishingXp(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      amount,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to addFishingXp for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return {
-      gained: amount,
-      total: user.fishingXp ?? amount,
-      user,
-    };
   }
 
   /**
@@ -1134,20 +852,11 @@ export class UserService {
     whatsappId: string,
     amount: number,
   ): Promise<User | null> {
-    if (!Number.isInteger(amount) || amount < 1) {
-      throw new Error("amount must be a positive integer");
-    }
-
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    return getUserCollection().findOneAndUpdate(
-      {
-        whatsappId,
-        groupWhatsappId,
-        fishingXp: { $gte: amount },
-      },
-      { $inc: { fishingXp: -amount } },
-      { returnDocument: "after" },
+    return userFishing.spendFishingXp(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      amount,
     );
   }
 
@@ -1155,20 +864,10 @@ export class UserService {
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<{ removed: { id: string; qty: number }[]; user: User }> {
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const removed = [...(player.inventory.fish ?? [])];
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.fish": [] } },
-      { returnDocument: "after" },
+    return userFishing.clearFishLoot(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
     );
-
-    if (!user) {
-      throw new Error(
-        `Failed to clearFishLoot for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-    return { removed, user };
   }
 }

@@ -1,8 +1,7 @@
 import type { proto, WAMessage } from "baileys";
-import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { isGroupJid } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 import {
   createAndSendStickerFromMessage,
   getImageMessage,
@@ -26,14 +25,20 @@ const ASK_MEDIA = [
 ].join("\n");
 
 export interface StickerCommandDeps {
-  sendText: typeof sendMessageToGroup;
+  sendText: (jid: string, text: string) => Promise<unknown>;
   createSticker: typeof createAndSendStickerFromMessage;
   createQuote: typeof createAndSendQuote;
   setPending: typeof setStickerPending;
 }
 
+/** Lazy: send-message reaches the WhatsApp client → command registry. */
+async function defaultSendText(jid: string, text: string): Promise<unknown> {
+  const { sendMessageToGroup } = await import("../../core/whatsapp/send-message");
+  return sendMessageToGroup(jid, text);
+}
+
 const defaultDeps: StickerCommandDeps = {
-  sendText: sendMessageToGroup,
+  sendText: defaultSendText,
   createSticker: createAndSendStickerFromMessage,
   createQuote: createAndSendQuote,
   setPending: setStickerPending,
@@ -51,11 +56,13 @@ export class StickerCommand implements CommandHandler {
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await this.deps.sendText(
+    if (
+      !(await requireGroup(
         groupSender,
-        "Este comando solo funciona en un grupo.\n`/sticker` — convertir imagen/video en sticker",
-      );
+        "`/sticker` — convertir imagen/video en sticker",
+        this.deps.sendText,
+      ))
+    ) {
       return;
     }
 

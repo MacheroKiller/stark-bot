@@ -1,6 +1,13 @@
+import { existsSync } from "fs";
+import { readFile } from "fs/promises";
+import { dirname, join, resolve } from "path";
+import { Readable } from "stream";
+import { fileURLToPath } from "url";
+import { spawn } from "child_process";
 import {
   AudioPlayerStatus,
   CallStatus,
+  StreamType,
   createAudioPlayer,
   createAudioResource,
   createCallManager,
@@ -19,12 +26,111 @@ const HANGUP_AFTER_SPEECH_MS = 1_200;
 
 const DEFAULT_INVOKE_SPEECH = "va jugar o que perro triple hijueputa";
 
+/** Repo `assets/audio/` — resolved from this file so cwd / Docker WORKDIR quirks don't matter. */
+const AUDIO_DIR = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../assets/audio",
+);
+
+/** Source clip (ogg). */
+export const INVOKE_AUDIO_PATH = join(AUDIO_DIR, "bot.ogg");
+/** Pre-baked s16le mono 16 kHz — preferred on servers (no FFmpeg at answer time). */
+export const INVOKE_PCM_PATH = join(AUDIO_DIR, "bot.s16le");
+
 let manager: CallManager | null = null;
 
-function ensureFfmpegPath(): void {
-  if (typeof ffmpegPath === "string" && ffmpegPath.length > 0) {
-    process.env.FFMPEG_PATH = ffmpegPath;
-  }
+/** Cached s16le mono 16 kHz PCM for the invoke clip. */
+let invokePcm: Buffer | null = null;
+let invokePcmPromise: Promise<Buffer> | null = null;
+
+function ensureFfmpegPath(): string {
+  const path =
+    typeof ffmpegPath === "string" && ffmpegPath.length > 0
+      ? ffmpegPath
+      : "ffmpeg";
+  process.env.FFMPEG_PATH = path;
+  return path;
+}
+
+async function decodeOggToPcm(audioPath: string): Promise<Buffer> {
+  const ff = ensureFfmpegPath();
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolveDone, reject) => {
+    const child = spawn(
+      ff,
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        audioPath,
+        "-f",
+        "s16le",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        "pipe:1",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let stderr = "";
+    child.stdout.on("data", (c: Buffer) => chunks.push(c));
+    child.stderr.on("data", (c: Buffer) => {
+      stderr += c.toString();
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolveDone();
+        return;
+      }
+      reject(
+        new Error(
+          `FFmpeg decode failed (exit ${code}): ${stderr.slice(-400)}`,
+        ),
+      );
+    });
+  });
+  return Buffer.concat(chunks);
+}
+
+/**
+ * Loads invoke PCM once: prefers `bot.s16le`, else decodes `bot.ogg`.
+ * Safe to call while ringing so answer → play stays fast.
+ */
+export function preloadInvokeAudio(): Promise<Buffer> {
+  if (invokePcm) return Promise.resolve(invokePcm);
+  if (invokePcmPromise) return invokePcmPromise;
+
+  invokePcmPromise = (async () => {
+    if (existsSync(INVOKE_PCM_PATH)) {
+      invokePcm = await readFile(INVOKE_PCM_PATH);
+      logger.info("[voip] Invoke PCM loaded from disk", {
+        bytes: invokePcm.length,
+        path: INVOKE_PCM_PATH,
+      });
+      return invokePcm;
+    }
+
+    if (!existsSync(INVOKE_AUDIO_PATH)) {
+      throw new Error(
+        `Invoke audio missing. Expected ${INVOKE_PCM_PATH} or ${INVOKE_AUDIO_PATH}`,
+      );
+    }
+
+    invokePcm = await decodeOggToPcm(INVOKE_AUDIO_PATH);
+    logger.info("[voip] Invoke audio decoded from ogg", {
+      bytes: invokePcm.length,
+      path: INVOKE_AUDIO_PATH,
+    });
+    return invokePcm;
+  })().catch((error) => {
+    invokePcmPromise = null;
+    throw error;
+  });
+
+  return invokePcmPromise;
 }
 
 /**
@@ -37,6 +143,9 @@ export function bindCallManager(sock: WASocket): void {
   manager = createCallManager(sock);
   manager.on("error", (error: unknown) => {
     logger.error("[voip] Call manager error", { error });
+  });
+  void preloadInvokeAudio().catch((error: unknown) => {
+    logger.warn("[voip] Invoke audio preload failed", { error });
   });
   logger.info("[voip] Call manager bound to socket");
 }
@@ -60,26 +169,25 @@ function getManager(): CallManager {
   return manager;
 }
 
-async function speakOnCall(call: Call, text: string): Promise<void> {
-  ensureFfmpegPath();
-  const { wavPath, cleanup } = await synthesizeSpeechWav(text);
+async function playRawPcmOnCall(call: Call, pcm: Buffer): Promise<void> {
   const player = createAudioPlayer({
     behaviors: { noSubscriber: "play" },
   });
 
   try {
     call.subscribe(player);
-    const resource = createAudioResource(wavPath);
-    player.play(resource);
+    player.play(
+      createAudioResource(Readable.from(pcm), { inputType: StreamType.Raw }),
+    );
 
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolveDone, reject) => {
       const onIdle = (
         _from: { status: string },
         to: { status: string },
       ) => {
         if (to.status === AudioPlayerStatus.Idle) {
           cleanupListeners();
-          resolve();
+          resolveDone();
         }
       };
       const onError = (error: unknown) => {
@@ -93,30 +201,113 @@ async function speakOnCall(call: Call, text: string): Promise<void> {
       player.on("stateChange", onIdle);
       player.on("error", onError);
 
-      // Safety if idle never fires.
       setTimeout(() => {
         cleanupListeners();
-        resolve();
-      }, 30_000);
+        resolveDone();
+      }, 60_000);
     });
 
     await new Promise((r) => setTimeout(r, HANGUP_AFTER_SPEECH_MS));
   } finally {
     player.stop();
+  }
+}
+
+async function playFileOnCall(call: Call, filePath: string): Promise<void> {
+  ensureFfmpegPath();
+  const player = createAudioPlayer({
+    behaviors: { noSubscriber: "play" },
+  });
+
+  try {
+    call.subscribe(player);
+    player.play(createAudioResource(filePath));
+
+    await new Promise<void>((resolveDone, reject) => {
+      const onIdle = (
+        _from: { status: string },
+        to: { status: string },
+      ) => {
+        if (to.status === AudioPlayerStatus.Idle) {
+          cleanupListeners();
+          resolveDone();
+        }
+      };
+      const onError = (error: unknown) => {
+        cleanupListeners();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      };
+      const cleanupListeners = () => {
+        player.off("stateChange", onIdle);
+        player.off("error", onError);
+      };
+      player.on("stateChange", onIdle);
+      player.on("error", onError);
+
+      setTimeout(() => {
+        cleanupListeners();
+        resolveDone();
+      }, 60_000);
+    });
+
+    await new Promise((r) => setTimeout(r, HANGUP_AFTER_SPEECH_MS));
+  } finally {
+    player.stop();
+  }
+}
+
+async function speakOnCall(call: Call, text: string): Promise<void> {
+  if (process.platform !== "win32") {
+    throw new Error(
+      "TTS fallback only works on Windows; deploy assets/audio/bot.s16le (or bot.ogg)",
+    );
+  }
+  ensureFfmpegPath();
+  const { wavPath, cleanup } = await synthesizeSpeechWav(text);
+  try {
+    await playFileOnCall(call, wavPath);
+  } finally {
     await cleanup();
   }
 }
 
+/** Plays preloaded PCM, or falls back to file / Windows TTS. */
+async function playOnCall(
+  call: Call,
+  opts: { speakText: string; pcm?: Buffer | null },
+): Promise<void> {
+  if (opts.pcm && opts.pcm.length > 0) {
+    await playRawPcmOnCall(call, opts.pcm);
+    return;
+  }
+
+  // Last chance: read PCM / ogg from disk now (preload may have raced).
+  try {
+    const pcm = await preloadInvokeAudio();
+    await playRawPcmOnCall(call, pcm);
+    return;
+  } catch (error) {
+    logger.warn("[voip] Invoke audio unavailable; trying TTS", { error });
+  }
+
+  await speakOnCall(call, opts.speakText);
+}
+
 export type PlaceVoiceCallOptions = {
-  /** Spoken when the peer answers. Defaults to an invoke notice. */
+  /**
+   * @deprecated Ignored — invoke always uses bundled `assets/audio/bot.*`.
+   * Kept so call sites that still pass `audioPath` keep compiling.
+   */
+  audioPath?: string;
+  /** Spoken via TTS when bundled audio is missing (Windows only). */
   speakText?: string;
   /** Fired once the call reaches Active (answered). */
   onActive?: () => void | Promise<void>;
 };
 
 /**
- * Places a 1:1 voice call to `jid` (PN or LID). When answered, speaks
- * {@link PlaceVoiceCallOptions.speakText} and hangs up shortly after.
+ * Places a 1:1 voice call to `jid` (PN or LID). When answered, plays the
+ * bundled invoke clip and hangs up shortly after.
  * Rings until answered, declined, or {@link INVOKE_RING_TIMEOUT_MS}.
  */
 export async function placeVoiceCall(
@@ -125,6 +316,13 @@ export async function placeVoiceCall(
 ): Promise<Call> {
   const speakText = opts.speakText?.trim() || DEFAULT_INVOKE_SPEECH;
   const calls = getManager();
+
+  // Decode / load while ringing so Active → first frame is near-instant.
+  const pcmReady = preloadInvokeAudio().catch((error: unknown) => {
+    logger.warn("[voip] Invoke preload during ring failed", { error });
+    return null;
+  });
+
   const call = await calls.place(jid);
 
   call.on("stateChange", (from, to) => {
@@ -155,10 +353,15 @@ export async function placeVoiceCall(
     spoke = true;
     void (async () => {
       try {
-        await opts.onActive?.();
-        await speakOnCall(call, speakText);
+        // Notify the group in parallel — never block playback for WhatsApp send.
+        void Promise.resolve(opts.onActive?.()).catch((error: unknown) => {
+          logger.warn("[voip] onActive callback failed", { error });
+        });
+
+        const pcm = await pcmReady;
+        await playOnCall(call, { speakText, pcm });
       } catch (error) {
-        logger.error("[voip] Failed to speak on answered call", { error });
+        logger.error("[voip] Failed to play audio on answered call", { error });
       } finally {
         if (call.status !== CallStatus.Ended) {
           await call.hangup().catch((error: unknown) => {

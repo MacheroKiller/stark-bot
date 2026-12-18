@@ -14,10 +14,10 @@ import { CasinoBankService } from "../../database/services/CasinoBankService/cas
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { isGroupJid } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
+import { requireGroup } from "../shared/require-group";
 
 /** House capital injected on every `/casino enable` (full bank reset). */
 const CASINO_ENABLE_BANK = 100_000_000;
@@ -51,13 +51,7 @@ export class CasinoCommand implements CommandHandler {
     _userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!isGroupJid(groupSender)) {
-      await sendMessageToGroup(
-        groupSender,
-        "Este comando solo funciona en un grupo.\n" + USAGE,
-      );
-      return;
-    }
+    if (!(await requireGroup(groupSender, USAGE))) return;
 
     const parts = message
       .trim()
