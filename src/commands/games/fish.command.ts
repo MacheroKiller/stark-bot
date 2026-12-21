@@ -2,7 +2,9 @@ import type { proto } from "baileys";
 import {
   fishingCooldown,
   getRodById,
+  formatLootSellPrice,
   isEnchantBookLootId,
+  MEGALODON_ID,
   rollFishingCatch,
   rollFishingXp,
   type RodEnchantments,
@@ -113,10 +115,17 @@ export class FishCommand implements CommandHandler {
       );
     }
 
-    await sendMessageToGroup(
-      groupSender,
-      `🎣 @${removeLidSuffix(userSender)} pescó *${result.item.name}*. (+${xpGain} XP · total *${xpTotal}*)`,
-      [userSender],
-    );
+    const tag = `@${removeLidSuffix(userSender)}`;
+    const text =
+      result.item.id === MEGALODON_ID
+        ? [
+            "🦈🦈🦈 *¡¡¡TIBURÓN!!!* 🦈🦈🦈",
+            "",
+            `😱 ¡${tag} sacó un *MEGALODÓN* del fondo del mar!`,
+            `💰 Vale *${formatLootSellPrice(result.item.sellPrice)}*. ¡Qué bestia! 🔥`,
+            `(+${xpGain} XP · total *${xpTotal}*)`,
+          ].join("\n")
+        : `🎣 ${tag} pescó *${result.item.name}*. (+${xpGain} XP · total *${xpTotal}*)`;
+    await sendMessageToGroup(groupSender, text, [userSender]);
   }
 }

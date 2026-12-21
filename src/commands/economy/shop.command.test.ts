@@ -326,11 +326,11 @@ describe("ShopCommand", () => {
       removed: [{ id: "raw-cod", qty: 2 }],
       user: {},
     });
-    credit.mockResolvedValue({ balance: 70 });
+    credit.mockResolvedValue({ balance: 106 });
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop sell fish all", GROUP, SENDER);
 
     expect(clearFishLoot).toHaveBeenCalledWith(GROUP, SENDER);
-    expect(credit).toHaveBeenCalledWith(GROUP, SENDER, 70);
+    expect(credit).toHaveBeenCalledWith(GROUP, SENDER, 106);
   });
 });

@@ -126,3 +126,13 @@ describe("horse race engine", () => {
     expect(await generateRaceHorses(42)).toEqual(horses);
   });
 });
+
+describe("Ciro", () => {
+  test("cuando corre, lo hace con su orangután", () => {
+    let ciro;
+    for (let seed = 1; seed < 5_000 && !ciro; seed++) {
+      ciro = createHorses(seed, 4).find((horse) => horse.name === "Ciro");
+    }
+    expect(ciro?.emoji).toBe("🦧");
+  });
+});

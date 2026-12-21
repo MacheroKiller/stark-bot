@@ -4,6 +4,9 @@
 
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 
+/** The shark: rarest fish, announced loudly when caught. */
+export const MEGALODON_ID = "megalodon";
+
 export type FishingLootCategory = "fish" | "junk" | "treasure";
 
 export interface FishingLootItem {
@@ -15,35 +18,42 @@ export interface FishingLootItem {
   sellPrice: number;
 }
 
-/** Fish category (MC weights: cod 60, salmon 25, puffer 13, tropical 2). */
+/** Fish category (MC-like weights out of 100; the megalodon is 1 %). */
 const FISH_ITEMS: readonly FishingLootItem[] = [
   {
     id: "raw-cod",
     name: "Bacalao crudo",
     category: "fish",
-    weight: 60,
-    sellPrice: 35,
+    weight: 59,
+    sellPrice: 53,
   },
   {
     id: "raw-salmon",
     name: "Salmón crudo",
     category: "fish",
     weight: 25,
-    sellPrice: 60,
+    sellPrice: 90,
   },
   {
     id: "pufferfish",
     name: "Pez globo",
     category: "fish",
     weight: 13,
-    sellPrice: 110,
+    sellPrice: 165,
   },
   {
     id: "tropical-fish",
     name: "Pez tropical",
     category: "fish",
     weight: 2,
-    sellPrice: 160,
+    sellPrice: 240,
+  },
+  {
+    id: MEGALODON_ID,
+    name: "MEGALODÓN",
+    category: "fish",
+    weight: 1,
+    sellPrice: 5_000,
   },
 ];
 
@@ -112,63 +122,77 @@ const TREASURE_ITEMS: readonly FishingLootItem[] = [
     name: "Arco",
     category: "treasure",
     weight: 1,
-    sellPrice: 2_500,
+    sellPrice: 3_750,
   },
   {
     id: "book-luck-1",
     name: "Libro · Luck of the Sea I",
     category: "treasure",
     weight: 1,
-    sellPrice: 1_200,
+    sellPrice: 1_800,
   },
   {
     id: "book-luck-2",
     name: "Libro · Luck of the Sea II",
     category: "treasure",
     weight: 1,
-    sellPrice: 2_500,
+    sellPrice: 3_750,
   },
   {
     id: "book-lure-1",
     name: "Libro · Lure I",
     category: "treasure",
     weight: 1,
-    sellPrice: 1_000,
+    sellPrice: 1_500,
   },
   {
     id: "book-lure-2",
     name: "Libro · Lure II",
     category: "treasure",
     weight: 1,
-    sellPrice: 2_000,
+    sellPrice: 3_000,
   },
   {
     id: "treasure-rod",
     name: "Caña encantada",
     category: "treasure",
     weight: 1,
-    sellPrice: 3_000,
+    sellPrice: 4_500,
   },
   {
     id: "name-tag",
     name: "Etiqueta",
     category: "treasure",
     weight: 1,
-    sellPrice: 4_000,
+    sellPrice: 6_000,
   },
   {
     id: "nautilus-shell",
     name: "Caparazón de nautilo",
     category: "treasure",
     weight: 1,
-    sellPrice: 5_000,
+    sellPrice: 7_500,
   },
   {
     id: "saddle",
     name: "Silla de montar",
     category: "treasure",
     weight: 1,
-    sellPrice: 7_000,
+    sellPrice: 10_500,
+  },
+  {
+    id: "book-luck-3",
+    name: "Libro · Luck of the Sea III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 6_000,
+  },
+  {
+    id: "book-lure-3",
+    name: "Libro · Lure III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 5_250,
   },
 ];
 

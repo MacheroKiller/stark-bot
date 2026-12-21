@@ -4,8 +4,13 @@ import {
   fishingInventorySellValue,
   formatFishingInventory,
   formatLootSellPrice,
+  getLootById,
+  isEnchantBookLootId,
+  lootInCategory,
+  MEGALODON_ID,
   ownedFishingStacks,
 } from "./loot.catalog";
+import { getEnchantBookById } from "./enchant-books.catalog";
 
 describe("owned fishing stacks", () => {
   test("usa el índice del catálogo y omite lo que no tenés", () => {
@@ -40,10 +45,29 @@ describe("owned fishing stacks", () => {
       [{ id: "raw-salmon", qty: 2 }],
       [{ id: "book-luck-1", qty: 1 }],
     );
-    expect(fishingInventorySellValue(stacks)).toBe(120);
+    expect(fishingInventorySellValue(stacks)).toBe(180);
     const text = formatFishingInventory(stacks);
-    expect(text).toContain(`Salmón crudo · x2 · ${formatLootSellPrice(60)}`);
+    expect(text).toContain(`Salmón crudo · x2 · ${formatLootSellPrice(90)}`);
     expect(text).not.toContain(formatLootSellPrice(1_200));
     expect(text).toContain("Valor:");
+  });
+});
+
+describe("catálogo de pesca", () => {
+  test("el megalodón es el 1 % de los peces y vale 5.000", () => {
+    const fish = lootInCategory("fish");
+    const total = fish.reduce((sum, item) => sum + item.weight, 0);
+    const megalodon = getLootById(MEGALODON_ID)!;
+    expect(megalodon.category).toBe("fish");
+    expect(megalodon.sellPrice).toBe(5_000);
+    expect(megalodon.weight / total).toBeCloseTo(0.01);
+  });
+
+  test("los libros III salen como tesoro y se guardan como libros", () => {
+    for (const id of ["book-luck-3", "book-lure-3"]) {
+      expect(getLootById(id)?.category).toBe("treasure");
+      expect(isEnchantBookLootId(id)).toBe(true);
+      expect(getEnchantBookById(id)?.level).toBe(3);
+    }
   });
 });
