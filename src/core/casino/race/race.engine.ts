@@ -7,7 +7,8 @@ import type {
   SimulationRules,
 } from "./race.types";
 
-const NAMES = [
+/** Horse names; an entry with an emoji shows it instead of its lane's. */
+const NAMES: readonly (string | { name: string; emoji: string })[] = [
   "Relámpago",
   "Tormenta",
   "Fantasma",
@@ -24,6 +25,7 @@ const NAMES = [
   "Doña Milanga",
   "El Cometa",
   "Pura Espuma",
+  { name: "Ciro", emoji: "🦧" },
 ];
 const STYLES = [
   { color: "#f4b942", emoji: "⚡" },
@@ -33,6 +35,15 @@ const STYLES = [
   { color: "#bf9aff", emoji: "🌙" },
   { color: "#ff865f", emoji: "🔥" },
 ];
+
+function horseIdentity(
+  entry: (typeof NAMES)[number],
+  style: (typeof STYLES)[number],
+): { name: string; color: string; emoji: string } {
+  return typeof entry === "string"
+    ? { name: entry, ...style }
+    : { name: entry.name, color: style.color, emoji: entry.emoji };
+}
 
 /** Mulberry32: deterministic for a given 32-bit seed. */
 export function raceRandom(seed: number): () => number {
@@ -148,8 +159,10 @@ export function createHorses(
   const trait = () => 4 + Math.floor(random() * 5);
   const horses = Array.from({ length: count }, (_, index) => ({
     number: index + 1,
-    name: names.splice(Math.floor(random() * names.length), 1)[0]!,
-    ...STYLES[index]!,
+    ...horseIdentity(
+      names.splice(Math.floor(random() * names.length), 1)[0]!,
+      STYLES[index]!,
+    ),
     speed: trait(),
     stamina: trait(),
     acceleration: trait(),
