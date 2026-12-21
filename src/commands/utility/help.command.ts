@@ -15,7 +15,6 @@ import { GlobalCommandConfigService } from "../../database/services/GlobalComman
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { isOwner } from "../../shared/utils/owner/owner";
-import { handlers } from "../command.registry";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
@@ -29,6 +28,7 @@ export class HelpCommand implements CommandHandler {
     private readonly globalCommandConfigService: GlobalCommandConfigService = new GlobalCommandConfigService(),
     private readonly userService: UserService = new UserService(),
     private readonly sendButtons: typeof defaultSendButtons = defaultSendButtons,
+    private readonly commandHandlers?: readonly CommandHandler[],
   ) {}
 
   async execute(
@@ -44,6 +44,9 @@ export class HelpCommand implements CommandHandler {
     const requesterIsAdmin = requesterUser?.isAdmin ?? false;
 
     const globalConfigs = await this.globalCommandConfigService.findAll();
+    const handlers =
+      this.commandHandlers ??
+      (await import("../command.registry")).handlers;
     const { hiddenCommands, commandStatus } = collectCommandVisibility({
       isOwner: requesterIsOwner,
       group,

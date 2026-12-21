@@ -30,6 +30,7 @@ import { ResetCommand } from "./moderation/reset.command";
 import { UnmimicCommand } from "./moderation/unmimic.command";
 import { UnmuteCommand } from "./moderation/unmute.command";
 import { AnvilCommand } from "./games/anvil.command";
+import { BottleCommand } from "./games/bottle.command";
 import { FishCommand } from "./games/fish.command";
 import { InventoryCommand } from "./games/inventory.command";
 import { TradeCommand } from "./games/trade.command";
@@ -97,6 +98,7 @@ export const handlers: CommandHandler[] = [
   new AnvilCommand(),
   new InventoryCommand(),
   new TradeCommand(),
+  new BottleCommand(),
   new EnableBotCommand(),
   new DisableBotCommand(),
   new GroupsCommand(),

@@ -6,7 +6,6 @@ import type { MessageHistoryService } from "../../../../database/services/Messag
 import type { proto, WAMessage } from "baileys";
 import { handlePendingStickerImage } from "../../../../commands/media/sticker.service";
 import { handleBlackjackButtonPress } from "../../../../commands/casino/bj.buttons";
-import { announceMessageLeaderChange } from "../../../player/message-rank-leader";
 import { mimicMessage } from "../../../../shared/utils/text/mimic-message";
 import logger from "../../../../shared/utils/logger/logger";
 import { reactToMessage, sendMessageToGroup } from "../../send-message";
@@ -122,8 +121,6 @@ async function countMessage(
   if (isNewUser?.totalMessagesSent === 1) {
     logger.info(`Nuevo participante agregado: ${context.senderJid}`);
   }
-
-  await announceMessageLeaderChange(group.whatsappId);
 }
 
 function extractSummaryText(

@@ -30,6 +30,4 @@ export interface Group {
   mimickedJids?: string[];
   /** Last daily message-ranking payout (once per America/Bogota day). */
   lastRankRewardAt?: Date | null;
-  /** Current first place in the message ranking, used to announce changes. */
-  messageRankLeaderJid?: string | null;
 }
