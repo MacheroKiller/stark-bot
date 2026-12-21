@@ -101,6 +101,22 @@ export function MessageUpsertEvents(sock: WASocket) {
     }
   }
 
+  // Subject changes while online; offline ones are caught on connect.
+  sock.ev.on("groups.update", async (updates) => {
+    for (const update of updates) {
+      try {
+        const subject = update.subject?.trim();
+        if (!update.id || !subject) continue;
+        if (!isGroupAllowedInCurrentEnv(update.id)) continue;
+        if (await groupService.setName(update.id, subject)) {
+          logger.info(`Grupo renombrado: ${update.id}`);
+        }
+      } catch (error) {
+        logger.error("Error procesando groups.update", { error });
+      }
+    }
+  });
+
   sock.ev.on("groups.upsert", async (groups) => {
     for (const groupInfo of groups) {
       try {

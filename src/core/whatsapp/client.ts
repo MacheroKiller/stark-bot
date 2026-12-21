@@ -15,6 +15,7 @@ import { bindCallManager, unbindCallManager } from "./call-manager";
 import { registerConnectionEvents } from "./handlers/connection.handler";
 import { MessageUpsertEvents } from "./handlers/upsert.handler";
 import { defaultAdminSyncDeps, syncGroupAdmins } from "./admin-sync";
+import { syncStoredGroupNames } from "./group-name-sync";
 
 /**
  * Manages WhatsApp client session using Baileys and multi-file auth state.
@@ -124,7 +125,17 @@ export class WhatsAppClient {
       if (u.connection !== "open") return;
       this.reconnectAttempts = 0;
       // Fire-and-forget: never block or break the connection on a sync error.
-      syncGroupAdmins(defaultAdminSyncDeps(() => sock.groupFetchAllParticipating()))
+      // One fetch feeds both the admin and the group-name sync.
+      let fetched: ReturnType<typeof sock.groupFetchAllParticipating> | undefined;
+      const fetchGroups = () => (fetched ??= sock.groupFetchAllParticipating());
+      syncStoredGroupNames(fetchGroups)
+        .then((renamed) => {
+          if (renamed > 0) logger.info(`Nombres de grupos actualizados: ${renamed}`);
+        })
+        .catch((error) =>
+          logger.error("Error sincronizando nombres de grupos", { error }),
+        );
+      syncGroupAdmins(defaultAdminSyncDeps(fetchGroups))
         .then(({ synced, failed }) =>
           logger.info(
             `Admins sincronizados al conectar: ${synced} grupos (${failed} con error)`,

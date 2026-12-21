@@ -6,9 +6,12 @@ import {
   groupDetailButtons,
   groupListButtons,
   groupLookupErrorText,
+  parseGroupPage,
 } from "../../core/groups/group-lookup";
+import { syncGroupNames } from "../../core/groups/group-name-sync";
 import { sendButtons as defaultSendButtons } from "../../core/whatsapp/send-buttons";
 import type { NativeFlowButton } from "baileys";
+import type { Group } from "../../database/interfaces/group.interface";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { GroupSummaryConfigService } from "../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 import { isGroupJid } from "../../shared/utils/jid/jid";
@@ -16,11 +19,17 @@ import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 
-/** jid → participant count, for the groups the bot is currently in. */
-export type ParticipatingGroups = Map<string, number>;
+/** What WhatsApp reports now about a group the bot is in. */
+export interface ParticipatingGroup {
+  participants: number;
+  subject?: string;
+}
+
+/** jid → current data, for the groups the bot is currently in. */
+export type ParticipatingGroups = Map<string, ParticipatingGroup>;
 
 export interface GroupsCommandDeps {
-  groupService: Pick<GroupService, "findAll">;
+  groupService: Pick<GroupService, "findAll" | "setName">;
   isSummaryEnabled: (groupJid: string) => boolean;
   /** Undefined when WhatsApp can't be asked right now. */
   fetchParticipating: () => Promise<ParticipatingGroups | undefined>;
@@ -41,7 +50,10 @@ async function defaultFetchParticipating(): Promise<ParticipatingGroups | undefi
       ),
     ]);
     return new Map(
-      Object.values(all).map((meta) => [meta.id, meta.participants?.length ?? 0]),
+      Object.values(all).map((meta) => [
+        meta.id,
+        { participants: meta.participants?.length ?? 0, subject: meta.subject },
+      ]),
     );
   } catch (error) {
     logger.warn("/groups: could not fetch participating groups", { error });
@@ -55,8 +67,9 @@ async function defaultSend(jid: string, text: string): Promise<unknown> {
 }
 
 /**
- * `/groups [número|nombre|jid]` (owner, private chat only): every group the
- * bot knows, or the status and configuration of one of them.
+ * `/groups [número|nombre|jid|pag n]` (owner, private chat only): every group
+ * the bot knows, 5 per page, or the status and configuration of one of them.
+ * Stored names are refreshed from WhatsApp on every call.
  */
 export class GroupsCommand implements CommandHandler {
   command = Commands.GROUPS;
@@ -90,16 +103,18 @@ export class GroupsCommand implements CommandHandler {
     }
 
     const query = message.trim().slice(this.command.length).trim();
-    const [groups, participating] = await Promise.all([
+    const [stored, participating] = await Promise.all([
       this.deps.groupService.findAll(),
       this.deps.fetchParticipating(),
     ]);
+    const groups = await this.freshNames(stored, participating);
 
-    if (!query) {
+    const page = query ? parseGroupPage(query) : 1;
+    if (page !== undefined) {
       await this.reply(
         chatJid,
-        formatGroupList(groups, participating && new Set(participating.keys())),
-        groupListButtons(groups),
+        formatGroupList(groups, participating && new Set(participating.keys()), page),
+        groupListButtons(groups, page),
       );
       return;
     }
@@ -115,11 +130,31 @@ export class GroupsCommand implements CommandHandler {
       chatJid,
       formatGroupDetail(lookup.group, lookup.index, {
         inGroup: participating ? participating.has(jid) : undefined,
-        participants: participating?.get(jid),
+        participants: participating?.get(jid)?.participants,
         summaryEnabled: this.deps.isSummaryEnabled(jid),
       }),
       groupDetailButtons(lookup.group, lookup.index),
     );
+  }
+
+  /** Groups renamed in WhatsApp get their new name stored (best effort). */
+  private async freshNames(
+    groups: Group[],
+    participating: ParticipatingGroups | undefined,
+  ): Promise<Group[]> {
+    if (!participating) return groups;
+    try {
+      const subjects = new Map(
+        [...participating].map(([jid, info]) => [jid, info.subject]),
+      );
+      const result = await syncGroupNames(groups, subjects, (jid, name) =>
+        this.deps.groupService.setName(jid, name),
+      );
+      return result.groups;
+    } catch (error) {
+      logger.warn("/groups: could not refresh group names", { error });
+      return groups;
+    }
   }
 
   /** Text with buttons; plain text when there are none or they fail. */

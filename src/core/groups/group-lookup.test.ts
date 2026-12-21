@@ -11,6 +11,7 @@ import {
   groupLookupErrorText,
   normalizeGroupName,
   parseGroupConfigArgs,
+  parseGroupPage,
 } from "./group-lookup";
 
 const groups: Group[] = [
@@ -148,13 +149,38 @@ describe("buttons", () => {
     expect(ids).toEqual(["cmd:/approve 2", "cmd:/approve 4"]);
   });
 
-  test("lista: como mucho 10", () => {
+  test("lista: 5 grupos por página más anterior/siguiente", () => {
     const many: Group[] = Array.from({ length: 12 }, (_, i) => ({
       whatsappId: `${i}@g.us`,
       name: `G${i}`,
       status: "approved",
     }));
-    expect(groupListButtons(many)).toHaveLength(10);
+    const ids = (page: number) =>
+      groupListButtons(many, page).map((b) => ("id" in b ? b.id : ""));
+    expect(ids(1)).toHaveLength(6);
+    expect(ids(2)).toEqual([
+      "cmd:/groups 6",
+      "cmd:/groups 7",
+      "cmd:/groups 8",
+      "cmd:/groups 9",
+      "cmd:/groups 10",
+      "cmd:/groups",
+      "cmd:/groups pag 3",
+    ]);
+  });
+
+  test("página: pag, página, p y fuera de rango", () => {
+    expect(parseGroupPage("pag 2")).toBe(2);
+    expect(parseGroupPage("Página 3")).toBe(3);
+    expect(parseGroupPage("p2")).toBe(2);
+    expect(parseGroupPage("2")).toBeUndefined();
+    expect(parseGroupPage("pag 0")).toBeUndefined();
+    expect(parseGroupPage("papas")).toBeUndefined();
+  });
+
+  test("el botón Lista del detalle vuelve a la página del grupo", () => {
+    const ids = groupDetailButtons(groups[0]!, 7).map((b) => ("id" in b ? b.id : ""));
+    expect(ids.at(-1)).toBe("cmd:/groups pag 2");
   });
 
   test("detalle: rechazado se puede aprobar; con bot apagado no hay botón de casino", () => {

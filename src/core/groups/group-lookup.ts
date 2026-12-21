@@ -105,28 +105,74 @@ export function isBotEnabled(group: Pick<Group, "botEnabled"> | null | undefined
   return group?.botEnabled !== false;
 }
 
+/** Groups per `/groups` page: one button each, plus Anterior / Siguiente. */
+export const GROUPS_PAGE_SIZE = 5;
+
+export function groupPageCount(total: number): number {
+  return Math.max(1, Math.ceil(total / GROUPS_PAGE_SIZE));
+}
+
+/** Page (1-based) that holds the group numbered `index` in `/groups`. */
+export function pageOfGroup(index: number): number {
+  return Math.max(1, Math.ceil(index / GROUPS_PAGE_SIZE));
+}
+
+/** `/groups` command that opens a page (`/groups` for the first one). */
+export function groupPageCommand(page: number): string {
+  return page <= 1 ? "/groups" : `/groups pag ${page}`;
+}
+
+/**
+ * `pag 2`, `página 2`, `page 2`, `p2` → 2. Undefined for anything else, so
+ * `/groups 2` still opens group number 2.
+ */
+export function parseGroupPage(query: string): number | undefined {
+  const match = /^(?:p|pag|pág|pagina|página|page)\.?\s*(\d+)$/i.exec(query.trim());
+  if (!match) return undefined;
+  const page = Number(match[1]);
+  return page >= 1 ? page : undefined;
+}
+
+function clampPage(page: number, total: number): number {
+  return Math.min(Math.max(1, Math.floor(page) || 1), groupPageCount(total));
+}
+
 export function formatGroupList(
   groups: readonly Group[],
   participating?: ReadonlySet<string>,
+  page = 1,
 ): string {
   if (groups.length === 0) return "No hay grupos registrados.";
 
-  const lines = groups.map((group, i) => {
-    const tags = [GROUP_STATUS_LABELS[group.status]];
-    if (!isBotEnabled(group)) tags.push("💤 bot apagado");
-    if (participating && !participating.has(group.whatsappId)) {
-      tags.push("🚪 el bot ya no está");
-    }
-    return `${i + 1}. *${group.name}* · ${tags.join(" · ")}`;
-  });
+  const pages = groupPageCount(groups.length);
+  const current = clampPage(page, groups.length);
+  const start = (current - 1) * GROUPS_PAGE_SIZE;
+
+  const lines = groups
+    .slice(start, start + GROUPS_PAGE_SIZE)
+    .map((group, i) => {
+      const tags = [GROUP_STATUS_LABELS[group.status]];
+      if (!isBotEnabled(group)) tags.push("💤 bot apagado");
+      if (participating && !participating.has(group.whatsappId)) {
+        tags.push("🚪 el bot ya no está");
+      }
+      return `${start + i + 1}. *${group.name}* · ${tags.join(" · ")}`;
+    });
+
+  const footer = ["Detalle: `/groups <número|nombre>`"];
+  if (pages > 1) footer.push("Otra página: `/groups pag <n>`");
+  footer.push(
+    "Aprobar/rechazar: `/approve <número|nombre>` · `/reject <número|nombre>`",
+  );
 
   return [
-    `👥 *Grupos (${groups.length})*`,
+    pages > 1
+      ? `👥 *Grupos (${groups.length})* · página ${current}/${pages}`
+      : `👥 *Grupos (${groups.length})*`,
     "",
     ...lines,
     "",
-    "Detalle: `/groups <número|nombre>`",
-    "Aprobar/rechazar: `/approve <número|nombre>` · `/reject <número|nombre>`",
+    ...footer,
   ].join("\n");
 }
 
@@ -285,13 +331,30 @@ export function pendingGroupButtons(
     );
 }
 
-/** `/groups` list: one button per group (first 10) that opens its detail. */
+/**
+ * `/groups` list: one button per group on the page that opens its detail,
+ * then ⬅️ Anterior / Siguiente ➡️ when there are more pages.
+ */
 export function groupListButtons(
   groups: readonly Pick<Group, "name">[],
+  page = 1,
 ): NativeFlowButton[] {
-  return groups
-    .slice(0, MAX_QUICK_REPLIES)
-    .map((group, i) => commandButton(`${i + 1}. ${group.name}`, `/groups ${i + 1}`));
+  const current = clampPage(page, groups.length);
+  const start = (current - 1) * GROUPS_PAGE_SIZE;
+
+  const buttons = groups
+    .slice(start, start + GROUPS_PAGE_SIZE)
+    .map((group, i) =>
+      commandButton(`${start + i + 1}. ${group.name}`, `/groups ${start + i + 1}`),
+    );
+
+  if (current > 1) {
+    buttons.push(commandButton("⬅️ Anterior", groupPageCommand(current - 1)));
+  }
+  if (current < groupPageCount(groups.length)) {
+    buttons.push(commandButton("Siguiente ➡️", groupPageCommand(current + 1)));
+  }
+  return buttons;
 }
 
 /**
@@ -331,6 +394,6 @@ export function groupDetailButtons(
     }
   }
 
-  buttons.push(commandButton("📋 Lista", "/groups"));
+  buttons.push(commandButton("📋 Lista", groupPageCommand(pageOfGroup(index))));
   return buttons;
 }
