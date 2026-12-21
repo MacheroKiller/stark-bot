@@ -5,6 +5,7 @@ import {
   invokeCallEndText,
 } from "../../core/whatsapp/invoke-call-end";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import { includesSelf, type SelfIds } from "../../core/whatsapp/self-jid";
 import logger from "../../shared/utils/logger/logger";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
@@ -20,11 +21,24 @@ const USAGE = [
   "Solo admins / owner.",
 ].join("\n");
 
+async function defaultSelfIds(): Promise<SelfIds | undefined> {
+  try {
+    const { whatsappClient } = await import("../../core/whatsapp/client");
+    return whatsappClient.getSocket().user ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export class InvokeCommand implements CommandHandler {
   command = Commands.INVOKE;
   description = "Llamar por voz a un usuario (admin/owner)";
   requiresAdmin = true;
   locked = true;
+
+  constructor(
+    private readonly selfIds: () => Promise<SelfIds | undefined> = defaultSelfIds,
+  ) {}
 
   async execute(
     message: string,
@@ -43,6 +57,12 @@ export class InvokeCommand implements CommandHandler {
 
     if (!targetJid) {
       await sendMessageToGroup(chatJid, USAGE);
+      return;
+    }
+
+    // Mentioning the bot would make it call itself.
+    if (includesSelf([targetJid], await this.selfIds())) {
+      await sendMessageToGroup(chatJid, "🤖 No me puedo llamar a mí mismo.");
       return;
     }
 
