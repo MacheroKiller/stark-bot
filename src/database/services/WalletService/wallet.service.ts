@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import type { Wallet } from "../../interfaces/wallet.interface";
 import { getWalletCollection } from "../../models/wallet.model";
 
@@ -43,6 +44,7 @@ export class WalletService {
   async findOrCreate(
     groupWhatsappId: string,
     whatsappId: string,
+    session?: ClientSession,
   ): Promise<Wallet> {
     const now = new Date();
     const wallet = await getWalletCollection().findOneAndUpdate(
@@ -56,7 +58,7 @@ export class WalletService {
         },
         $set: { updatedAt: now },
       },
-      { upsert: true, returnDocument: "after" },
+      { upsert: true, returnDocument: "after", ...(session ? { session } : {}) },
     );
 
     if (!wallet) {
@@ -263,10 +265,11 @@ export class WalletService {
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
+    session?: ClientSession,
   ): Promise<Wallet> {
     assertPositiveAmount(amount);
 
-    await this.findOrCreate(groupWhatsappId, whatsappId);
+    await this.findOrCreate(groupWhatsappId, whatsappId, session);
 
     const wallet = await getWalletCollection().findOneAndUpdate(
       { groupWhatsappId, whatsappId },
@@ -274,7 +277,7 @@ export class WalletService {
         $inc: { balance: amount },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", ...(session ? { session } : {}) },
     );
 
     if (!wallet) {
@@ -320,10 +323,11 @@ export class WalletService {
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
+    session?: ClientSession,
   ): Promise<Wallet | null> {
     assertPositiveAmount(amount);
 
-    await this.findOrCreate(groupWhatsappId, whatsappId);
+    await this.findOrCreate(groupWhatsappId, whatsappId, session);
 
     return getWalletCollection().findOneAndUpdate(
       {
@@ -335,7 +339,7 @@ export class WalletService {
         $inc: { balance: -amount },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", ...(session ? { session } : {}) },
     );
   }
 }
