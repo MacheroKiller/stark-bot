@@ -25,7 +25,7 @@ const fakeUsers = { findUser } as unknown as UserService;
 const fakeConfigs = { findAll } as unknown as GlobalCommandConfigService;
 
 function command() {
-  return new HelpCommand(fakeGroups, fakeConfigs, fakeUsers, sendButtons);
+  return new HelpCommand(fakeGroups, fakeConfigs, fakeUsers, sendButtons, []);
 }
 
 describe("HelpCommand", () => {
