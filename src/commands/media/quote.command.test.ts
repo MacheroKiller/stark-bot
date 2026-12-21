@@ -4,7 +4,10 @@ import {
   QUOTE_HELP_TEXT,
   QUOTE_NO_REPLY_TEXT,
 } from "../../core/quote/quote.options";
-import type { StickerCommandDeps } from "./sticker.command";
+import {
+  STICKER_FAILED_TEXT,
+  type StickerCommandDeps,
+} from "./sticker.command";
 
 // /sticker's media pipeline is mocked: only the routing is under test here.
 // (Pure helpers re-implemented to keep the real module, and the WhatsApp
@@ -20,6 +23,7 @@ mock.module("./sticker.service", () => ({
     return { key: { id: ctx.stanzaId }, message: q };
   },
   createAndSendStickerFromMessage,
+  createAndSendStickerFromSocialUrl: mock(async () => true),
   handlePendingStickerImage: mock(async () => false),
 }));
 
@@ -103,6 +107,7 @@ describe("StickerCommand compatibility", () => {
     const deps = {
       sendText: mock(async () => {}),
       createSticker: mock(async () => true),
+      createSocialSticker: mock(async () => true),
       createQuote: mock(async () => "sent"),
       setPending: mock(() => {}),
     };
@@ -143,6 +148,76 @@ describe("StickerCommand compatibility", () => {
     const arg = (deps.createQuote.mock.calls[0] as unknown as [Record<string, any>])[0];
     expect(arg.options).toMatchObject({ theme: "dark", output: "sticker", anonymous: false });
     expect(deps.createSticker).not.toHaveBeenCalled();
+    expect(deps.createSocialSticker).not.toHaveBeenCalled();
+    expect(deps.setPending).not.toHaveBeenCalled();
+  });
+
+  test("reply to an Instagram/Facebook/YouTube/TikTok link → social sticker, not quote", async () => {
+    const cases = [
+      ["miren https://www.instagram.com/reel/abc123/", "www.instagram.com", "instagram.com/reel/abc123"],
+      ["https://youtu.be/abc123xyz01", "youtu.be", "youtu.be/abc123xyz01"],
+      ["https://www.tiktok.com/@user/video/123", "www.tiktok.com", "tiktok.com/@user/video/123"],
+    ] as const;
+    for (const [text, host, fragment] of cases) {
+      const { deps, cmd } = stickerDeps();
+      await cmd.execute("/sticker", GROUP, USER, textReply(text));
+      expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
+      const arg = (deps.createSocialSticker.mock.calls[0] as unknown as [
+        Record<string, any>,
+      ])[0];
+      expect(arg.host).toBe(host);
+      expect(arg.url).toContain(fragment);
+      expect(deps.createQuote).not.toHaveBeenCalled();
+      expect(deps.createSticker).not.toHaveBeenCalled();
+    }
+  });
+
+  test("failed social download does not fall back to a quote sticker", async () => {
+    const { deps, cmd } = stickerDeps();
+    deps.createSocialSticker.mockResolvedValue(false);
+    await cmd.execute(
+      "/sticker",
+      GROUP,
+      USER,
+      textReply("https://fb.watch/abcd/"),
+    );
+    expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
+    expect(deps.createQuote).not.toHaveBeenCalled();
+  });
+
+  test("unexpected sticker failure tells the chat", async () => {
+    const { deps, cmd } = stickerDeps();
+    deps.createSocialSticker.mockRejectedValue(new Error("boom"));
+    await cmd.execute(
+      "/sticker",
+      GROUP,
+      USER,
+      textReply("https://www.instagram.com/reel/abc123/"),
+    );
+    expect(deps.sendText).toHaveBeenCalledWith(GROUP, STICKER_FAILED_TEXT);
+    expect(deps.createQuote).not.toHaveBeenCalled();
+  });
+
+  test("/sticker with a link in the same message → social sticker", async () => {
+    const { deps, cmd } = stickerDeps();
+    await cmd.execute(
+      "/sticker https://www.youtube.com/shorts/abc123/",
+      GROUP,
+      USER,
+      {
+        key: { remoteJid: GROUP, id: "1" },
+        message: {
+          conversation: "/sticker https://www.youtube.com/shorts/abc123/",
+        },
+      },
+    );
+    expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
+    const arg = (deps.createSocialSticker.mock.calls[0] as unknown as [
+      Record<string, any>,
+    ])[0];
+    expect(arg.host).toBe("www.youtube.com");
+    expect(arg.url).toContain("youtube.com/shorts/abc123");
+    expect(deps.createQuote).not.toHaveBeenCalled();
     expect(deps.setPending).not.toHaveBeenCalled();
   });
 

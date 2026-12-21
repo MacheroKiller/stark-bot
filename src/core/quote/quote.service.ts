@@ -130,6 +130,7 @@ export async function createAndSendQuote(opts: {
     return "sent";
   } catch (error) {
     logger.error("[quote] Send failed", { chatJid, error });
+    await deps.sendText(chatJid, QUOTE_RENDER_ERROR_TEXT, msg);
     return "send-error";
   }
 }

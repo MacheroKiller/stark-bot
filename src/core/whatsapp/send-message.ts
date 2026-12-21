@@ -187,7 +187,7 @@ export async function sendStickerToGroup(
 
   if (!whatsappId || !sticker?.length) {
     logger.error("❌ Invalid whatsappId or sticker buffer");
-    return;
+    throw new Error("Invalid whatsappId or sticker buffer");
   }
 
   try {
