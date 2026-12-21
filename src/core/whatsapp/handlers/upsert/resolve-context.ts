@@ -15,6 +15,7 @@ import {
   preferStableUserJid,
 } from "../../../../shared/utils/jid/jid";
 import logger from "../../../../shared/utils/logger/logger";
+import { rememberOwnerAliases } from "../../../../shared/utils/owner/owner";
 import { pressedCommandFromMessage } from "../../buttons";
 
 export type ResolvedMessage = {
@@ -100,6 +101,10 @@ async function stabilizeSenderIdentity(
     const mapped = await tryMapLidToPhone(preferred);
     if (mapped) preferred = mapped;
   }
+
+  // Owners may be configured by LID or phone: keep recognizing them after
+  // the sender is switched to the phone JID below.
+  rememberOwnerAliases([primary, alt, preferred]);
 
   const aliases = [primary, alt].filter(
     (j): j is string => Boolean(j) && j !== preferred,

@@ -126,6 +126,15 @@ export class GroupService {
     );
   }
 
+  /** Stores the group's current WhatsApp subject. True when it changed. */
+  async setName(whatsappId: string, name: string): Promise<boolean> {
+    const result = await getGroupCollection().updateOne(
+      { whatsappId, name: { $ne: name } },
+      { $set: { name } },
+    );
+    return result.modifiedCount > 0;
+  }
+
   async setBotEnabled(whatsappId: string, enabled: boolean) {
     return getGroupCollection().findOneAndUpdate(
       { whatsappId },

@@ -1,5 +1,5 @@
 /** Per-fisher cooldown (ms). */
-export const FISHING_COOLDOWN_MS = 15_000;
+export const FISHING_COOLDOWN_MS = 75_000;
 
 function cooldownKey(groupJid: string, userJid: string): string {
   return `${groupJid}\0${userJid}`;

@@ -15,7 +15,10 @@ export function resolveIdTarget(
 }
 
 export interface UserInfo {
+  /** Phone JID when known (the one to copy into OWNER_WHATSAPP_IDS). */
   jid: string;
+  /** The LID the user was mentioned by, when it maps to `jid`. */
+  lid?: string;
   groupName: string;
   isOwner: boolean;
   user: User | null;
@@ -42,6 +45,7 @@ export function formatUserInfo(info: UserInfo): string {
   ];
   if (server === "s.whatsapp.net") lines.push(`Número: +${userPart}`);
   if (server === "lid") lines.push("Número: oculto (LID)");
+  if (info.lid && info.lid !== info.jid) lines.push(`LID: ${info.lid}`);
 
   lines.push(`Rol: ${roleLabel(info)}`);
 

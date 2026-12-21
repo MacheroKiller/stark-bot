@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { getOwnerJids, isOwner } from "./owner";
+import {
+  clearOwnerAliases,
+  getOwnerJids,
+  isOwner,
+  rememberOwnerAliases,
+} from "./owner";
 
 const ORIGINAL_ENV = process.env.OWNER_WHATSAPP_IDS;
 
@@ -62,5 +67,47 @@ describe("isOwner", () => {
   test("false si la variable de entorno no está seteada", () => {
     delete process.env.OWNER_WHATSAPP_IDS;
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(false);
+  });
+});
+
+describe("isOwner con LID y alias", () => {
+  beforeEach(() => {
+    clearOwnerAliases();
+    process.env.OWNER_WHATSAPP_IDS = "100000000000001@lid";
+  });
+
+  afterEach(() => {
+    clearOwnerAliases();
+    process.env.OWNER_WHATSAPP_IDS = ORIGINAL_ENV;
+  });
+
+  test("ignora el sufijo de dispositivo y mayúsculas", () => {
+    expect(isOwner("100000000000001:7@LID")).toBe(true);
+  });
+
+  test("el número no es owner hasta verlo junto al LID configurado", () => {
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(false);
+
+    rememberOwnerAliases([
+      "100000000000001@lid",
+      undefined,
+      "573001111111@s.whatsapp.net",
+    ]);
+
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
+  });
+
+  test("no recuerda alias de quien no es owner", () => {
+    rememberOwnerAliases([
+      "100000000000009@lid",
+      "573009999999@s.whatsapp.net",
+    ]);
+
+    expect(isOwner("573009999999@s.whatsapp.net")).toBe(false);
+    expect(isOwner("100000000000009@lid")).toBe(false);
+  });
+
+  test("string vacío nunca es owner", () => {
+    expect(isOwner("")).toBe(false);
   });
 });
