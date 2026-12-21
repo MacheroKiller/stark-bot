@@ -203,10 +203,9 @@ export class RouletteMachine {
       const bets = rouletteBetBook.getBets(groupJid);
       const { text, mentions } = await this.settleRound(groupJid, number, bets);
 
-      const caption = [
-        `🎡 *Roulette* · *${number}* (${color})`,
-        text,
-      ].join("\n");
+      const caption = [`🎡 *Roulette* · *${number}* (${color})`, text].join(
+        "\n",
+      );
 
       await sendGifToGroup(groupJid, gif, caption, mentions);
       rouletteBetBook.clearBets(groupJid);
@@ -271,8 +270,7 @@ export class RouletteMachine {
         }
       }
 
-      const label =
-        bet.type === "straight" ? `straight ${result}` : bet.type;
+      const label = bet.type === "straight" ? `straight ${result}` : bet.type;
       winnerLines.push(
         perico
           ? `@${removeLidSuffix(bet.userJid)} WIN +${formatCopCurrency(creditedProfit)} (+50% Perico · ${label} · odds ${odds}:1 · stake ${formatCopCurrency(bet.amount)})`

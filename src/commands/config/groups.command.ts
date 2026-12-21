@@ -40,7 +40,9 @@ export interface GroupsCommandDeps {
 const FETCH_TIMEOUT_MS = 8_000;
 
 // Lazy: the WhatsApp client imports the command registry back.
-async function defaultFetchParticipating(): Promise<ParticipatingGroups | undefined> {
+async function defaultFetchParticipating(): Promise<
+  ParticipatingGroups | undefined
+> {
   try {
     const { whatsappClient } = await import("../../core/whatsapp/client");
     const all = await Promise.race([
@@ -62,7 +64,8 @@ async function defaultFetchParticipating(): Promise<ParticipatingGroups | undefi
 }
 
 async function defaultSend(jid: string, text: string): Promise<unknown> {
-  const { sendMessageToGroup } = await import("../../core/whatsapp/send-message");
+  const { sendMessageToGroup } =
+    await import("../../core/whatsapp/send-message");
   return sendMessageToGroup(jid, text);
 }
 
@@ -113,7 +116,11 @@ export class GroupsCommand implements CommandHandler {
     if (page !== undefined) {
       await this.reply(
         chatJid,
-        formatGroupList(groups, participating && new Set(participating.keys()), page),
+        formatGroupList(
+          groups,
+          participating && new Set(participating.keys()),
+          page,
+        ),
         groupListButtons(groups, page),
       );
       return;
@@ -165,7 +172,11 @@ export class GroupsCommand implements CommandHandler {
   ): Promise<void> {
     const sent =
       buttons.length > 0 &&
-      (await this.deps.sendButtons(chatJid, { body, buttons, fallback: false }));
+      (await this.deps.sendButtons(chatJid, {
+        body,
+        buttons,
+        fallback: false,
+      }));
     if (!sent) await this.deps.send(chatJid, body);
   }
 }

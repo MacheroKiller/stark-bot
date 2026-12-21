@@ -16,7 +16,11 @@ const EMPTY_GAME_LEDGERS = {
 } as const;
 
 function assertPositiveAmount(amount: number, label = "amount"): void {
-  if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (
+    !Number.isFinite(amount) ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  ) {
     throw new Error(`Invalid ${label}: ${amount}`);
   }
 }
@@ -41,7 +45,11 @@ export class CasinoBankService {
         },
         $set: { updatedAt: now },
       },
-      { upsert: true, returnDocument: "after", ...(session ? { session } : {}) },
+      {
+        upsert: true,
+        returnDocument: "after",
+        ...(session ? { session } : {}),
+      },
     );
 
     if (!bank) {

@@ -22,7 +22,9 @@ function suitGlyph(card: Card): string {
 }
 
 function suitColor(card: Card): string {
-  return card.suit === "hearts" || card.suit === "diamonds" ? "#c0392b" : "#1c1c1c";
+  return card.suit === "hearts" || card.suit === "diamonds"
+    ? "#c0392b"
+    : "#1c1c1c";
 }
 
 function cardSvg(

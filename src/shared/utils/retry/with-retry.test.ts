@@ -69,7 +69,9 @@ describe("withRetry", () => {
       if (calls < 3) throw { status: 429 };
       return "ok";
     });
-    const onRetry = mock((_attempt: number, _delay: number, _err: unknown) => {});
+    const onRetry = mock(
+      (_attempt: number, _delay: number, _err: unknown) => {},
+    );
 
     await withRetry(fn, {
       ...FAST,

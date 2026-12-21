@@ -237,9 +237,16 @@ describe("GroupService bot switch", () => {
   test("isBotEnabled: prendido salvo botEnabled === false", () => {
     const service = new GroupService();
     expect(service.isBotEnabled(null)).toBe(true);
-    expect(service.isBotEnabled({ whatsappId: "g", name: "G", status: "approved" })).toBe(true);
     expect(
-      service.isBotEnabled({ whatsappId: "g", name: "G", status: "approved", botEnabled: false }),
+      service.isBotEnabled({ whatsappId: "g", name: "G", status: "approved" }),
+    ).toBe(true);
+    expect(
+      service.isBotEnabled({
+        whatsappId: "g",
+        name: "G",
+        status: "approved",
+        botEnabled: false,
+      }),
     ).toBe(false);
   });
 });

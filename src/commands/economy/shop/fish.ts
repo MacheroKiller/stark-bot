@@ -151,9 +151,7 @@ export async function handleSellFishStack(
   }
 
   const credited =
-    payout > 0
-      ? await walletService.credit(groupJid, userJid, payout)
-      : null;
+    payout > 0 ? await walletService.credit(groupJid, userJid, payout) : null;
 
   await sendMessageToGroup(
     groupJid,
@@ -191,9 +189,7 @@ export async function handleSellFishAll(
   }
 
   const credited =
-    payout > 0
-      ? await walletService.credit(groupJid, userJid, payout)
-      : null;
+    payout > 0 ? await walletService.credit(groupJid, userJid, payout) : null;
 
   await sendMessageToGroup(
     groupJid,

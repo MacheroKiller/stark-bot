@@ -52,8 +52,9 @@ export class FindCommand implements CommandHandler {
       .map((user) => {
         const position = positions.get(user.whatsappId);
 
-        return `${position}. @${removeLidSuffix(user.whatsappId)} has ${user.totalMessagesSent ?? 0
-          } messages sent`;
+        return `${position}. @${removeLidSuffix(user.whatsappId)} has ${
+          user.totalMessagesSent ?? 0
+        } messages sent`;
       })
       .join("\n");
 

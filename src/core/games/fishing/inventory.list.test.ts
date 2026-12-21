@@ -9,8 +9,10 @@ import {
 
 describe("owned fishing stacks", () => {
   test("usa el índice del catálogo y omite lo que no tenés", () => {
-    const salmon = FISHING_LOOT.findIndex((item) => item.id === "raw-salmon") + 1;
-    const book = FISHING_LOOT.findIndex((item) => item.id === "book-luck-1") + 1;
+    const salmon =
+      FISHING_LOOT.findIndex((item) => item.id === "raw-salmon") + 1;
+    const book =
+      FISHING_LOOT.findIndex((item) => item.id === "book-luck-1") + 1;
 
     const stacks = ownedFishingStacks(
       [{ id: "raw-salmon", qty: 2 }],
@@ -19,7 +21,12 @@ describe("owned fishing stacks", () => {
 
     expect(stacks).toEqual([
       { index: salmon, id: "raw-salmon", name: "Salmón crudo", qty: 2 },
-      { index: book, id: "book-luck-1", name: "Libro · Luck of the Sea I", qty: 1 },
+      {
+        index: book,
+        id: "book-luck-1",
+        name: "Libro · Luck of the Sea I",
+        qty: 1,
+      },
     ]);
     expect(stacks[0]!.index).toBeGreaterThan(1);
   });

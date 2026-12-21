@@ -34,10 +34,7 @@ export type DownloadedSocialMedia = {
 };
 
 export type SocialDownloadErrorCode =
-  | "missing-binary"
-  | "failed"
-  | "too-large"
-  | "unsupported";
+  "missing-binary" | "failed" | "too-large" | "unsupported";
 
 export class SocialDownloadError extends Error {
   constructor(
@@ -119,9 +116,7 @@ export function buildYtDlpArgs(
     "bv*[height<=720]+ba/b[height<=720]/b",
     "--merge-output-format",
     "mp4",
-    ...(clipSeconds
-      ? ["--download-sections", `*0-${clipSeconds}`]
-      : []),
+    ...(clipSeconds ? ["--download-sections", `*0-${clipSeconds}`] : []),
     ...ffmpegLocationArgs(),
     ...extra,
     "-o",
@@ -162,7 +157,10 @@ export function sniffMediaKind(buffer: Buffer): SocialMediaKind | null {
   ) {
     return "image";
   }
-  if (buffer.length >= 6 && buffer.subarray(0, 3).toString("latin1") === "GIF") {
+  if (
+    buffer.length >= 6 &&
+    buffer.subarray(0, 3).toString("latin1") === "GIF"
+  ) {
     return "image";
   }
   if (
@@ -189,7 +187,9 @@ export function pickDownloadedFilename(names: string[]): string | null {
     if (SKIP_EXTS.has(ext)) return false;
     return IMAGE_EXTS.has(ext) || VIDEO_EXTS.has(ext) || ext === "";
   });
-  const video = media.find((name) => VIDEO_EXTS.has(extname(name).toLowerCase()));
+  const video = media.find((name) =>
+    VIDEO_EXTS.has(extname(name).toLowerCase()),
+  );
   if (video) return video;
   return media[0] ?? null;
 }

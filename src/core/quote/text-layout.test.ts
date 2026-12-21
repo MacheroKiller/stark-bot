@@ -18,7 +18,12 @@ describe("layoutText", () => {
 
   test("long text wraps on spaces", () => {
     const l = layout("uno dos tres cuatro cinco seis", 100);
-    expect(l.lines.map(lineText)).toEqual(["uno dos", "tres", "cuatro", "cinco seis"]);
+    expect(l.lines.map(lineText)).toEqual([
+      "uno dos",
+      "tres",
+      "cuatro",
+      "cinco seis",
+    ]);
     for (const line of l.lines) expect(line.width).toBeLessThanOrEqual(100);
   });
 
@@ -37,7 +42,11 @@ describe("layoutText", () => {
 
   test("extremely long words / URLs break by grapheme", () => {
     const l = layout("x".repeat(25), 100);
-    expect(l.lines.map(lineText)).toEqual(["x".repeat(10), "x".repeat(10), "x".repeat(5)]);
+    expect(l.lines.map(lineText)).toEqual([
+      "x".repeat(10),
+      "x".repeat(10),
+      "x".repeat(5),
+    ]);
   });
 
   test("emojis are never split across lines", () => {
@@ -46,19 +55,25 @@ describe("layoutText", () => {
     for (const line of l.lines) {
       expect(splitGraphemes(lineText(line)).every((g) => g === fam)).toBe(true);
     }
-    expect(l.lines.map((x) => splitGraphemes(lineText(x)).length)).toEqual([10, 2]);
+    expect(l.lines.map((x) => splitGraphemes(lineText(x)).length)).toEqual([
+      10, 2,
+    ]);
   });
 
   test("emoji graphemes get the emoji flag; text does not", () => {
     const l = layout("hola 😀");
     const pieces = l.lines[0]!.pieces;
     expect(pieces.find((p) => p.text === "😀")?.style.emoji).toBe(true);
-    expect(pieces.find((p) => p.text.startsWith("hola"))?.style.emoji).toBeFalsy();
+    expect(
+      pieces.find((p) => p.text.startsWith("hola"))?.style.emoji,
+    ).toBeFalsy();
   });
 
   test("styled runs stay attached when wrapping", () => {
     const l = layout("aaaa *bbbb* cccc", 100);
-    const styled = l.lines.flatMap((x) => x.pieces).find((p) => p.text === "bbbb");
+    const styled = l.lines
+      .flatMap((x) => x.pieces)
+      .find((p) => p.text === "bbbb");
     expect(styled?.style.bold).toBe(true);
   });
 

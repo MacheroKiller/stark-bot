@@ -64,14 +64,18 @@ describe("TradeCommand", () => {
     await command.execute("/trade accept", GROUP, A);
 
     expect(removeFishLoot).not.toHaveBeenCalled();
-    expect(sendMessageToGroup.mock.calls.at(-1)![1]).toContain("Falta la oferta");
+    expect(sendMessageToGroup.mock.calls.at(-1)![1]).toContain(
+      "Falta la oferta",
+    );
   });
 
   test("accept intercambia las dos ofertas", async () => {
-    findOrCreatePlayer.mockImplementation(async (_group: string, jid: string) => {
-      if (jid === A) return player([{ id: "raw-cod", qty: 5 }]);
-      return player([{ id: "raw-salmon", qty: 2 }]);
-    });
+    findOrCreatePlayer.mockImplementation(
+      async (_group: string, jid: string) => {
+        if (jid === A) return player([{ id: "raw-cod", qty: 5 }]);
+        return player([{ id: "raw-salmon", qty: 2 }]);
+      },
+    );
     removeFishLoot.mockResolvedValue({});
     addFishLoot.mockResolvedValue({});
 
@@ -96,12 +100,14 @@ describe("TradeCommand", () => {
   });
 
   test("si al aceptar ya no alcanza, devuelve lo tomado", async () => {
-    findOrCreatePlayer.mockImplementation(async (_group: string, jid: string) => {
-      if (jid === A) return player([{ id: "raw-cod", qty: 5 }]);
-      return player([{ id: "raw-salmon", qty: 2 }]);
-    });
-    removeFishLoot.mockImplementation(
-      async (_group: string, jid: string) => (jid === A ? {} : null),
+    findOrCreatePlayer.mockImplementation(
+      async (_group: string, jid: string) => {
+        if (jid === A) return player([{ id: "raw-cod", qty: 5 }]);
+        return player([{ id: "raw-salmon", qty: 2 }]);
+      },
+    );
+    removeFishLoot.mockImplementation(async (_group: string, jid: string) =>
+      jid === A ? {} : null,
     );
     addFishLoot.mockResolvedValue({});
 

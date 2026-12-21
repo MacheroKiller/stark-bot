@@ -21,7 +21,12 @@ function deps(over: Partial<QuoteExtractorDeps> = {}): QuoteExtractorDeps {
     botJids: () => [BOT, "999999999999999@lid"],
     botName: () => "Stark",
     lookupName: (jid) =>
-      ({ [AUTHOR]: "Carlos", [REQUESTER]: "Requester" } as Record<string, string>)[jid],
+      (
+        ({ [AUTHOR]: "Carlos", [REQUESTER]: "Requester" }) as Record<
+          string,
+          string
+        >
+      )[jid],
     lookupUsername: () => undefined,
     groupUsername: async () => undefined,
     pnForLid: async () => null,
@@ -61,7 +66,9 @@ const OPTS = { anonymous: false, includeReply: false };
 
 describe("getReplyContext / isQuotableContent", () => {
   test("no reply → undefined", () => {
-    expect(getReplyContext({ key: {}, message: { conversation: "/q" } })).toBeUndefined();
+    expect(
+      getReplyContext({ key: {}, message: { conversation: "/q" } }),
+    ).toBeUndefined();
   });
 
   test("reply found on text and image commands", () => {
@@ -69,7 +76,10 @@ describe("getReplyContext / isQuotableContent", () => {
     const img: proto.IWebMessageInfo = {
       key: {},
       message: {
-        imageMessage: { caption: "/q", contextInfo: { quotedMessage: { conversation: "x" } } },
+        imageMessage: {
+          caption: "/q",
+          contextInfo: { quotedMessage: { conversation: "x" } },
+        },
       },
     };
     expect(getReplyContext(img)).toBeDefined();
@@ -87,7 +97,11 @@ describe("getReplyContext / isQuotableContent", () => {
 
 describe("extractQuotedMessage", () => {
   test("uses the original author, not the requester", async () => {
-    const r = await extractQuotedMessage(reply({ conversation: "Yo nunca cometo errores" }), deps(), OPTS);
+    const r = await extractQuotedMessage(
+      reply({ conversation: "Yo nunca cometo errores" }),
+      deps(),
+      OPTS,
+    );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.message.author.displayName).toBe("Carlos");
@@ -106,11 +120,15 @@ describe("extractQuotedMessage", () => {
   });
 
   test("empty or unsupported content", async () => {
-    expect(await extractQuotedMessage(reply({ conversation: "  " }), deps(), OPTS)).toEqual({
+    expect(
+      await extractQuotedMessage(reply({ conversation: "  " }), deps(), OPTS),
+    ).toEqual({
       ok: false,
       reason: "empty",
     });
-    expect(await extractQuotedMessage(reply({ stickerMessage: {} }), deps(), OPTS)).toEqual({
+    expect(
+      await extractQuotedMessage(reply({ stickerMessage: {} }), deps(), OPTS),
+    ).toEqual({
       ok: false,
       reason: "empty",
     });
@@ -118,7 +136,11 @@ describe("extractQuotedMessage", () => {
 
   test("view-once content is never quoted", async () => {
     const r = await extractQuotedMessage(
-      reply({ viewOnceMessageV2: { message: { imageMessage: { caption: "secreto" } } } }),
+      reply({
+        viewOnceMessageV2: {
+          message: { imageMessage: { caption: "secreto" } },
+        },
+      }),
       deps(),
       OPTS,
     );
@@ -127,7 +149,11 @@ describe("extractQuotedMessage", () => {
 
   test("unwraps ephemeral messages", async () => {
     const r = await extractQuotedMessage(
-      reply({ ephemeralMessage: { message: { extendedTextMessage: { text: "efímero" } } } }),
+      reply({
+        ephemeralMessage: {
+          message: { extendedTextMessage: { text: "efímero" } },
+        },
+      }),
       deps(),
       OPTS,
     );
@@ -138,18 +164,29 @@ describe("extractQuotedMessage", () => {
     const ts = Date.UTC(2026, 0, 1, 12, 0);
     const withTs = await extractQuotedMessage(
       reply({ conversation: "x" }),
-      deps({ lookupMessage: (chat, id) => (chat === GROUP && id === "QUOTED1" ? { timestamp: ts } : undefined) }),
+      deps({
+        lookupMessage: (chat, id) =>
+          chat === GROUP && id === "QUOTED1" ? { timestamp: ts } : undefined,
+      }),
       OPTS,
     );
     expect(withTs.ok && withTs.message.timestamp?.getTime()).toBe(ts);
 
-    const without = await extractQuotedMessage(reply({ conversation: "x" }), deps(), OPTS);
+    const without = await extractQuotedMessage(
+      reply({ conversation: "x" }),
+      deps(),
+      OPTS,
+    );
     expect(without.ok && without.message.timestamp).toBeUndefined();
   });
 
   test("avatar is fetched for the author; a failure is ignored", async () => {
     const getAvatar = mock(async () => Buffer.from("img"));
-    const r = await extractQuotedMessage(reply({ conversation: "x" }), deps({ getAvatar }), OPTS);
+    const r = await extractQuotedMessage(
+      reply({ conversation: "x" }),
+      deps({ getAvatar }),
+      OPTS,
+    );
     expect(getAvatar).toHaveBeenCalledWith(AUTHOR);
     expect(r.ok && r.message.author.avatar?.toString()).toBe("img");
 
@@ -163,10 +200,14 @@ describe("extractQuotedMessage", () => {
 
   test("anonymous mode hides the author and never fetches the avatar", async () => {
     const getAvatar = mock(async () => Buffer.from("img"));
-    const r = await extractQuotedMessage(reply({ conversation: "x" }), deps({ getAvatar }), {
-      anonymous: true,
-      includeReply: false,
-    });
+    const r = await extractQuotedMessage(
+      reply({ conversation: "x" }),
+      deps({ getAvatar }),
+      {
+        anonymous: true,
+        includeReply: false,
+      },
+    );
     expect(getAvatar).not.toHaveBeenCalled();
     expect(r.ok && r.message.author).toEqual({
       id: "anonymous",
@@ -187,7 +228,9 @@ describe("extractQuotedMessage", () => {
       deps(),
       OPTS,
     );
-    expect(r.ok && r.message.mentions).toEqual([{ user: "573000000002", displayName: "Requester" }]);
+    expect(r.ok && r.message.mentions).toEqual([
+      { user: "573000000002", displayName: "Requester" },
+    ]);
   });
 
   test("image with caption: downloads the image", async () => {
@@ -246,9 +289,14 @@ describe("extractQuotedMessage", () => {
     const off = await extractQuotedMessage(reply(quoted), deps(), OPTS);
     expect(off.ok && off.message.quotedMessage).toBeUndefined();
 
-    const on = await extractQuotedMessage(reply(quoted), deps(), { ...OPTS, includeReply: true });
+    const on = await extractQuotedMessage(reply(quoted), deps(), {
+      ...OPTS,
+      includeReply: true,
+    });
     expect(on.ok && on.message.quotedMessage?.text).toBe("¿Ya terminaste?");
-    expect(on.ok && on.message.quotedMessage?.author.displayName).toBe("Requester");
+    expect(on.ok && on.message.quotedMessage?.author.displayName).toBe(
+      "Requester",
+    );
     // Depth limit: the nested quote never carries another one.
     expect(on.ok && on.message.quotedMessage?.quotedMessage).toBeUndefined();
   });
@@ -258,7 +306,11 @@ describe("extractQuotedMessage", () => {
       reply({ conversation: "respuesta" }),
       deps({
         lookupMessage: () => ({
-          replyTo: { participant: REQUESTER, preview: "pregunta", isImage: false },
+          replyTo: {
+            participant: REQUESTER,
+            preview: "pregunta",
+            isImage: false,
+          },
         }),
       }),
       { ...OPTS, includeReply: true },
@@ -267,10 +319,14 @@ describe("extractQuotedMessage", () => {
   });
 
   test("reply option without data renders the main message only", async () => {
-    const r = await extractQuotedMessage(reply({ conversation: "solo" }), deps(), {
-      ...OPTS,
-      includeReply: true,
-    });
+    const r = await extractQuotedMessage(
+      reply({ conversation: "solo" }),
+      deps(),
+      {
+        ...OPTS,
+        includeReply: true,
+      },
+    );
     expect(r.ok && r.message.quotedMessage).toBeUndefined();
   });
 
@@ -287,8 +343,12 @@ describe("extractQuotedMessage", () => {
 
 describe("resolveAuthorName", () => {
   test("bot's own messages use the bot name (JID or LID, any device)", async () => {
-    expect((await resolveAuthorName("573000000099:3@s.whatsapp.net", deps())).name).toBe("Stark");
-    expect((await resolveAuthorName("999999999999999@lid", deps())).name).toBe("Stark");
+    expect(
+      (await resolveAuthorName("573000000099:3@s.whatsapp.net", deps())).name,
+    ).toBe("Stark");
+    expect((await resolveAuthorName("999999999999999@lid", deps())).name).toBe(
+      "Stark",
+    );
   });
 
   test("normalizes device suffixes for the lookup and id", async () => {
@@ -332,7 +392,9 @@ describe("resolveAuthorName", () => {
   });
 
   test("no author at all", async () => {
-    expect((await resolveAuthorName(undefined, deps())).name).toBe("Participante");
+    expect((await resolveAuthorName(undefined, deps())).name).toBe(
+      "Participante",
+    );
   });
 });
 
@@ -340,12 +402,18 @@ describe("@username", () => {
   const LID_ONLY = "333333333333333@lid";
 
   test("name plus @username from the message cache", async () => {
-    const r = await resolveAuthorName(AUTHOR, deps({ lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined) }));
+    const r = await resolveAuthorName(
+      AUTHOR,
+      deps({ lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined) }),
+    );
     expect(r).toEqual({ id: AUTHOR, name: "Carlos", username: "carlitos" });
   });
 
   test("unknown name falls back to @username instead of 'Participante'", async () => {
-    const r = await resolveAuthorName(LID_ONLY, deps({ lookupUsername: () => "solo_user" }));
+    const r = await resolveAuthorName(
+      LID_ONLY,
+      deps({ lookupUsername: () => "solo_user" }),
+    );
     expect(r.name).toBe("@solo_user");
     expect(r.username).toBeUndefined(); // not repeated next to the name
   });
@@ -354,35 +422,55 @@ describe("@username", () => {
     const groupUsername = mock(async (g: string, j: string) =>
       g === GROUP && j === LID_ONLY ? "@silencioso" : undefined,
     );
-    const r = await resolveAuthorName(LID_ONLY, deps({ groupUsername }), { chatJid: GROUP });
+    const r = await resolveAuthorName(LID_ONLY, deps({ groupUsername }), {
+      chatJid: GROUP,
+    });
     expect(r.name).toBe("@silencioso");
     expect(groupUsername).toHaveBeenCalled();
   });
 
   test("group metadata is not queried outside groups or when cached", async () => {
     const groupUsername = mock(async () => "x");
-    await resolveAuthorName(LID_ONLY, deps({ groupUsername }), { chatJid: AUTHOR });
-    await resolveAuthorName(LID_ONLY, deps({ groupUsername, lookupUsername: () => "c" }), { chatJid: GROUP });
+    await resolveAuthorName(LID_ONLY, deps({ groupUsername }), {
+      chatJid: AUTHOR,
+    });
+    await resolveAuthorName(
+      LID_ONLY,
+      deps({ groupUsername, lookupUsername: () => "c" }),
+      { chatJid: GROUP },
+    );
     expect(groupUsername).not.toHaveBeenCalled();
   });
 
   test("metadata errors fall back to phone / Participante", async () => {
     const r = await resolveAuthorName(
       LID_ONLY,
-      deps({ groupUsername: async () => Promise.reject(new Error("forbidden")) }),
+      deps({
+        groupUsername: async () => Promise.reject(new Error("forbidden")),
+      }),
       { chatJid: GROUP },
     );
     expect(r.name).toBe("Participante");
   });
 
   test("the quoted author carries the username; anonymous drops it", async () => {
-    const d = deps({ lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined) });
-    const r = await extractQuotedMessage(reply({ conversation: "hola" }), d, OPTS);
-    expect(r.ok && r.message.author.username).toBe("carlitos");
-    const anon = await extractQuotedMessage(reply({ conversation: "hola" }), d, {
-      anonymous: true,
-      includeReply: false,
+    const d = deps({
+      lookupUsername: (j) => (j === AUTHOR ? "carlitos" : undefined),
     });
+    const r = await extractQuotedMessage(
+      reply({ conversation: "hola" }),
+      d,
+      OPTS,
+    );
+    expect(r.ok && r.message.author.username).toBe("carlitos");
+    const anon = await extractQuotedMessage(
+      reply({ conversation: "hola" }),
+      d,
+      {
+        anonymous: true,
+        includeReply: false,
+      },
+    );
     expect(anon.ok && anon.message.author.username).toBeUndefined();
   });
 

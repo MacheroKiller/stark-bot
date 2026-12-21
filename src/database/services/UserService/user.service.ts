@@ -112,10 +112,8 @@ export class UserService {
     const needsHand = !user.inventory || !Array.isArray(user.inventory.hand);
     const needsPotions =
       !user.inventory || !Array.isArray(user.inventory.potions);
-    const needsDrugs =
-      !user.inventory || !Array.isArray(user.inventory.drugs);
-    const needsFish =
-      !user.inventory || !Array.isArray(user.inventory.fish);
+    const needsDrugs = !user.inventory || !Array.isArray(user.inventory.drugs);
+    const needsFish = !user.inventory || !Array.isArray(user.inventory.fish);
     const needsEnchantBooks =
       !user.inventory || !Array.isArray(user.inventory.enchantBooks);
     const needsFishingRod =

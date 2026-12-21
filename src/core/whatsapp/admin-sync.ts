@@ -41,7 +41,9 @@ export async function syncGroupAdmins(
         whatsappId: p.id,
         isAdmin: p.admin != null, // "admin" | "superadmin" | null/undefined
       }));
-      const adminIds = updates.filter((u) => u.isAdmin).map((u) => u.whatsappId);
+      const adminIds = updates
+        .filter((u) => u.isAdmin)
+        .map((u) => u.whatsappId);
 
       await deps.userService.setAdminStatus(group.id, updates);
       await deps.userService.revokeAdminsExcept(group.id, adminIds);

@@ -31,7 +31,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Pez bofetada / Holy Mackerel (Team Fortress 2)",
     tier: 1,
     price: 3_111,
-    description: "Literalmente un pescado envuelto en periódico para abofetear enemigos.",
+    description:
+      "Literalmente un pescado envuelto en periódico para abofetear enemigos.",
   },
   {
     id: "espada-de-madera-the-legend-of-zelda",
@@ -80,7 +81,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "La Pierna de Wirt (Diablo II)",
     tier: 1,
     price: 7_389,
-    description: "Una prótesis de madera que solo sirve para abrir el nivel de las vacas.",
+    description:
+      "Una prótesis de madera que solo sirve para abrir el nivel de las vacas.",
   },
   {
     id: "ramo-de-flores-gta-san-andreas",
@@ -96,7 +98,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "El Fierro Golpeador de Parejas Felices (Los Simpson)",
     tier: 2,
     price: 20_000,
-    description: "Un tubo de metal con una misión muy específica y cero aerodinámica.",
+    description:
+      "Un tubo de metal con una misión muy específica y cero aerodinámica.",
   },
   {
     id: "el-consolador-gigante-morado-the-penetrator-saints-row-the-t",
@@ -145,7 +148,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Bate con clavos de Steve (Stranger Things)",
     tier: 2,
     price: 43_333,
-    description: "Icónico contra Demogorgons jóvenes, limitado contra algo más grande.",
+    description:
+      "Icónico contra Demogorgons jóvenes, limitado contra algo más grande.",
   },
   {
     id: "regla-de-baldi-baldi-s-basics",
@@ -168,7 +172,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "La Palanca / Crowbar (Half-Life)",
     tier: 3,
     price: 100_000,
-    description: "El arma insignia de Gordon Freeman; indestructible y confiable.",
+    description:
+      "El arma insignia de Gordon Freeman; indestructible y confiable.",
   },
   {
     id: "llave-inglesa-bioshock",
@@ -196,21 +201,24 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Bate Lucille (The Walking Dead)",
     tier: 3,
     price: 166_667,
-    description: "Alambre de púas y madera; intimidante pero requiere fuerza bruta.",
+    description:
+      "Alambre de púas y madera; intimidante pero requiere fuerza bruta.",
   },
   {
     id: "pistola-de-portales-portal",
     name: "Pistola de portales (Portal)",
     tier: 3,
     price: 183_333,
-    description: "No hace daño directo, pero puede enviarte a la Luna o a un pozo de ácido.",
+    description:
+      "No hace daño directo, pero puede enviarte a la Luna o a un pozo de ácido.",
   },
   {
     id: "pistola-de-gravedad-half-life-2",
     name: "Pistola de gravedad (Half-Life 2)",
     tier: 3,
     price: 200_000,
-    description: "Convierte cualquier sierra circular o radiador en un proyectil letal.",
+    description:
+      "Convierte cualquier sierra circular o radiador en un proyectil letal.",
   },
   {
     id: "cuchillo-balistico-call-of-duty-black-ops",
@@ -247,7 +255,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Látigo Vampire Killer (Castlevania)",
     tier: 4,
     price: 577_778,
-    description: "Letal contra criaturas de la noche, más exigente contra humanos.",
+    description:
+      "Letal contra criaturas de la noche, más exigente contra humanos.",
   },
   {
     id: "batarang-batman",
@@ -296,7 +305,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Colt 1911 / Desert Eagle (Counter-Strike)",
     tier: 4,
     price: 1_122_222,
-    description: "Icónicas en los shooters, dependen totalmente de tu puntería.",
+    description:
+      "Icónicas en los shooters, dependen totalmente de tu puntería.",
   },
   {
     id: "needler-aguijoneador-halo",
@@ -312,21 +322,24 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Lanzagranadas con motosierra / Lancer (Gears of War)",
     tier: 5,
     price: 3_000_000,
-    description: "Rifle de asalto + motosierra; el sueño de todo fan de la acción.",
+    description:
+      "Rifle de asalto + motosierra; el sueño de todo fan de la acción.",
   },
   {
     id: "fat-man-fallout",
     name: "Fat Man (Fallout)",
     tier: 5,
     price: 3_555_556,
-    description: "Un lanzador portátil de mini-bombas nucleares; igual de peligroso para ti si disparas muy cerca.",
+    description:
+      "Un lanzador portátil de mini-bombas nucleares; igual de peligroso para ti si disparas muy cerca.",
   },
   {
     id: "bfg-9000-doom",
     name: "BFG 9000 (DOOM)",
     tier: 5,
     price: 4_111_111,
-    description: "Big Fucking Gun; desintegra habitaciones enteras de demonios.",
+    description:
+      "Big Fucking Gun; desintegra habitaciones enteras de demonios.",
   },
   {
     id: "gjallarhorn-destiny",
@@ -347,28 +360,32 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Mjolnir (Marvel / Mitología)",
     tier: 5,
     price: 5_777_778,
-    description: "Solo los dignos pueden levantarlo; controla el rayo y vuelve a tu mano.",
+    description:
+      "Solo los dignos pueden levantarlo; controla el rayo y vuelve a tu mano.",
   },
   {
     id: "stormbreaker-avengers-infinity-war",
     name: "Stormbreaker (Avengers: Infinity War)",
     tier: 5,
     price: 6_333_333,
-    description: "El hacha capaz de resistir el poder de las Gemas del Infinito.",
+    description:
+      "El hacha capaz de resistir el poder de las Gemas del Infinito.",
   },
   {
     id: "hacha-leviatan-god-of-war",
     name: "Hacha Leviatán (God of War)",
     tier: 5,
     price: 6_888_889,
-    description: "Imbuida en hielo, vuelve a la mano de Kratos y congela dioses.",
+    description:
+      "Imbuida en hielo, vuelve a la mano de Kratos y congela dioses.",
   },
   {
     id: "espadas-del-caos-god-of-war",
     name: "Espadas del Caos (God of War)",
     tier: 5,
     price: 7_444_444,
-    description: "Encadenadas a los brazos de Kratos y ardientes con fuego primordial.",
+    description:
+      "Encadenadas a los brazos de Kratos y ardientes con fuego primordial.",
   },
   {
     id: "hacha-de-gorehowl-aullavisceras-world-of-warcraft",
@@ -384,14 +401,16 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Garra (Juego de Tronos)",
     tier: 6,
     price: 20_000_000,
-    description: "Acero valyrio de Jon Snow; mata Caminantes Blancos sin esfuerzo.",
+    description:
+      "Acero valyrio de Jon Snow; mata Caminantes Blancos sin esfuerzo.",
   },
   {
     id: "aguja-juego-de-tronos",
     name: "Aguja (Juego de Tronos)",
     tier: 6,
     price: 23_333_333,
-    description: "Ligera y rápida, perfecta para el estilo de danza del agua de Arya Stark.",
+    description:
+      "Ligera y rápida, perfecta para el estilo de danza del agua de Arya Stark.",
   },
   {
     id: "anduril-narsil-el-senor-de-los-anillos",
@@ -426,7 +445,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Espada del Augurio (ThunderCats)",
     tier: 6,
     price: 40_000_000,
-    description: "Permite ver más allá de lo evidente y lanza rayos de energía.",
+    description:
+      "Permite ver más allá de lo evidente y lanza rayos de energía.",
   },
   {
     id: "espada-de-grayskull-he-man",
@@ -440,14 +460,16 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Llave Espada / Kingdom Key (Kingdom Hearts)",
     tier: 6,
     price: 46_666_667,
-    description: "Parece una llave gigante, pero sella mundos y derrota a la oscuridad.",
+    description:
+      "Parece una llave gigante, pero sella mundos y derrota a la oscuridad.",
   },
   {
     id: "espada-de-energia-halo",
     name: "Espada de energía (Halo)",
     tier: 6,
     price: 50_000_000,
-    description: "Hoja de plasma puro de los Élites; corta casi cualquier cosa, pero tiene batería limitada.",
+    description:
+      "Hoja de plasma puro de los Élites; corta casi cualquier cosa, pero tiene batería limitada.",
   },
 
   // --- Nivel 7: Espadas legendarias de videojuegos (Poder elemental y sobrenatural) ---
@@ -456,14 +478,16 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Espada Maestra / Master Sword (The Legend of Zelda)",
     tier: 7,
     price: 100_000_000,
-    description: "La espada destructora del mal; lanza rayos cuando tienes la vida al máximo.",
+    description:
+      "La espada destructora del mal; lanza rayos cuando tienes la vida al máximo.",
   },
   {
     id: "espada-biggoron-ocarina-of-time",
     name: "Espada Biggoron (Ocarina of Time)",
     tier: 7,
     price: 116_666_667,
-    description: "Gigante, a dos manos y el doble de fuerte que la Espada Maestra.",
+    description:
+      "Gigante, a dos manos y el doble de fuerte que la Espada Maestra.",
   },
   {
     id: "espada-de-la-fiera-deidad-majora-s-mask",
@@ -477,7 +501,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Uchigatana / Ríos de Sangre (Elden Ring)",
     tier: 7,
     price: 150_000_000,
-    description: "Famosa por destrozar jefes a base de acumulación de hemorragia.",
+    description:
+      "Famosa por destrozar jefes a base de acumulación de hemorragia.",
   },
   {
     id: "espada-de-la-noche-y-la-llama-elden-ring",
@@ -498,7 +523,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Zweihänder del Caos (Dark Souls)",
     tier: 7,
     price: 200_000_000,
-    description: "El arma favorita de los jugadores que quieren aplastar enemigos con pura fuerza.",
+    description:
+      "El arma favorita de los jugadores que quieren aplastar enemigos con pura fuerza.",
   },
   {
     id: "espada-de-astora-claymore-dark-souls",
@@ -519,7 +545,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Red Queen (Devil May Cry)",
     tier: 7,
     price: 250_000_000,
-    description: "Tiene un acelerador de motocicleta en la empuñadura para impulsar los cortes con fuego.",
+    description:
+      "Tiene un acelerador de motocicleta en la empuñadura para impulsar los cortes con fuego.",
   },
 
   // --- Nivel 8: Espadas míticas y malditas (Capaces de cambiar el mundo) ---
@@ -528,21 +555,24 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Alastor (Devil May Cry)",
     tier: 8,
     price: 500_000_000,
-    description: "Otorga velocidad y poder del rayo a quien sobrevive a ser atravesado por ella.",
+    description:
+      "Otorga velocidad y poder del rayo a quien sobrevive a ser atravesado por ella.",
   },
   {
     id: "espada-de-sparda-devil-may-cry",
     name: "Espada de Sparda (Devil May Cry)",
     tier: 8,
     price: 577_777_778,
-    description: "Contiene el poder del legendario caballero oscuro que salvó a la humanidad.",
+    description:
+      "Contiene el poder del legendario caballero oscuro que salvó a la humanidad.",
   },
   {
     id: "soul-edge-soulcalibur",
     name: "Soul Edge (Soulcalibur)",
     tier: 8,
     price: 655_555_556,
-    description: "Una espada viva y maldita que devora almas y corrompe a su portador.",
+    description:
+      "Una espada viva y maldita que devora almas y corrompe a su portador.",
   },
   {
     id: "soul-calibur-soulcalibur",
@@ -556,28 +586,32 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Dragonslayer / Matadragones (Berserk)",
     tier: 8,
     price: 811_111_111,
-    description: "Era demasiado grande para llamarla espada; más bien era un enorme trozo de hierro. Empapada en sangre astral, puede herir seres espirituales.",
+    description:
+      "Era demasiado grande para llamarla espada; más bien era un enorme trozo de hierro. Empapada en sangre astral, puede herir seres espirituales.",
   },
   {
     id: "espada-de-plata-de-geralt-aerondight-the-witcher-3",
     name: "Espada de plata de Geralt / Aerondight (The Witcher 3)",
     tier: 8,
     price: 888_888_889,
-    description: "Carga poder con cada golpe sin recibir daño y escala eternamente con el nivel del jugador.",
+    description:
+      "Carga poder con cada golpe sin recibir daño y escala eternamente con el nivel del jugador.",
   },
   {
     id: "el-druin-la-espada-de-la-justicia-diablo",
     name: "El'druin, la Espada de la Justicia (Diablo)",
     tier: 8,
     price: 966_666_667,
-    description: "El arma del arcángel Tyrael; atraviesa demonios con luz pura y solo puede ser empuñada por alguien justo.",
+    description:
+      "El arma del arcángel Tyrael; atraviesa demonios con luz pura y solo puede ser empuñada por alguien justo.",
   },
   {
     id: "azzinoth-gujas-de-guerra-de-azzinoth-world-of-warcraft",
     name: "Azzinoth / Gujas de guerra de Azzinoth (World of Warcraft)",
     tier: 8,
     price: 1_044_444_444,
-    description: "Las hojas demoníacas de Illidan Tempestira; rápidas, verdes y devastadoras.",
+    description:
+      "Las hojas demoníacas de Illidan Tempestira; rápidas, verdes y devastadoras.",
   },
   {
     id: "crematoria-ashbringer-world-of-warcraft",
@@ -591,7 +625,8 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Agonía de Escarcha / Frostmourne (World of Warcraft)",
     tier: 8,
     price: 1_200_000_000,
-    description: "La espada rúnica del Rey Exánime; roba las almas de quienes mata y controla la muerte.",
+    description:
+      "La espada rúnica del Rey Exánime; roba las almas de quienes mata y controla la muerte.",
   },
 
   // --- Nivel 9: Espadas de poder cósmico y divino ---
@@ -600,28 +635,32 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Buster Sword / Espada Mortal (Final Fantasy VII)",
     tier: 9,
     price: 3_000_000_000,
-    description: "Gigante, icónica y símbolo de legado y honor para Cloud Strife.",
+    description:
+      "Gigante, icónica y símbolo de legado y honor para Cloud Strife.",
   },
   {
     id: "masamune-final-fantasy-vii",
     name: "Masamune (Final Fantasy VII)",
     tier: 9,
     price: 3_555_555_556,
-    description: "La katana absurdamente larga de Sephiroth; solo él puede manejarla con velocidad sobrehumana.",
+    description:
+      "La katana absurdamente larga de Sephiroth; solo él puede manejarla con velocidad sobrehumana.",
   },
   {
     id: "gunblade-sable-pistola-final-fantasy-viii",
     name: "Gunblade / Sable Pistola (Final Fantasy VIII)",
     tier: 9,
     price: 4_111_111_111,
-    description: "Combina el corte de una espada con la vibración explosiva de un disparo al impactar.",
+    description:
+      "Combina el corte de una espada con la vibración explosiva de un disparo al impactar.",
   },
   {
     id: "ultima-weapon-final-fantasy",
     name: "Ultima Weapon (Final Fantasy)",
     tier: 9,
     price: 4_666_666_667,
-    description: "Su poder crece proporcionalmente a la vitalidad de su portador.",
+    description:
+      "Su poder crece proporcionalmente a la vitalidad de su portador.",
   },
   {
     id: "espada-de-muramasa-ninja-gaiden-mitologia",
@@ -635,35 +674,40 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Crispín / Crissaegrim (Castlevania: Symphony of the Night)",
     tier: 9,
     price: 5_777_777_778,
-    description: "Tan rápida que corta múltiples veces en un solo paso sin detenerte.",
+    description:
+      "Tan rápida que corta múltiples veces en un solo paso sin detenerte.",
   },
   {
     id: "sable-de-luz-lightsaber-star-wars",
     name: "Sable de luz / Lightsaber (Star Wars)",
     tier: 9,
     price: 6_333_333_333,
-    description: "Plasma contenido capaz de cortar casi cualquier materia y desviar disparos láser.",
+    description:
+      "Plasma contenido capaz de cortar casi cualquier materia y desviar disparos láser.",
   },
   {
     id: "sable-oscuro-darksaber-star-wars",
     name: "Sable oscuro / Darksaber (Star Wars)",
     tier: 9,
     price: 6_888_888_889,
-    description: "Un sable de luz ancestral de hoja negra que simboliza el liderazgo de Mandalore.",
+    description:
+      "Un sable de luz ancestral de hoja negra que simboliza el liderazgo de Mandalore.",
   },
   {
     id: "crisol-the-crucible-doom-eternal",
     name: "Crisol / The Crucible (DOOM Eternal)",
     tier: 9,
     price: 7_444_444_444,
-    description: "La espada de energía argent del Doom Slayer; paraliza y desintegra titanes demoníacos.",
+    description:
+      "La espada de energía argent del Doom Slayer; paraliza y desintegra titanes demoníacos.",
   },
   {
     id: "excalibur-destino-mito-arturico-fate",
     name: "Excalibur (Destino / Mito artúrico / Fate)",
     tier: 9,
     price: 8_000_000_000,
-    description: "El rayo de luz dorada definitivo capaz de vaporizar fortalezas enteras.",
+    description:
+      "El rayo de luz dorada definitivo capaz de vaporizar fortalezas enteras.",
   },
 
   // --- Nivel 10: La Cúspide Absoluta (Espadas que rompen la realidad) ---
@@ -672,49 +716,56 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Yamato (Devil May Cry)",
     tier: 10,
     price: 20_000_000_000,
-    description: "La katana de Vergil; es tan afilada que literalmente corta el espacio y las dimensiones para abrir portales.",
+    description:
+      "La katana de Vergil; es tan afilada que literalmente corta el espacio y las dimensiones para abrir portales.",
   },
   {
     id: "monado-xenoblade-chronicles",
     name: "Monado (Xenoblade Chronicles)",
     tier: 10,
     price: 23_333_333_333,
-    description: "Manipula el éter, permite ver el futuro y puede reescribir las leyes de su universo.",
+    description:
+      "Manipula el éter, permite ver el futuro y puede reescribir las leyes de su universo.",
   },
   {
     id: "espada-del-olimpo-god-of-war",
     name: "Espada del Olimpo (God of War)",
     tier: 10,
     price: 26_666_666_667,
-    description: "Forjada por Zeus para terminar la Gran Guerra; drena el poder de dioses y titanes.",
+    description:
+      "Forjada por Zeus para terminar la Gran Guerra; drena el poder de dioses y titanes.",
   },
   {
     id: "espada-de-la-verdad-sword-of-truth",
     name: "Espada de la Verdad / Sword of Truth",
     tier: 10,
     price: 30_000_000_000,
-    description: "Canaliza la ira justa del portador y el conocimiento acumulado de todos sus antiguos dueños.",
+    description:
+      "Canaliza la ira justa del portador y el conocimiento acumulado de todos sus antiguos dueños.",
   },
   {
     id: "zangetsu-tensa-zangetsu-bleach",
     name: "Zangetsu / Tensa Zangetsu (Bleach)",
     tier: 10,
     price: 33_333_333_333,
-    description: "Una espada vinculada al alma que lanza torrentes de energía espiritual concentrada.",
+    description:
+      "Una espada vinculada al alma que lanza torrentes de energía espiritual concentrada.",
   },
   {
     id: "espada-de-la-galaxia-infinity-blade-infinity-blade",
     name: "Espada de la Galaxia / Infinity Blade (Infinity Blade)",
     tier: 10,
     price: 36_666_666_667,
-    description: "Diseñada específicamente para matar seres inmortales de forma definitiva.",
+    description:
+      "Diseñada específicamente para matar seres inmortales de forma definitiva.",
   },
   {
     id: "espada-de-rhongomyniad-ea-fate",
     name: "Espada de Rhongomyniad / Ea (Fate)",
     tier: 10,
     price: 40_000_000_000,
-    description: "Aunque Ea es técnicamente una espada de ruptura, desgarra la realidad misma revelando la verdad del mundo.",
+    description:
+      "Aunque Ea es técnicamente una espada de ruptura, desgarra la realidad misma revelando la verdad del mundo.",
   },
   {
     id: "la-espada-del-cosmos-marvel",
@@ -728,31 +779,35 @@ const WEAPON_DEFS: readonly Weapon[] = [
     name: "Espada de los Cielos / El'druin con Piedra del Alma Negra (Diablo)",
     tier: 10,
     price: 46_666_666_667,
-    description: "En el universo de Diablo, representa la fusión de la luz angélica absoluta capaz de erradicar el mal primordial.",
+    description:
+      "En el universo de Diablo, representa la fusión de la luz angélica absoluta capaz de erradicar el mal primordial.",
   },
   {
     id: "la-espada-del-infinito-sword-of-a-thousand-truths",
     name: "La Espada del Infinito / Sword of a Thousand Truths",
     tier: 10,
     price: 50_000_000_000,
-    description: "Una espada tan absurdamente poderosa que rompe las reglas del propio juego, drena toda la energía del rival al instante y vuelve inútil cualquier defensa existente. Es literalmente hacer trampa dentro del universo.",
+    description:
+      "Una espada tan absurdamente poderosa que rompe las reglas del propio juego, drena toda la energía del rival al instante y vuelve inútil cualquier defensa existente. Es literalmente hacer trampa dentro del universo.",
   },
 ];
 
 /** Price band for each tier. Position 0 is the cheapest weapon of the tier. */
-export const TIER_PRICE_RANGE: Record<WeaponTier, { min: number; max: number }> =
-  {
-    1: { min: 700, max: 1_600 },
-    2: { min: 2_800, max: 4_800 },
-    3: { min: 6_500, max: 11_000 },
-    4: { min: 14_000, max: 24_000 },
-    5: { min: 30_000, max: 52_000 },
-    6: { min: 65_000, max: 110_000 },
-    7: { min: 140_000, max: 240_000 },
-    8: { min: 300_000, max: 520_000 },
-    9: { min: 650_000, max: 1_150_000 },
-    10: { min: 1_500_000, max: 2_800_000 },
-  };
+export const TIER_PRICE_RANGE: Record<
+  WeaponTier,
+  { min: number; max: number }
+> = {
+  1: { min: 700, max: 1_600 },
+  2: { min: 2_800, max: 4_800 },
+  3: { min: 6_500, max: 11_000 },
+  4: { min: 14_000, max: 24_000 },
+  5: { min: 30_000, max: 52_000 },
+  6: { min: 65_000, max: 110_000 },
+  7: { min: 140_000, max: 240_000 },
+  8: { min: 300_000, max: 520_000 },
+  9: { min: 650_000, max: 1_150_000 },
+  10: { min: 1_500_000, max: 2_800_000 },
+};
 
 function priceForTierPosition(
   tier: WeaponTier,
@@ -810,7 +865,10 @@ export function getMaxOwnedTier(ownedWeaponIds: readonly string[]): number {
 export function getHighestUnlockedTier(
   ownedWeaponIds: readonly string[],
 ): WeaponTier {
-  const unlocked = Math.min(10, Math.max(1, getMaxOwnedTier(ownedWeaponIds) + 1));
+  const unlocked = Math.min(
+    10,
+    Math.max(1, getMaxOwnedTier(ownedWeaponIds) + 1),
+  );
   return unlocked as WeaponTier;
 }
 

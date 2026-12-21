@@ -3,10 +3,9 @@ import { buildBottlePrompt } from "./bottle.prompt";
 
 describe("buildBottlePrompt", () => {
   test("includes both labels and avoid list", () => {
-    const p = buildBottlePrompt(
-      { labelA: "@111", labelB: "@222" },
-      ["ya usada una"],
-    );
+    const p = buildBottlePrompt({ labelA: "@111", labelB: "@222" }, [
+      "ya usada una",
+    ]);
     expect(p).toContain("@111");
     expect(p).toContain("@222");
     expect(p).toContain("ya usada una");
@@ -15,20 +14,16 @@ describe("buildBottlePrompt", () => {
   });
 
   test("retry flag adds distinct instruction", () => {
-    const p = buildBottlePrompt(
-      { labelA: "@a", labelB: "@b" },
-      [],
-      { retryBecauseDuplicate: true },
-    );
+    const p = buildBottlePrompt({ labelA: "@a", labelB: "@b" }, [], {
+      retryBecauseDuplicate: true,
+    });
     expect(p).toContain("COMPLETAMENTE distinta");
   });
 
   test("samePairAgain asks for a different prompt", () => {
-    const p = buildBottlePrompt(
-      { labelA: "@a", labelB: "@b" },
-      [],
-      { samePairAgain: true },
-    );
+    const p = buildBottlePrompt({ labelA: "@a", labelB: "@b" }, [], {
+      samePairAgain: true,
+    });
     expect(p).toContain("MISMA pareja");
   });
 });

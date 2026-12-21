@@ -304,7 +304,13 @@ describe("ShopCommand", () => {
   test("/shop buy fish anvil rechaza si ya lo tiene", async () => {
     findOrCreatePlayer.mockResolvedValue({
       hasAnvil: true,
-      inventory: { fish: [], fishingRod: null, hand: [], potions: [], drugs: [] },
+      inventory: {
+        fish: [],
+        fishingRod: null,
+        hand: [],
+        potions: [],
+        drugs: [],
+      },
       ownedWeaponIds: [],
       ownedLuxuryIds: [],
     });
@@ -327,5 +333,4 @@ describe("ShopCommand", () => {
     expect(clearFishLoot).toHaveBeenCalledWith(GROUP, SENDER);
     expect(credit).toHaveBeenCalledWith(GROUP, SENDER, 70);
   });
-
 });

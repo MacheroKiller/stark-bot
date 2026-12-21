@@ -9,12 +9,25 @@ describe("resolveIdTarget", () => {
   test("mención, luego respuesta, luego quien lo manda", () => {
     expect(
       resolveIdTarget(
-        { message: { extendedTextMessage: { contextInfo: { mentionedJid: [OTHER], participant: SENDER } } } },
+        {
+          message: {
+            extendedTextMessage: {
+              contextInfo: { mentionedJid: [OTHER], participant: SENDER },
+            },
+          },
+        },
         SENDER,
       ),
     ).toBe(OTHER);
     expect(
-      resolveIdTarget({ message: { extendedTextMessage: { contextInfo: { participant: OTHER } } } }, SENDER),
+      resolveIdTarget(
+        {
+          message: {
+            extendedTextMessage: { contextInfo: { participant: OTHER } },
+          },
+        },
+        SENDER,
+      ),
     ).toBe(OTHER);
     expect(resolveIdTarget(undefined, SENDER)).toBe(SENDER);
   });

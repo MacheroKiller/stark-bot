@@ -170,9 +170,7 @@ export async function handleSellLuxury(
 
   const payout = luxurySellPrice(luxury.price);
   const credited =
-    payout > 0
-      ? await walletService.credit(groupJid, userJid, payout)
-      : null;
+    payout > 0 ? await walletService.credit(groupJid, userJid, payout) : null;
 
   await sendMessageToGroup(
     groupJid,

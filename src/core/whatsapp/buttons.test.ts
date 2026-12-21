@@ -15,7 +15,11 @@ import {
 const GROUP = "120363000000000001@g.us";
 
 const quick = (n: number): NativeFlowButton[] =>
-  Array.from({ length: n }, (_, i) => ({ type: "quick_reply", id: `x${i}`, text: `B${i}` }));
+  Array.from({ length: n }, (_, i) => ({
+    type: "quick_reply",
+    id: `x${i}`,
+    text: `B${i}`,
+  }));
 
 describe("validateButtons", () => {
   test("hasta 10 respuestas rápidas", () => {
@@ -25,7 +29,11 @@ describe("validateButtons", () => {
   });
 
   test("hasta 3 botones de acción y sin mezclar", () => {
-    const cta: NativeFlowButton = { type: "cta_url", text: "Link", url: "https://example.com" };
+    const cta: NativeFlowButton = {
+      type: "cta_url",
+      text: "Link",
+      url: "https://example.com",
+    };
     expect(validateButtons([cta, cta, cta]).ok).toBe(true);
     expect(validateButtons([cta, cta, cta, cta]).ok).toBe(false);
     expect(validateButtons([cta, ...quick(1)]).ok).toBe(false);
@@ -35,8 +43,14 @@ describe("validateButtons", () => {
 describe("command buttons", () => {
   test("cmd: corre el comando donde se toca", () => {
     const button = commandButton("Aprobar", "/approve 3");
-    expect(button).toEqual({ type: "quick_reply", id: "cmd:/approve 3", text: "Aprobar" });
-    expect(parseCommandButtonId("cmd:/approve 3")).toEqual({ command: "/approve 3" });
+    expect(button).toEqual({
+      type: "quick_reply",
+      id: "cmd:/approve 3",
+      text: "Aprobar",
+    });
+    expect(parseCommandButtonId("cmd:/approve 3")).toEqual({
+      command: "/approve 3",
+    });
   });
 
   test("gcmd: lleva el grupo", () => {
@@ -91,13 +105,17 @@ describe("reading presses", () => {
 
   test("lee el id del botón tocado", () => {
     expect(buttonIdFromMessage(nativeFlowReply("bj:hit"))).toBe("bj:hit");
-    expect(pressedCommandFromMessage(nativeFlowReply("cmd:/help casino"))).toEqual({
+    expect(
+      pressedCommandFromMessage(nativeFlowReply("cmd:/help casino")),
+    ).toEqual({
       command: "/help casino",
     });
   });
 
   test("un mensaje normal no es un botón", () => {
-    expect(buttonIdFromMessage({ key: {}, message: { conversation: "/help" } })).toBeUndefined();
+    expect(
+      buttonIdFromMessage({ key: {}, message: { conversation: "/help" } }),
+    ).toBeUndefined();
     expect(pressedCommandFromMessage(null)).toBeNull();
   });
 });

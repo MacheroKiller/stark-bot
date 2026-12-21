@@ -1,7 +1,4 @@
-export {
-  isDuplicateQuestion,
-  questionKey,
-} from "./bottle.dedupe";
+export { isDuplicateQuestion, questionKey } from "./bottle.dedupe";
 export { pickTwoDistinct, type Rng } from "./bottle.pick";
 export { buildBottlePrompt, type BottlePromptLabels } from "./bottle.prompt";
 export {

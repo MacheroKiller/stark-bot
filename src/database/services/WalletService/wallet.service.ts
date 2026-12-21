@@ -4,7 +4,11 @@ import type { Wallet } from "../../interfaces/wallet.interface";
 import { getWalletCollection } from "../../models/wallet.model";
 
 function assertPositiveAmount(amount: number, label = "amount"): void {
-  if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (
+    !Number.isFinite(amount) ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  ) {
     throw new Error(`Invalid ${label}: ${amount}`);
   }
 }
@@ -60,7 +64,11 @@ export class WalletService {
         },
         $set: { updatedAt: now },
       },
-      { upsert: true, returnDocument: "after", ...(session ? { session } : {}) },
+      {
+        upsert: true,
+        returnDocument: "after",
+        ...(session ? { session } : {}),
+      },
     );
 
     if (!wallet) {
@@ -88,7 +96,11 @@ export class WalletService {
     whatsappId: string,
     balance: number,
   ): Promise<Wallet> {
-    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+    if (
+      !Number.isFinite(balance) ||
+      !Number.isSafeInteger(balance) ||
+      balance < 0
+    ) {
       throw new Error(`Invalid balance: ${balance}`);
     }
 
@@ -120,7 +132,11 @@ export class WalletService {
     groupWhatsappId: string,
     balance: number,
   ): Promise<void> {
-    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+    if (
+      !Number.isFinite(balance) ||
+      !Number.isSafeInteger(balance) ||
+      balance < 0
+    ) {
       throw new Error(`Invalid balance: ${balance}`);
     }
 
@@ -139,7 +155,11 @@ export class WalletService {
     whatsappIds: readonly string[],
     balance: number,
   ): Promise<void> {
-    if (!Number.isFinite(balance) || !Number.isSafeInteger(balance) || balance < 0) {
+    if (
+      !Number.isFinite(balance) ||
+      !Number.isSafeInteger(balance) ||
+      balance < 0
+    ) {
       throw new Error(`Invalid balance: ${balance}`);
     }
 

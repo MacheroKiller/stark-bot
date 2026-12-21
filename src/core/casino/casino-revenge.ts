@@ -30,17 +30,11 @@ export function revengeChance(streak: number): number {
 }
 
 export function rollStealPercent(rng: () => number = Math.random): number {
-  const span =
-    CASINO_REVENGE_STEAL_MAX_PCT - CASINO_REVENGE_STEAL_MIN_PCT + 1;
-  return (
-    CASINO_REVENGE_STEAL_MIN_PCT + Math.floor(rng() * span)
-  );
+  const span = CASINO_REVENGE_STEAL_MAX_PCT - CASINO_REVENGE_STEAL_MIN_PCT + 1;
+  return CASINO_REVENGE_STEAL_MIN_PCT + Math.floor(rng() * span);
 }
 
-export function computeRevengeSteal(
-  balance: number,
-  percent: number,
-): number {
+export function computeRevengeSteal(balance: number, percent: number): number {
   if (!Number.isFinite(balance) || balance <= 0) return 0;
   if (!Number.isInteger(percent) || percent < 1) return 0;
   const raw = Math.floor((balance * percent) / 100);
@@ -108,8 +102,7 @@ export async function maybeCasinoRevenge(params: {
   rng?: () => number;
 }): Promise<CasinoRevengeResult | null> {
   const walletService = params.walletService ?? new WalletService();
-  const casinoBankService =
-    params.casinoBankService ?? new CasinoBankService();
+  const casinoBankService = params.casinoBankService ?? new CasinoBankService();
   const streakTracker = params.streakTracker ?? casinoWinStreak;
   const buffTracker = params.buffTracker ?? defaultDrugBuffs;
   const rng = params.rng ?? Math.random;
@@ -156,9 +149,7 @@ export async function maybeCasinoRevenge(params: {
   };
 }
 
-export function formatCasinoRevengeLine(
-  revenge: CasinoRevengeResult,
-): string {
+export function formatCasinoRevengeLine(revenge: CasinoRevengeResult): string {
   return (
     `🏦 *El casino se cansó de tu racha (${revenge.streak})!* ` +
     `Te quitó *${revenge.percent}%* (*${formatCopCurrency(revenge.stolen)}*). ` +

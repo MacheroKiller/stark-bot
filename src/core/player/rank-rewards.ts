@@ -22,7 +22,9 @@ export type RankRewardLine = {
   amount: number;
 };
 
-export function formatRankRewardMessage(lines: readonly RankRewardLine[]): string {
+export function formatRankRewardMessage(
+  lines: readonly RankRewardLine[],
+): string {
   const body = lines.map((line) => {
     const medal = MEDALS[line.position - 1] ?? `${line.position}.`;
     return `${medal} @${removeLidSuffix(line.whatsappId)} · puesto ${line.position} · +${formatCopCurrency(line.amount)}`;

@@ -54,7 +54,9 @@ describe("formatWhatsAppText", () => {
 
   test("markers do not span lines (except ```)", () => {
     expect(simplify(formatWhatsAppText("*uno\ndos*"))).toEqual(["*uno\ndos*"]);
-    expect(simplify(formatWhatsAppText("```uno\ndos```"))).toEqual(["uno\ndos[m]"]);
+    expect(simplify(formatWhatsAppText("```uno\ndos```"))).toEqual([
+      "uno\ndos[m]",
+    ]);
   });
 
   test("punctuation can surround markers", () => {
@@ -66,13 +68,23 @@ describe("formatWhatsAppText", () => {
   });
 
   test("monospace content is not parsed", () => {
-    expect(simplify(formatWhatsAppText("```*no bold*```"))).toEqual(["*no bold*[m]"]);
+    expect(simplify(formatWhatsAppText("```*no bold*```"))).toEqual([
+      "*no bold*[m]",
+    ]);
   });
 
   test("URLs become links without trailing punctuation", () => {
     expect(
-      simplify(formatWhatsAppText("mirá https://example.com/a?b=1, y www.test.org.")),
-    ).toEqual(["mirá ", "https://example.com/a?b=1[link]", ", y ", "www.test.org[link]", "."]);
+      simplify(
+        formatWhatsAppText("mirá https://example.com/a?b=1, y www.test.org."),
+      ),
+    ).toEqual([
+      "mirá ",
+      "https://example.com/a?b=1[link]",
+      ", y ",
+      "www.test.org[link]",
+      ".",
+    ]);
   });
 
   test("mentions are replaced by the display name", () => {
@@ -90,9 +102,9 @@ describe("formatWhatsAppText", () => {
   });
 
   test("unlisted @numbers and phone numbers stay plain", () => {
-    expect(simplify(formatWhatsAppText("llamá al +57 300 111 2233 o @573001112233"))).toEqual([
-      "llamá al +57 300 111 2233 o @573001112233",
-    ]);
+    expect(
+      simplify(formatWhatsAppText("llamá al +57 300 111 2233 o @573001112233")),
+    ).toEqual(["llamá al +57 300 111 2233 o @573001112233"]);
   });
 
   test("stripWhatsAppMarkup", () => {

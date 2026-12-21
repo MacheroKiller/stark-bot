@@ -37,7 +37,7 @@ export class WhatsAppClient {
   }
 
   async createAuthFolder(): Promise<void> {
-    await mkdir(this.authFolder, { recursive: true }).catch(() => { });
+    await mkdir(this.authFolder, { recursive: true }).catch(() => {});
   }
 
   async init(): Promise<void> {
@@ -126,11 +126,13 @@ export class WhatsAppClient {
       this.reconnectAttempts = 0;
       // Fire-and-forget: never block or break the connection on a sync error.
       // One fetch feeds both the admin and the group-name sync.
-      let fetched: ReturnType<typeof sock.groupFetchAllParticipating> | undefined;
+      let fetched:
+        ReturnType<typeof sock.groupFetchAllParticipating> | undefined;
       const fetchGroups = () => (fetched ??= sock.groupFetchAllParticipating());
       syncStoredGroupNames(fetchGroups)
         .then((renamed) => {
-          if (renamed > 0) logger.info(`Nombres de grupos actualizados: ${renamed}`);
+          if (renamed > 0)
+            logger.info(`Nombres de grupos actualizados: ${renamed}`);
         })
         .catch((error) =>
           logger.error("Error sincronizando nombres de grupos", { error }),

@@ -11,7 +11,10 @@ const LIGHT: QuoteRenderOptions = { theme: "light", includeReply: false };
 
 const message = (over: Partial<QuoteMessage> = {}): QuoteMessage => ({
   id: "TEST",
-  author: { id: "573000000001@s.whatsapp.net", displayName: "Persona Ficticia" },
+  author: {
+    id: "573000000001@s.whatsapp.net",
+    displayName: "Persona Ficticia",
+  },
   text: "Mensaje de prueba",
   type: "text",
   timestamp: new Date(Date.UTC(2026, 0, 1, 19, 32)),
@@ -19,7 +22,9 @@ const message = (over: Partial<QuoteMessage> = {}): QuoteMessage => ({
 });
 
 async function solidPng(w: number, h: number, rgb = { r: 40, g: 160, b: 90 }) {
-  return sharp({ create: { width: w, height: h, channels: 3, background: rgb } })
+  return sharp({
+    create: { width: w, height: h, channels: 3, background: rgb },
+  })
     .png()
     .toBuffer();
 }
@@ -57,13 +62,18 @@ describe("renderQuotePng", () => {
       const png = await renderQuotePng(message({ text: "x" }), opts);
       const { px, width, height } = await info(png);
       // Inside the bubble, right edge area, below the name row: plain bubble.
-      const p = px(width - 4 * QUOTE_CONFIG.renderScale - 12, Math.floor(height / 2) + 6);
+      const p = px(
+        width - 4 * QUOTE_CONFIG.renderScale - 12,
+        Math.floor(height / 2) + 6,
+      );
       expect(hex(p)).toBe(theme.bubble);
     }
   });
 
   test("bubble grows with the content", async () => {
-    const short = await info(await renderQuotePng(message({ text: "hola" }), DARK));
+    const short = await info(
+      await renderQuotePng(message({ text: "hola" }), DARK),
+    );
     const long = await info(
       await renderQuotePng(message({ text: "palabra ".repeat(60) }), DARK),
     );
@@ -72,7 +82,9 @@ describe("renderQuotePng", () => {
   });
 
   test("huge messages stay bounded (truncated)", async () => {
-    const huge = await info(await renderQuotePng(message({ text: "texto ".repeat(5000) }), DARK));
+    const huge = await info(
+      await renderQuotePng(message({ text: "texto ".repeat(5000) }), DARK),
+    );
     expect(huge.height).toBeLessThanOrEqual(
       (QUOTE_CONFIG.maxCanvasHeight + 20) * QUOTE_CONFIG.renderScale,
     );
@@ -91,7 +103,13 @@ describe("renderQuotePng", () => {
 
   test("an invalid avatar falls back to the default one", async () => {
     const png = await renderQuotePng(
-      message({ author: { id: "a", displayName: "A", avatar: Buffer.from("not an image") } }),
+      message({
+        author: {
+          id: "a",
+          displayName: "A",
+          avatar: Buffer.from("not an image"),
+        },
+      }),
       DARK,
     );
     expect(png.length).toBeGreaterThan(0);
@@ -99,7 +117,10 @@ describe("renderQuotePng", () => {
 
   test("a real avatar is drawn inside the circle", async () => {
     const avatar = await solidPng(64, 64, { r: 255, g: 0, b: 0 });
-    const png = await renderQuotePng(message({ author: { id: "a", displayName: "A", avatar } }), DARK);
+    const png = await renderQuotePng(
+      message({ author: { id: "a", displayName: "A", avatar } }),
+      DARK,
+    );
     const { px } = await info(png);
     const s = QUOTE_CONFIG.renderScale;
     // Avatar centre: margin 4 + radius 18.
@@ -107,10 +128,19 @@ describe("renderQuotePng", () => {
   });
 
   test("@username is drawn next to the name (wider name row), never when anonymous", async () => {
-    const plain = await info(await renderQuotePng(message({ text: "x" }), DARK));
+    const plain = await info(
+      await renderQuotePng(message({ text: "x" }), DARK),
+    );
     const withUser = await info(
       await renderQuotePng(
-        message({ text: "x", author: { id: "a", displayName: "Persona Ficticia", username: "persona_ficticia" } }),
+        message({
+          text: "x",
+          author: {
+            id: "a",
+            displayName: "Persona Ficticia",
+            username: "persona_ficticia",
+          },
+        }),
         DARK,
       ),
     );
@@ -119,7 +149,12 @@ describe("renderQuotePng", () => {
       await renderQuotePng(
         message({
           text: "x",
-          author: { id: "anonymous", displayName: "Persona Ficticia", username: "persona_ficticia", anonymous: true },
+          author: {
+            id: "anonymous",
+            displayName: "Persona Ficticia",
+            username: "persona_ficticia",
+            anonymous: true,
+          },
         }),
         DARK,
       ),
@@ -130,7 +165,14 @@ describe("renderQuotePng", () => {
   test("anonymous mode never draws the avatar", async () => {
     const avatar = await solidPng(64, 64, { r: 255, g: 0, b: 0 });
     const png = await renderQuotePng(
-      message({ author: { id: "anonymous", displayName: "Anónimo", avatar, anonymous: true } }),
+      message({
+        author: {
+          id: "anonymous",
+          displayName: "Anónimo",
+          avatar,
+          anonymous: true,
+        },
+      }),
       DARK,
     );
     const { px } = await info(png);
@@ -143,16 +185,24 @@ describe("renderQuotePng", () => {
       quotedMessage: message({ id: "Q", text: "¿Ya terminaste?" }),
     });
     const off = await info(await renderQuotePng(withQuote, DARK));
-    const on = await info(await renderQuotePng(withQuote, { ...DARK, includeReply: true }));
+    const on = await info(
+      await renderQuotePng(withQuote, { ...DARK, includeReply: true }),
+    );
     expect(on.height).toBeGreaterThan(off.height);
   });
 
   test("image messages keep the picture and caption", async () => {
     const photo = await solidPng(800, 400);
-    const plain = await info(await renderQuotePng(message({ text: "hola" }), DARK));
+    const plain = await info(
+      await renderQuotePng(message({ text: "hola" }), DARK),
+    );
     const withImage = await info(
       await renderQuotePng(
-        message({ type: "image", text: "caption", attachment: { type: "image", data: photo } }),
+        message({
+          type: "image",
+          text: "caption",
+          attachment: { type: "image", data: photo },
+        }),
         DARK,
       ),
     );
@@ -162,7 +212,11 @@ describe("renderQuotePng", () => {
   test("an image without caption renders", async () => {
     const photo = await solidPng(300, 600);
     const png = await renderQuotePng(
-      message({ type: "image", text: "", attachment: { type: "image", data: photo } }),
+      message({
+        type: "image",
+        text: "",
+        attachment: { type: "image", data: photo },
+      }),
       DARK,
     );
     expect((await info(png)).height).toBeGreaterThan(100);
@@ -171,7 +225,8 @@ describe("renderQuotePng", () => {
   test("emojis, unicode and formatting render without throwing", async () => {
     const png = await renderQuotePng(
       message({
-        text: "*negrita* _cursiva_ ~tachado~ ```mono``` 👨‍👩‍👧‍👦🇨🇴👍🏽 Ελληνικά Русский https://example.com/" +
+        text:
+          "*negrita* _cursiva_ ~tachado~ ```mono``` 👨‍👩‍👧‍👦🇨🇴👍🏽 Ελληνικά Русский https://example.com/" +
           "a".repeat(200),
         mentions: [{ user: "573000000002", displayName: "Otra" }],
       }),
@@ -183,7 +238,9 @@ describe("renderQuotePng", () => {
 
 describe("formatQuoteTime", () => {
   test("formats in the bot time zone, 24h", () => {
-    expect(formatQuoteTime(new Date(Date.UTC(2026, 0, 1, 19, 32)))).toBe("14:32");
+    expect(formatQuoteTime(new Date(Date.UTC(2026, 0, 1, 19, 32)))).toBe(
+      "14:32",
+    );
   });
 
   test("unknown or invalid dates give no time", () => {
@@ -194,7 +251,10 @@ describe("formatQuoteTime", () => {
 
 describe("quotePngToStickerWebp", () => {
   test("512×512 WebP with alpha, under the WhatsApp size limit", async () => {
-    const png = await renderQuotePng(message({ text: "hola ".repeat(80) }), DARK);
+    const png = await renderQuotePng(
+      message({ text: "hola ".repeat(80) }),
+      DARK,
+    );
     const webp = await quotePngToStickerWebp(png);
     const { meta, px } = await info(webp);
     expect(meta.format).toBe("webp");
@@ -207,7 +267,12 @@ describe("quotePngToStickerWebp", () => {
 
   test("keeps the aspect ratio (transparent padding, no stretching)", async () => {
     const wide = await sharp({
-      create: { width: 1000, height: 250, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 1 } },
+      create: {
+        width: 1000,
+        height: 250,
+        channels: 4,
+        background: { r: 255, g: 0, b: 0, alpha: 1 },
+      },
     })
       .png()
       .toBuffer();
@@ -219,7 +284,9 @@ describe("quotePngToStickerWebp", () => {
   test("noisy content is compressed until it fits", async () => {
     const noise = Buffer.alloc(512 * 512 * 4);
     for (let i = 0; i < noise.length; i++) noise[i] = (i * 2654435761) >>> 24;
-    const png = await sharp(noise, { raw: { width: 512, height: 512, channels: 4 } })
+    const png = await sharp(noise, {
+      raw: { width: 512, height: 512, channels: 4 },
+    })
       .png()
       .toBuffer();
     const webp = await quotePngToStickerWebp(png);

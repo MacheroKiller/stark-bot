@@ -34,11 +34,21 @@ export async function sendButtons(
   jid: string,
   options: SendButtonsOptions,
 ): Promise<boolean> {
-  const { body, footer, title, buttons, mentions, typingMs = 800, fallback = true } = options;
+  const {
+    body,
+    footer,
+    title,
+    buttons,
+    mentions,
+    typingMs = 800,
+    fallback = true,
+  } = options;
 
   const check = validateButtons(buttons);
   if (!jid || !body || !check.ok) {
-    logger.error(`❌ Invalid button message: ${check.ok ? "missing jid or body" : check.reason}`);
+    logger.error(
+      `❌ Invalid button message: ${check.ok ? "missing jid or body" : check.reason}`,
+    );
     return false;
   }
 
@@ -70,7 +80,11 @@ export async function sendButtons(
     if (fallback) {
       const commands = buttonsFallbackText(buttons);
       const { sendMessageToGroup } = await import("./send-message");
-      await sendMessageToGroup(jid, commands ? `${body}\n\n${commands}` : body, mentions);
+      await sendMessageToGroup(
+        jid,
+        commands ? `${body}\n\n${commands}` : body,
+        mentions,
+      );
     }
     return false;
   }

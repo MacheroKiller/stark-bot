@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  POTIONS,
-  getPotionById,
-  getPotionByIndex,
-} from "./potions.catalog";
+import { POTIONS, getPotionById, getPotionByIndex } from "./potions.catalog";
 
 describe("potions catalog", () => {
   test("tiene exactamente 5 licores", () => {

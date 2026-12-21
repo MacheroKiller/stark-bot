@@ -101,7 +101,9 @@ export const GROUP_STATUS_LABELS: Record<GroupStatus, string> = {
   rejected: "🚫 rechazado",
 };
 
-export function isBotEnabled(group: Pick<Group, "botEnabled"> | null | undefined): boolean {
+export function isBotEnabled(
+  group: Pick<Group, "botEnabled"> | null | undefined,
+): boolean {
   return group?.botEnabled !== false;
 }
 
@@ -127,7 +129,9 @@ export function groupPageCommand(page: number): string {
  * `/groups 2` still opens group number 2.
  */
 export function parseGroupPage(query: string): number | undefined {
-  const match = /^(?:p|pag|pág|pagina|página|page)\.?\s*(\d+)$/i.exec(query.trim());
+  const match = /^(?:p|pag|pág|pagina|página|page)\.?\s*(\d+)$/i.exec(
+    query.trim(),
+  );
   if (!match) return undefined;
   const page = Number(match[1]);
   return page >= 1 ? page : undefined;
@@ -262,7 +266,7 @@ const ADMIN_FLAGS: Record<string, boolean> = {
   admin: true,
   public: false,
   publico: false,
-  "público": false,
+  público: false,
 };
 
 /**
@@ -345,7 +349,10 @@ export function groupListButtons(
   const buttons = groups
     .slice(start, start + GROUPS_PAGE_SIZE)
     .map((group, i) =>
-      commandButton(`${start + i + 1}. ${group.name}`, `/groups ${start + i + 1}`),
+      commandButton(
+        `${start + i + 1}. ${group.name}`,
+        `/groups ${start + i + 1}`,
+      ),
     );
 
   if (current > 1) {

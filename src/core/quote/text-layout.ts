@@ -174,7 +174,12 @@ function ellipsize(
     mono: false,
     kind: "text" as const,
   };
-  const ellipsisStyle: TextStyle = { ...style, kind: "text", strike: false, emoji: false };
+  const ellipsisStyle: TextStyle = {
+    ...style,
+    kind: "text",
+    strike: false,
+    emoji: false,
+  };
   const ellipsisWidth = measure(ELLIPSIS, ellipsisStyle);
 
   const glyphs: Glyph[] = line.pieces.flatMap((p) =>
@@ -224,7 +229,11 @@ export function layoutText(
       builder.addLongWord(token.glyphs);
     }
   }
-  if (!builder.isEmpty || builder.lines.length === 0 || tokens.at(-1)?.type === "newline") {
+  if (
+    !builder.isEmpty ||
+    builder.lines.length === 0 ||
+    tokens.at(-1)?.type === "newline"
+  ) {
     builder.breakLine();
   }
 

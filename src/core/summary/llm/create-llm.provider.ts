@@ -5,8 +5,7 @@ import { OpenAiCompatibleLlmProvider } from "./openai-compatible.provider";
 export type AiProviderId = "gemini" | "openai" | "openai-compatible";
 
 export type CreateLlmFromEnvResult =
-  | { ok: true; provider: LlmProvider }
-  | { ok: false; reason: string };
+  { ok: true; provider: LlmProvider } | { ok: false; reason: string };
 
 function normalizeProviderId(raw: string | undefined): AiProviderId | null {
   if (!raw) return null;
@@ -83,7 +82,7 @@ export function createLlmFromEnv(
         return {
           ok: false,
           reason:
-            'AI_PROVIDER=openai-compatible requires AI_BASE_URL (e.g. https://api.groq.com/openai/v1)',
+            "AI_PROVIDER=openai-compatible requires AI_BASE_URL (e.g. https://api.groq.com/openai/v1)",
         };
       }
       return {

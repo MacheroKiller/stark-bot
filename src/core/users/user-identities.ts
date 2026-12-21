@@ -35,7 +35,9 @@ export async function resolveUserIdentities(
 }
 
 /** LID → phone JID through the live socket (lazy: the client imports the registry). */
-export async function defaultPnForLid(lid: string): Promise<string | undefined> {
+export async function defaultPnForLid(
+  lid: string,
+): Promise<string | undefined> {
   try {
     const { whatsappClient } = await import("../whatsapp/client");
     const pn = await whatsappClient

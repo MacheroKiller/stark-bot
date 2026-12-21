@@ -11,21 +11,13 @@ function cooldownKey(groupJid: string, userJid: string): string {
 export class AttackCooldown {
   private readonly lastAttackAt = new Map<string, number>();
 
-  remainingMs(
-    groupJid: string,
-    userJid: string,
-    now = Date.now(),
-  ): number {
+  remainingMs(groupJid: string, userJid: string, now = Date.now()): number {
     const last = this.lastAttackAt.get(cooldownKey(groupJid, userJid));
     if (last == null) return 0;
     return Math.max(0, last + ATTACK_COOLDOWN_MS - now);
   }
 
-  tryAcquire(
-    groupJid: string,
-    userJid: string,
-    now = Date.now(),
-  ): boolean {
+  tryAcquire(groupJid: string, userJid: string, now = Date.now()): boolean {
     if (this.remainingMs(groupJid, userJid, now) > 0) return false;
     this.lastAttackAt.set(cooldownKey(groupJid, userJid), now);
     return true;

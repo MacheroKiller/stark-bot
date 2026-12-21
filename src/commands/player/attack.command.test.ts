@@ -43,11 +43,7 @@ const fakeWalletService = {
 } as unknown as WalletService;
 
 function newCommand() {
-  return new AttackCommand(
-    fakeUserService,
-    fakeWalletService,
-    resolveAttack,
-  );
+  return new AttackCommand(fakeUserService, fakeWalletService, resolveAttack);
 }
 
 function msgWithMention(jid: string) {
@@ -130,13 +126,23 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       });
@@ -164,7 +170,12 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
@@ -199,16 +210,23 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{
-            id: "la-espada-del-infinito-sword-of-a-thousand-truths",
-            name: "La Espada del Infinito / Sword of a Thousand Truths",
-          }],
+          hand: [
+            {
+              id: "la-espada-del-infinito-sword-of-a-thousand-truths",
+              name: "La Espada del Infinito / Sword of a Thousand Truths",
+            },
+          ],
         },
         hp: 100,
       });
@@ -243,7 +261,12 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
@@ -285,7 +308,12 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
@@ -328,7 +356,12 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 100,
       })
@@ -358,16 +391,23 @@ describe("AttackCommand", () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{ id: "la-chancla-de-mama-cultura-pop-memes", name: "La chancla de mamá (Cultura pop / Memes)" }],
+          hand: [
+            {
+              id: "la-chancla-de-mama-cultura-pop-memes",
+              name: "La chancla de mamá (Cultura pop / Memes)",
+            },
+          ],
         },
         hp: 1,
       })
       .mockResolvedValueOnce({
         inventory: {
-          hand: [{
-            id: "la-espada-del-infinito-sword-of-a-thousand-truths",
-            name: "La Espada del Infinito / Sword of a Thousand Truths",
-          }],
+          hand: [
+            {
+              id: "la-espada-del-infinito-sword-of-a-thousand-truths",
+              name: "La Espada del Infinito / Sword of a Thousand Truths",
+            },
+          ],
         },
         hp: 100,
       });

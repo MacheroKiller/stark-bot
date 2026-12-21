@@ -18,9 +18,12 @@ function mergeStacks(
   return out;
 }
 
-function mergeInventory(into: UserInventory, from: UserInventory): UserInventory {
+function mergeInventory(
+  into: UserInventory,
+  from: UserInventory,
+): UserInventory {
   return {
-    hand: into.hand?.length ? into.hand : from.hand ?? [],
+    hand: into.hand?.length ? into.hand : (from.hand ?? []),
     potions: mergeStacks(into.potions, from.potions),
     drugs: mergeStacks(into.drugs, from.drugs),
     fish: mergeStacks(into.fish, from.fish),
@@ -54,10 +57,7 @@ export async function rekeyWhatsappIdentity(
 
   const toUser = await users.findOne({ groupWhatsappId, whatsappId: to });
   if (!toUser) {
-    await users.updateOne(
-      { _id: fromUser._id },
-      { $set: { whatsappId: to } },
-    );
+    await users.updateOne({ _id: fromUser._id }, { $set: { whatsappId: to } });
   } else {
     const merged = mergePlayer(toUser, fromUser);
     await users.updateOne(
@@ -123,10 +123,16 @@ function mergePlayer(keep: User, donor: User): User {
       lure: Math.max(keepLure, donorLure) as 0 | 1 | 2 | 3,
     },
     ownedWeaponIds: [
-      ...new Set([...(keep.ownedWeaponIds ?? []), ...(donor.ownedWeaponIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedWeaponIds ?? []),
+        ...(donor.ownedWeaponIds ?? []),
+      ]),
     ],
     ownedLuxuryIds: [
-      ...new Set([...(keep.ownedLuxuryIds ?? []), ...(donor.ownedLuxuryIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedLuxuryIds ?? []),
+        ...(donor.ownedLuxuryIds ?? []),
+      ]),
     ],
     hp: Math.max(keep.hp ?? 0, donor.hp ?? 0),
     totalMessagesSent: Math.max(
@@ -143,11 +149,17 @@ export async function rekeyWallet(
   session?: ClientSession,
 ): Promise<void> {
   const wallets = getWalletCollection();
-  const options = session ? [{ session }] as const : [] as const;
-  const fromWallet = await wallets.findOne({ groupWhatsappId, whatsappId: from }, ...options);
+  const options = session ? ([{ session }] as const) : ([] as const);
+  const fromWallet = await wallets.findOne(
+    { groupWhatsappId, whatsappId: from },
+    ...options,
+  );
   if (!fromWallet) return;
 
-  const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to }, ...options);
+  const toWallet = await wallets.findOne(
+    { groupWhatsappId, whatsappId: to },
+    ...options,
+  );
   if (!toWallet) {
     await wallets.updateOne(
       { _id: fromWallet._id },

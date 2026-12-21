@@ -65,7 +65,9 @@ function runFfmpeg(args: string[]): Promise<void> {
  * Builds an H.264 MP4 of the spin landing on `winningNumber`.
  * WhatsApp “GIFs” are MP4 + gifPlayback — raw .gif buffers do not play.
  */
-export async function encodeRouletteGif(winningNumber: number): Promise<Buffer> {
+export async function encodeRouletteGif(
+  winningNumber: number,
+): Promise<Buffer> {
   const dir = await mkdtemp(join(tmpdir(), "roulette-spin-"));
   try {
     let frameNo = 0;
@@ -82,7 +84,10 @@ export async function encodeRouletteGif(winningNumber: number): Promise<Buffer> 
       frameNo += 1;
     }
 
-    const lastPath = join(dir, `frame-${String(frameNo - 1).padStart(3, "0")}.png`);
+    const lastPath = join(
+      dir,
+      `frame-${String(frameNo - 1).padStart(3, "0")}.png`,
+    );
     const lastPng = await readFile(lastPath);
     for (let h = 0; h < HOLD_FRAMES; h++) {
       await writeFile(

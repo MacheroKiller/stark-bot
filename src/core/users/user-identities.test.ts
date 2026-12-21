@@ -23,9 +23,12 @@ describe("resolveUserIdentities", () => {
   });
 
   test("un número se devuelve normalizado y sin consultar", async () => {
-    const ids = await resolveUserIdentities("100000000003:4@s.whatsapp.net", async () => {
-      throw new Error("no debería consultar");
-    });
+    const ids = await resolveUserIdentities(
+      "100000000003:4@s.whatsapp.net",
+      async () => {
+        throw new Error("no debería consultar");
+      },
+    );
     expect(ids).toEqual({ jid: PHONE, all: [PHONE] });
   });
 });

@@ -14,12 +14,15 @@ import {
 // socket it pulls in, out of this test.)
 const createAndSendStickerFromMessage = mock(async () => true);
 mock.module("./sticker.service", () => ({
-  getImageMessage: (m: proto.IWebMessageInfo) => m.message?.imageMessage ?? null,
-  getVideoMessage: (m: proto.IWebMessageInfo) => m.message?.videoMessage ?? null,
+  getImageMessage: (m: proto.IWebMessageInfo) =>
+    m.message?.imageMessage ?? null,
+  getVideoMessage: (m: proto.IWebMessageInfo) =>
+    m.message?.videoMessage ?? null,
   getQuotedMediaStub: (m: proto.IWebMessageInfo) => {
     const ctx = m.message?.extendedTextMessage?.contextInfo;
     const q = ctx?.quotedMessage;
-    if (!ctx?.stanzaId || !q || (!q.imageMessage && !q.videoMessage)) return null;
+    if (!ctx?.stanzaId || !q || (!q.imageMessage && !q.videoMessage))
+      return null;
     return { key: { id: ctx.stanzaId }, message: q };
   },
   createAndSendStickerFromMessage,
@@ -69,7 +72,11 @@ describe("QuoteCommand / QAliasCommand", () => {
     expect(run).toHaveBeenCalledTimes(1);
     const arg = (run.mock.calls[0] as unknown as [Record<string, any>])[0];
     expect(arg.chatJid).toBe(GROUP);
-    expect(arg.options).toMatchObject({ theme: "light", anonymous: true, output: "sticker" });
+    expect(arg.options).toMatchObject({
+      theme: "light",
+      anonymous: true,
+      output: "sticker",
+    });
   });
 
   test("/quote without a reply explains how to use it", async () => {
@@ -111,7 +118,10 @@ describe("StickerCommand compatibility", () => {
       createQuote: mock(async () => "sent"),
       setPending: mock(() => {}),
     };
-    return { deps, cmd: new StickerCommand(deps as unknown as StickerCommandDeps) };
+    return {
+      deps,
+      cmd: new StickerCommand(deps as unknown as StickerCommandDeps),
+    };
   }
 
   test("image attached to /sticker → image sticker (unchanged)", async () => {
@@ -132,7 +142,11 @@ describe("StickerCommand compatibility", () => {
         message: {
           extendedTextMessage: {
             text: "/sticker",
-            contextInfo: { stanzaId: "Q", participant: USER, quotedMessage: quoted },
+            contextInfo: {
+              stanzaId: "Q",
+              participant: USER,
+              quotedMessage: quoted,
+            },
           },
         },
       });
@@ -145,8 +159,14 @@ describe("StickerCommand compatibility", () => {
     const { deps, cmd } = stickerDeps();
     await cmd.execute("/sticker", GROUP, USER, textReply("frase célebre"));
     expect(deps.createQuote).toHaveBeenCalledTimes(1);
-    const arg = (deps.createQuote.mock.calls[0] as unknown as [Record<string, any>])[0];
-    expect(arg.options).toMatchObject({ theme: "dark", output: "sticker", anonymous: false });
+    const arg = (
+      deps.createQuote.mock.calls[0] as unknown as [Record<string, any>]
+    )[0];
+    expect(arg.options).toMatchObject({
+      theme: "dark",
+      output: "sticker",
+      anonymous: false,
+    });
     expect(deps.createSticker).not.toHaveBeenCalled();
     expect(deps.createSocialSticker).not.toHaveBeenCalled();
     expect(deps.setPending).not.toHaveBeenCalled();
@@ -154,17 +174,27 @@ describe("StickerCommand compatibility", () => {
 
   test("reply to an Instagram/Facebook/YouTube/TikTok link → social sticker, not quote", async () => {
     const cases = [
-      ["miren https://www.instagram.com/reel/abc123/", "www.instagram.com", "instagram.com/reel/abc123"],
+      [
+        "miren https://www.instagram.com/reel/abc123/",
+        "www.instagram.com",
+        "instagram.com/reel/abc123",
+      ],
       ["https://youtu.be/abc123xyz01", "youtu.be", "youtu.be/abc123xyz01"],
-      ["https://www.tiktok.com/@user/video/123", "www.tiktok.com", "tiktok.com/@user/video/123"],
+      [
+        "https://www.tiktok.com/@user/video/123",
+        "www.tiktok.com",
+        "tiktok.com/@user/video/123",
+      ],
     ] as const;
     for (const [text, host, fragment] of cases) {
       const { deps, cmd } = stickerDeps();
       await cmd.execute("/sticker", GROUP, USER, textReply(text));
       expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
-      const arg = (deps.createSocialSticker.mock.calls[0] as unknown as [
-        Record<string, any>,
-      ])[0];
+      const arg = (
+        deps.createSocialSticker.mock.calls[0] as unknown as [
+          Record<string, any>,
+        ]
+      )[0];
       expect(arg.host).toBe(host);
       expect(arg.url).toContain(fragment);
       expect(deps.createQuote).not.toHaveBeenCalled();
@@ -212,9 +242,9 @@ describe("StickerCommand compatibility", () => {
       },
     );
     expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
-    const arg = (deps.createSocialSticker.mock.calls[0] as unknown as [
-      Record<string, any>,
-    ])[0];
+    const arg = (
+      deps.createSocialSticker.mock.calls[0] as unknown as [Record<string, any>]
+    )[0];
     expect(arg.host).toBe("www.youtube.com");
     expect(arg.url).toContain("youtube.com/shorts/abc123");
     expect(deps.createQuote).not.toHaveBeenCalled();

@@ -31,11 +31,11 @@ export function buildBottlePrompt(
 
   return [
     "Sos el maestro de ceremonias de un juego de la botella por WhatsApp entre amigos adultos que NO están juntos en persona (cada uno en su casa / ciudad).",
-    "Generá UNA sola línea de juego en español rioplatense (tono \"vos\"): pregunta incómoda, confesión, \"qué harías si…\", o un reto que se pueda cumplir por chat (texto, audio, foto inocente, votación).",
+    'Generá UNA sola línea de juego en español rioplatense (tono "vos"): pregunta incómoda, confesión, "qué harías si…", o un reto que se pueda cumplir por chat (texto, audio, foto inocente, votación).',
     "Variá el tipo: a veces VERDAD / pregunta incómoda, a veces RETO por WhatsApp. No hagas solo un tipo.",
     "La situación DEBE involucrar a las dos personas (A y B).",
-    "Tono picante-suave e incómodo (crushs, celos, secretos, opiniones, ligues, \"preferís…\"). Nada explícito sexual, nada de actos físicos en persona, nada ilegal, nada con menores, nada de violencia.",
-    "Respondé SOLO con el texto (1 a 3 líneas). Sin comillas, sin prefacio, sin etiquetar \"Verdad:\" / \"Reto:\".",
+    'Tono picante-suave e incómodo (crushs, celos, secretos, opiniones, ligues, "preferís…"). Nada explícito sexual, nada de actos físicos en persona, nada ilegal, nada con menores, nada de violencia.',
+    'Respondé SOLO con el texto (1 a 3 líneas). Sin comillas, sin prefacio, sin etiquetar "Verdad:" / "Reto:".',
     "Usá exactamente estos nombres en el texto: " +
       `A = ${labels.labelA}, B = ${labels.labelB}.`,
     "",

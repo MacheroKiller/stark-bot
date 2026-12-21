@@ -33,7 +33,11 @@ export class RejectCommand implements CommandHandler {
       const buttons = pendingGroupButtons(groups, this.command, "🚫");
       const sent =
         buttons.length > 0 &&
-        (await sendButtons(groupSender, { body: list, buttons, fallback: false }));
+        (await sendButtons(groupSender, {
+          body: list,
+          buttons,
+          fallback: false,
+        }));
       if (!sent) await sendMessageToGroup(groupSender, list);
       return;
     }
@@ -44,7 +48,10 @@ export class RejectCommand implements CommandHandler {
 
     const lookup = findGroup(query, groups);
     if (!lookup.ok) {
-      await sendMessageToGroup(groupSender, groupLookupErrorText(lookup, query));
+      await sendMessageToGroup(
+        groupSender,
+        groupLookupErrorText(lookup, query),
+      );
       return;
     }
     const group = lookup.group;

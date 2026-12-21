@@ -62,7 +62,10 @@ export function ensureQuoteFonts(): void {
   register(join(FONTS_DIR, "Roboto-Regular.ttf"), QUOTE_FONT_SANS);
   register(join(FONTS_DIR, "Roboto-Bold.ttf"), QUOTE_FONT_SANS_BOLD);
   register(join(FONTS_DIR, "Roboto-Italic.ttf"), QUOTE_FONT_SANS_ITALIC);
-  register(join(FONTS_DIR, "Roboto-BoldItalic.ttf"), QUOTE_FONT_SANS_BOLD_ITALIC);
+  register(
+    join(FONTS_DIR, "Roboto-BoldItalic.ttf"),
+    QUOTE_FONT_SANS_BOLD_ITALIC,
+  );
   register(join(FONTS_DIR, "RobotoMono-Regular.ttf"), QUOTE_FONT_MONO);
   register(join(FONTS_DIR, "DejaVuSans.ttf"), QUOTE_FONT_FALLBACK);
   register(join(FONTS_DIR, "DejaVuSans-Bold.ttf"), QUOTE_FONT_FALLBACK);
@@ -100,13 +103,23 @@ function sansFace(bold: boolean, italic: boolean): string {
  */
 export function quoteFont(
   size: number,
-  opts: { bold?: boolean; italic?: boolean; mono?: boolean; emoji?: boolean } = {},
+  opts: {
+    bold?: boolean;
+    italic?: boolean;
+    mono?: boolean;
+    emoji?: boolean;
+  } = {},
 ): string {
   const sans = sansFace(Boolean(opts.bold), Boolean(opts.italic));
   const families = (
     opts.emoji
       ? [QUOTE_FONT_EMOJI, sans, QUOTE_FONT_FALLBACK]
-      : [opts.mono ? QUOTE_FONT_MONO : null, sans, QUOTE_FONT_EMOJI, QUOTE_FONT_FALLBACK]
+      : [
+          opts.mono ? QUOTE_FONT_MONO : null,
+          sans,
+          QUOTE_FONT_EMOJI,
+          QUOTE_FONT_FALLBACK,
+        ]
   )
     .filter(Boolean)
     .join(", ");
@@ -115,4 +128,3 @@ export function quoteFont(
   const weight = opts.bold && opts.mono ? "bold " : "";
   return `${style}${weight}${size}px ${families}`;
 }
-

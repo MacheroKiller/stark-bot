@@ -17,9 +17,7 @@ describe("mimicMessage", () => {
   });
 
   test("rewrites a phone token to the mentioned LID", () => {
-    const result = mimicMessage("mira @573212864594", [
-      "131065322680461@lid",
-    ]);
+    const result = mimicMessage("mira @573212864594", ["131065322680461@lid"]);
 
     expect(result.text).toBe("miri @131065322680461");
     expect(result.mentions).toEqual(["131065322680461@lid"]);

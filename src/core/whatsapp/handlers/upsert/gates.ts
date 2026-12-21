@@ -13,9 +13,7 @@ import {
 } from "../../send-message";
 import type { ResolvedMessage } from "./resolve-context";
 
-export type GateResult =
-  | { kind: "continue"; group: Group }
-  | { kind: "stop" };
+export type GateResult = { kind: "continue"; group: Group } | { kind: "stop" };
 
 /**
  * Env allowlist, owner DM commands, group approval, bot toggle, and mute.
@@ -77,12 +75,12 @@ export async function applyMessageGates(
     return { kind: "stop" };
   }
 
-  if (isFromGroup && groupService.isMuted(group, context.senderJid) && msg.key) {
-    await deleteMessageInGroup(
-      context.groupJid,
-      msg.key,
-      context.senderJid,
-    );
+  if (
+    isFromGroup &&
+    groupService.isMuted(group, context.senderJid) &&
+    msg.key
+  ) {
+    await deleteMessageInGroup(context.groupJid, msg.key, context.senderJid);
     return { kind: "stop" };
   }
 

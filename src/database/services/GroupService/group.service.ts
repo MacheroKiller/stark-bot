@@ -38,7 +38,11 @@ export class GroupService {
   /** Approved groups where `/casino enable` is on. */
   async findApprovedWithCasino(): Promise<Group[]> {
     return getGroupCollection()
-      .find({ status: "approved", casinoEnabled: true, botEnabled: { $ne: false } })
+      .find({
+        status: "approved",
+        casinoEnabled: true,
+        botEnabled: { $ne: false },
+      })
       .toArray();
   }
 

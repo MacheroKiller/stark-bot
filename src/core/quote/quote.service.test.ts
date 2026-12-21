@@ -14,8 +14,6 @@ import { createAndSendQuote, type QuoteServiceDeps } from "./quote.service";
 import { quotePngToStickerWebp } from "./quote.sticker";
 import type { QuoteExtractorDeps } from "./quote.extractor";
 
-
-
 const CHAT = "120363000000000001@g.us";
 
 const extractor: QuoteExtractorDeps = {
@@ -32,7 +30,11 @@ const extractor: QuoteExtractorDeps = {
 
 function replyTo(quoted: proto.IMessage): proto.IWebMessageInfo {
   return {
-    key: { remoteJid: CHAT, id: "CMD", participant: "573000000002@s.whatsapp.net" },
+    key: {
+      remoteJid: CHAT,
+      id: "CMD",
+      participant: "573000000002@s.whatsapp.net",
+    },
     message: {
       extendedTextMessage: {
         text: "/q",
@@ -202,7 +204,8 @@ describe("createAndSendQuote", () => {
       },
       toSticker: async (b) => b,
     });
-    const total = QUOTE_CONFIG.maxConcurrentRenders + QUOTE_CONFIG.maxQueuedRenders + 1;
+    const total =
+      QUOTE_CONFIG.maxConcurrentRenders + QUOTE_CONFIG.maxQueuedRenders + 1;
     const all = Array.from({ length: total }, () =>
       createAndSendQuote({
         chatJid: CHAT,
@@ -215,6 +218,8 @@ describe("createAndSendQuote", () => {
     release();
     const outcomes = await Promise.all(all);
     expect(outcomes.filter((o) => o === "busy")).toHaveLength(1);
-    expect(sendText.mock.calls.some((c) => c[1] === QUOTE_BUSY_TEXT)).toBe(true);
+    expect(sendText.mock.calls.some((c) => c[1] === QUOTE_BUSY_TEXT)).toBe(
+      true,
+    );
   });
 });

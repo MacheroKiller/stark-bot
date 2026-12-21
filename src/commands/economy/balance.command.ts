@@ -33,7 +33,11 @@ export class BalanceCommand implements CommandHandler {
   ): Promise<void> {
     if (!(await requireGroup(groupSender, USAGE))) return;
 
-    const parts = message.trim().split(/\s+/).slice(1).map((p) => p.toLowerCase());
+    const parts = message
+      .trim()
+      .split(/\s+/)
+      .slice(1)
+      .map((p) => p.toLowerCase());
     const mentionedJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
 

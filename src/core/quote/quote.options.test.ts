@@ -43,7 +43,9 @@ describe("parseQuoteOptions", () => {
       },
     });
     const q = parseQuoteOptions("/quote dark reply");
-    expect(q.ok && q.options.includeReply && q.options.theme === "dark").toBe(true);
+    expect(q.ok && q.options.includeReply && q.options.theme === "dark").toBe(
+      true,
+    );
   });
 
   test("the last theme wins", () => {
@@ -70,7 +72,14 @@ describe("parseQuoteOptions", () => {
   });
 
   test("help text lists every option", () => {
-    for (const word of ["dark", "light", "anonymous", "image", "reply", "help"]) {
+    for (const word of [
+      "dark",
+      "light",
+      "anonymous",
+      "image",
+      "reply",
+      "help",
+    ]) {
       expect(QUOTE_HELP_TEXT).toContain(word);
     }
   });

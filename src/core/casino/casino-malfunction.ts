@@ -43,8 +43,7 @@ export async function maybeMachineMalfunction(params: {
   if (extra <= 0) return null;
 
   const walletService = params.walletService ?? new WalletService();
-  const casinoBankService =
-    params.casinoBankService ?? new CasinoBankService();
+  const casinoBankService = params.casinoBankService ?? new CasinoBankService();
 
   try {
     await casinoBankService.debitForGame(params.gameId, extra);

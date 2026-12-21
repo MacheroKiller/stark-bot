@@ -97,8 +97,9 @@ export class TradeCommand implements CommandHandler {
         if (!parsed) return null;
         return { ...parsed, offer: entry.data };
       })
-      .filter((row): row is { from: string; to: string; offer: TradeOffer } =>
-        row !== null,
+      .filter(
+        (row): row is { from: string; to: string; offer: TradeOffer } =>
+          row !== null,
       );
   }
 
@@ -170,7 +171,10 @@ export class TradeCommand implements CommandHandler {
       return;
     }
     if (!Number.isInteger(qty) || qty < 1) {
-      await sendMessageToGroup(groupJid, "La cantidad tiene que ser un entero ≥ 1.");
+      await sendMessageToGroup(
+        groupJid,
+        "La cantidad tiene que ser un entero ≥ 1.",
+      );
       return;
     }
 
@@ -211,7 +215,9 @@ export class TradeCommand implements CommandHandler {
 
     const ready = [...partners].filter((other) => {
       return (
-        getPendingConfirmation<TradeOffer>(tradeKey(groupJid, userJid, other)) &&
+        getPendingConfirmation<TradeOffer>(
+          tradeKey(groupJid, userJid, other),
+        ) &&
         getPendingConfirmation<TradeOffer>(tradeKey(groupJid, other, userJid))
       );
     });
@@ -236,11 +242,7 @@ export class TradeCommand implements CommandHandler {
     await sendMessageToGroup(groupJid, lines.join("\n"), mentions);
   }
 
-  private async swap(
-    groupJid: string,
-    a: string,
-    b: string,
-  ): Promise<string> {
+  private async swap(groupJid: string, a: string, b: string): Promise<string> {
     const offerA = getPendingConfirmation<TradeOffer>(tradeKey(groupJid, a, b));
     const offerB = getPendingConfirmation<TradeOffer>(tradeKey(groupJid, b, a));
     if (!offerA || !offerB) return "La oferta ya no está.";
@@ -329,7 +331,12 @@ export class TradeCommand implements CommandHandler {
       );
       return;
     }
-    await this.userService.addFishLoot(groupJid, userJid, offer.lootId, offer.qty);
+    await this.userService.addFishLoot(
+      groupJid,
+      userJid,
+      offer.lootId,
+      offer.qty,
+    );
   }
 }
 
