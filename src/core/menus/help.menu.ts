@@ -202,7 +202,7 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Pesca",
         entries: [
-          { source: "/fish", command: "/fish", description: "lanzar la caña (cooldown 15s)" },
+          { source: "/fish", command: "/fish", description: "lanzar la caña (cooldown 1 min 15 s)" },
           { source: "/anvil", command: "/anvil luck|lure", description: "aplicar libro a la caña (yunque + libro)" },
           { source: "/fish", command: "/shop fish", description: "cañas, yunque y venta de pesca" },
           { source: "/fish", command: "/shop buy fish rod <1-6>", description: "comprar y equipar caña" },
