@@ -112,7 +112,8 @@ async function stabilizeSenderIdentity(
 
   for (const alias of aliases) {
     try {
-      await rekeyWhatsappIdentity(context.groupJid, alias, preferred);
+      const { rekeyRaceWallet } = await import("../../../../database/services/RaceService/race.identity");
+      await rekeyWhatsappIdentity(context.groupJid, alias, preferred, rekeyRaceWallet);
     } catch (error) {
       logger.warn("[identity] Failed to rekey sender", {
         groupJid: context.groupJid,

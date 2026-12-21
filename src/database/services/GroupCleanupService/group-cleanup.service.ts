@@ -1,3 +1,4 @@
+import { getRaceCollection, getRaceReceiptCollection } from "../../models/race.model";
 import { getGroupCollection } from "../../models/group.model";
 import { getMessageLogCollection } from "../../models/messageLog.model";
 import { getUserCollection } from "../../models/user.model";
@@ -31,6 +32,7 @@ export interface GroupCleanupCollections {
   wallets: () => Deletable;
   messageLogs: () => Deletable;
   summaryReports: () => Deletable;
+  purgeRaces?: (group: string) => Promise<void>;
 }
 
 const defaultCollections: GroupCleanupCollections = {
@@ -39,6 +41,14 @@ const defaultCollections: GroupCleanupCollections = {
   wallets: getWalletCollection,
   messageLogs: getMessageLogCollection,
   summaryReports: getWeeklySummaryReportCollection,
+  async purgeRaces(group) {
+    // Fence new race transactions before refunding active stakes or erasing history.
+    await getGroupCollection().updateOne({ whatsappId: group }, { $set: { casinoEnabled: false } });
+    const { raceService } = await import("../../../core/casino/race/race.runtime");
+    await raceService.closeGroup(group);
+    await getRaceCollection().deleteMany({ groupWhatsappId: group });
+    await getRaceReceiptCollection().deleteMany({ groupWhatsappId: group });
+  },
 };
 
 export class GroupCleanupService {
@@ -53,6 +63,7 @@ export class GroupCleanupService {
   async purgeGroup(groupWhatsappId: string): Promise<GroupPurgeResult> {
     const byGroup = { groupWhatsappId };
     const c = this.collections;
+    await c.purgeRaces?.(groupWhatsappId);
 
     const [users, wallets, messageLogs, summaryReports] = await Promise.all([
       c.users().deleteMany(byGroup),

@@ -152,6 +152,7 @@ const SECTIONS: HelpSection[] = [
           { source: "/roulette", command: "/roulette rules", description: "reglas de ruleta" },
           { source: "/coinflip", command: "/coinflip rules", description: "reglas de coinflip" },
           { source: "/blackjack", command: "/blackjack rules", description: "reglas de blackjack" },
+          { source: "/race", command: "/race", description: "carreras de caballos · /race help" },
           { source: "/bj", command: "/bj <amount>", description: "entrar a una ronda de blackjack" },
         ],
       },

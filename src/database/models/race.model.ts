@@ -17,11 +17,30 @@ export function getRaceReceiptCollection() {
 }
 
 export async function ensureRaceIndexes(): Promise<void> {
-  await getRaceCollection().createIndex({ groupWhatsappId: 1 }, { unique: true, partialFilterExpression: { active: true } });
-  await getRaceCollection().createIndex({ groupWhatsappId: 1, completedAt: -1 });
+  await getRaceCollection().createIndex(
+    { groupWhatsappId: 1 },
+    { unique: true, partialFilterExpression: { active: true } },
+  );
+  await getRaceCollection().createIndex({
+    groupWhatsappId: 1,
+    completedAt: -1,
+  });
+  await getRaceCollection().createIndex({
+    groupWhatsappId: 1,
+    "bets.userJid": 1,
+  });
   await getRaceCollection().createIndex({ active: 1, closesAt: 1 });
-  await getRaceCollection().createIndex({ "notification.sent": 1, "notification.nextAt": 1 });
-  await getRaceCollection().createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-  await getRaceReceiptCollection().createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await getRaceCollection().createIndex({
+    "notification.sent": 1,
+    "notification.nextAt": 1,
+  });
+  await getRaceCollection().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0 },
+  );
+  await getRaceReceiptCollection().createIndex(
+    { expiresAt: 1 },
+    { expireAfterSeconds: 0 },
+  );
   await getRaceReceiptCollection().createIndex({ groupWhatsappId: 1 });
 }

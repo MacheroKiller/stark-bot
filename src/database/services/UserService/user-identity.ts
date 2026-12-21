@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import type { User, UserInventory } from "../../interfaces/user.interface";
 import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
@@ -37,6 +38,7 @@ export async function rekeyWhatsappIdentity(
   groupWhatsappId: string,
   fromJid: string,
   toJid: string,
+  walletRekey = rekeyWallet,
 ): Promise<void> {
   const from = normalizeUserJid(fromJid);
   const to = normalizeUserJid(toJid);
@@ -45,7 +47,7 @@ export async function rekeyWhatsappIdentity(
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
   if (!fromUser) {
-    await rekeyWallet(groupWhatsappId, from, to);
+    await walletRekey(groupWhatsappId, from, to);
     await rekeyModerationLists(groupWhatsappId, from, to);
     return;
   }
@@ -77,7 +79,7 @@ export async function rekeyWhatsappIdentity(
     await users.deleteOne({ _id: fromUser._id });
   }
 
-  await rekeyWallet(groupWhatsappId, from, to);
+  await walletRekey(groupWhatsappId, from, to);
   await rekeyModerationLists(groupWhatsappId, from, to);
   logger.info("[identity] Rekeyed user JID in group", {
     groupWhatsappId,
@@ -134,20 +136,23 @@ function mergePlayer(keep: User, donor: User): User {
   };
 }
 
-async function rekeyWallet(
+export async function rekeyWallet(
   groupWhatsappId: string,
   from: string,
   to: string,
+  session?: ClientSession,
 ): Promise<void> {
   const wallets = getWalletCollection();
-  const fromWallet = await wallets.findOne({ groupWhatsappId, whatsappId: from });
+  const options = session ? [{ session }] as const : [] as const;
+  const fromWallet = await wallets.findOne({ groupWhatsappId, whatsappId: from }, ...options);
   if (!fromWallet) return;
 
-  const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to });
+  const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to }, ...options);
   if (!toWallet) {
     await wallets.updateOne(
       { _id: fromWallet._id },
       { $set: { whatsappId: to } },
+      ...options,
     );
     return;
   }
@@ -159,8 +164,9 @@ async function rekeyWallet(
         balance: (toWallet.balance ?? 0) + (fromWallet.balance ?? 0),
       },
     },
+    ...options,
   );
-  await wallets.deleteOne({ _id: fromWallet._id });
+  await wallets.deleteOne({ _id: fromWallet._id }, ...options);
 }
 
 async function rekeyModerationLists(

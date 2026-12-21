@@ -21,6 +21,7 @@ export function buildCasinoGamesMenu(): string {
       menuCommand("/roulette rules", "Ruleta"),
       menuCommand("/coinflip rules", "Coinflip"),
       menuCommand("/blackjack rules", "Blackjack"),
+      menuCommand("/race help", "Carreras de caballos"),
     ],
     [
       menuHeading("Apuestas"),
@@ -28,6 +29,7 @@ export function buildCasinoGamesMenu(): string {
       menuCommand("/sb <bet> <amount>", "apostar en Sic Bo"),
       menuCommand("/r <bet> <amount>", "apostar en ruleta"),
       menuCommand("/bj <amount>", "entrar a blackjack"),
+      menuCommand("/race", "iniciar o consultar una carrera"),
     ],
     [
       menuHeading("Dinero"),

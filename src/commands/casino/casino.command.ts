@@ -119,6 +119,7 @@ export class CasinoCommand implements CommandHandler {
         `🎡 *Roulette:* ${formatCopCurrency(bank.games.roulette.net)}`,
         `🪙 *Coinflip:* ${formatCopCurrency(bank.games.coinflip?.net ?? 0)}`,
         `🃏 *Blackjack:* ${formatCopCurrency(bank.games.blackjack?.net ?? 0)}`,
+        `🏇 *Carreras:* ${formatCopCurrency(bank.games.race?.net ?? 0)}`,
       ].join("\n"),
     );
   }
@@ -155,6 +156,7 @@ export class CasinoCommand implements CommandHandler {
     sicBoMachine.stop(groupJid);
     rouletteMachine.stop(groupJid);
     blackjackMachine.stop(groupJid);
+    await (await import("../../core/casino/race/race.runtime")).raceService.closeGroup(groupJid);
     await sendMessageToGroup(groupJid, "Casino disabled in this group.");
   }
 
@@ -163,6 +165,7 @@ export class CasinoCommand implements CommandHandler {
    * Intentionally silent aside from the single enable reply.
    */
   private async seedCasinoEconomy(groupJid: string): Promise<void> {
+    await (await import("../../core/casino/race/race.runtime")).raceService.closeGroup(groupJid);
     await this.casinoBankService.resetWithCapital(CASINO_ENABLE_BANK);
     await this.userService.resetGroupPlayers(groupJid);
     await this.walletService.resetGroupWallets(

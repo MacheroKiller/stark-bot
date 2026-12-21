@@ -1,4 +1,8 @@
 import { handlers } from "./commands/command.registry";
+import { pruneRaceMedia } from "./core/casino/race/race.media";
+import { raceService } from "./core/casino/race/race.runtime";
+import { raceDelivery } from "./core/casino/race/race.whatsapp";
+import { RaceScheduler } from "./core/schedulers/race.scheduler";
 import { RankRewardScheduler } from "./core/schedulers/rank-reward.scheduler";
 import { WeeklySummaryScheduler } from "./core/schedulers/weekly-summary.scheduler";
 import { createLlmFromEnv } from "./core/summary/llm/create-llm.provider";
@@ -29,6 +33,8 @@ export class Application {
     await this.initializeWhatsApp();
     this.startWeeklySummaryScheduler();
     new RankRewardScheduler().start();
+    new RaceScheduler(raceService, raceDelivery).start();
+    void pruneRaceMedia().catch(() => this.logger.warn("[Race] Temporary file cleanup failed"));
 
     this.logger.info("Stark Bot initialized successfully");
   }

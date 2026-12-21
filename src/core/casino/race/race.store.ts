@@ -2,7 +2,7 @@ import type { Race } from "./race.types";
 
 /** Operations inside one atomic race/economy transaction. */
 export interface RaceTransaction {
-  eligible(group: string): Promise<boolean>;
+  eligible(group: string, lock?: boolean): Promise<boolean>;
   active(group: string): Promise<Race | null>;
   latest(group: string): Promise<Race | null>;
   get(id: string): Promise<Race | null>;
@@ -21,5 +21,10 @@ export interface RaceStore {
   history(group: string, user?: string): Promise<Race[]>;
   due(now: Date): Promise<Race[]>;
   claimNotification(id: string, now: Date, token: string): Promise<Race | null>;
-  finishNotification(id: string, token: string, sent: boolean, now: Date): Promise<void>;
+  finishNotification(
+    id: string,
+    token: string,
+    sent: boolean,
+    now: Date,
+  ): Promise<void>;
 }

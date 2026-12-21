@@ -1,4 +1,11 @@
-export type RaceState = "CREATED" | "BETTING" | "LOCKED" | "RUNNING" | "SETTLING" | "COMPLETED" | "CANCELLED";
+export type RaceState =
+  | "CREATED"
+  | "BETTING"
+  | "LOCKED"
+  | "RUNNING"
+  | "SETTLING"
+  | "COMPLETED"
+  | "CANCELLED";
 
 export interface Horse {
   number: number;
@@ -25,6 +32,12 @@ export interface Finish {
   time: number;
 }
 
+export interface SimulationRules {
+  distance: number;
+  stepSeconds: number;
+  maxSimulationSeconds: number;
+}
+
 export interface RaceResult {
   distance: number;
   snapshots: RaceSnapshot[];
@@ -48,6 +61,7 @@ export interface Race {
   completedAt?: Date;
   expiresAt?: Date;
   seed: number;
+  simulation: SimulationRules;
   horses: Horse[];
   bets: RaceBet[];
   result?: RaceResult;
