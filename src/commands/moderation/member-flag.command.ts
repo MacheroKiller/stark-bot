@@ -3,6 +3,10 @@ import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import type { Group } from "../../database/interfaces/group.interface";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
+import {
+  defaultPnForLid,
+  resolveUserIdentities,
+} from "../../core/users/user-identities";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import type { CommandHandler } from "../command.interface";
 import { requireGroup } from "../shared/require-group";
@@ -63,8 +67,8 @@ export function memberFlagCommand(
         return;
       }
 
-      const targetJid = getMentionedUser(msgObj);
-      if (!targetJid) {
+      const mentioned = getMentionedUser(msgObj);
+      if (!mentioned) {
         await sendMessageToGroup(
           groupJid,
           `Menciona al usuario: \`/${opts.name} @user\``,
@@ -78,23 +82,34 @@ export function memberFlagCommand(
         return;
       }
 
-      const flagged = opts.isFlagged(this.groupService, group, targetJid);
-      const mentionLabel = removeLidSuffix(targetJid);
+      // The list may hold the LID (flagged before they wrote) or the phone
+      // JID (rekeyed once they wrote): check and clear both.
+      const ids = await resolveUserIdentities(mentioned, defaultPnForLid);
+      const flagged = ids.all.some((jid) =>
+        opts.isFlagged(this.groupService, group, jid),
+      );
+      const mentionLabel = removeLidSuffix(mentioned);
 
       if (flagged === opts.wantFlagged) {
         await sendMessageToGroup(
           groupJid,
           opts.alreadyMessage(mentionLabel),
-          [targetJid],
+          [mentioned],
         );
         return;
       }
 
-      await opts.apply(this.groupService, groupJid, targetJid);
+      if (opts.wantFlagged) {
+        await opts.apply(this.groupService, groupJid, ids.jid);
+      } else {
+        for (const jid of ids.all) {
+          await opts.apply(this.groupService, groupJid, jid);
+        }
+      }
       await sendMessageToGroup(
         groupJid,
         opts.successMessage(mentionLabel),
-        [targetJid],
+        [mentioned],
       );
     }
   };

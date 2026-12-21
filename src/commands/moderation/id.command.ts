@@ -4,10 +4,10 @@ import { GroupService } from "../../database/services/GroupService/group.service
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import {
-  isLidJid,
-  isPhoneJid,
-  normalizeUserJid,
-} from "../../shared/utils/jid/jid";
+  defaultPnForLid,
+  resolveUserIdentities,
+  type PnForLid,
+} from "../../core/users/user-identities";
 import logger from "../../shared/utils/logger/logger";
 import { isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
@@ -21,41 +21,13 @@ export interface IdCommandDeps {
   isOwner: (jid: string) => boolean;
   send: (jid: string, text: string) => Promise<unknown>;
   /** LID → phone JID, when WhatsApp has shared the mapping. */
-  pnForLid: (lid: string) => Promise<string | null | undefined>;
+  pnForLid: PnForLid;
 }
 
 // Lazy: send-message reaches the WhatsApp client, which imports the registry.
 async function defaultSend(jid: string, text: string): Promise<unknown> {
   const { sendMessageToGroup } = await import("../../core/whatsapp/send-message");
   return sendMessageToGroup(jid, text);
-}
-
-async function defaultPnForLid(lid: string): Promise<string | undefined> {
-  try {
-    const { whatsappClient } = await import("../../core/whatsapp/client");
-    const pn = await whatsappClient
-      .getSocket()
-      .signalRepository?.lidMapping?.getPNForLID?.(lid);
-    return pn ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Mentions arrive as LIDs, but users are stored (and owners configured) by
- * phone JID: show and look up the phone JID when WhatsApp knows it.
- */
-async function resolveTarget(
-  jid: string,
-  pnForLid: IdCommandDeps["pnForLid"],
-): Promise<{ jid: string; lid?: string }> {
-  const target = normalizeUserJid(jid);
-  if (!isLidJid(target)) return { jid: target };
-  const pn = await pnForLid(target).catch(() => undefined);
-  return pn && isPhoneJid(normalizeUserJid(pn))
-    ? { jid: normalizeUserJid(pn), lid: target }
-    : { jid: target };
 }
 
 /**
@@ -92,7 +64,7 @@ export class IdCommand implements CommandHandler {
       return;
     }
 
-    const target = await resolveTarget(
+    const target = await resolveUserIdentities(
       resolveIdTarget(msgObj, userSender),
       this.deps.pnForLid,
     );
@@ -120,8 +92,10 @@ export class IdCommand implements CommandHandler {
       user,
       position: positions?.get(targetJid),
       balance: wallet?.balance,
-      muted: this.deps.groupService.isMuted(group, targetJid),
-      mimicked: this.deps.groupService.isMimicked(group, targetJid),
+      muted: target.all.some((jid) => this.deps.groupService.isMuted(group, jid)),
+      mimicked: target.all.some((jid) =>
+        this.deps.groupService.isMimicked(group, jid),
+      ),
     });
 
     try {
