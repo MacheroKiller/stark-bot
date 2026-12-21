@@ -7,17 +7,37 @@ export function extractChatJid(msg: proto.IWebMessageInfo): string {
   return msg?.key?.remoteJid ?? msg?.key?.participant ?? "unknown";
 }
 
-export function extractSenderJid(
+/** Baileys may attach the phone JID alongside a LID on the same key. */
+export function messageSenderAlt(
   msg: proto.IWebMessageInfo,
 ): string | undefined {
-  return msg?.key?.participant || msg?.key?.remoteJid || undefined;
+  const key = msg?.key as
+    | { participantAlt?: string; remoteJidAlt?: string }
+    | undefined;
+  return key?.participantAlt || key?.remoteJidAlt || undefined;
 }
 
 /**
- * Elimina todos los JIDs que terminan en @lid.
+ * Prefer a phone JID over a LID so inventory/wallets stay on one document
+ * across reconnects (Baileys often flips LID ↔ PN).
  */
-export function removeLidSuffix(jid: string): string {
-  return jid.replace(/@lid$/, "");
+export function preferStableUserJid(
+  primary: string,
+  alt?: string,
+): string {
+  const main = normalizeUserJid(primary);
+  if (!alt) return main;
+  const other = normalizeUserJid(alt);
+  if (isLidJid(main) && isPhoneJid(other)) return other;
+  return main;
+}
+
+export function extractSenderJid(
+  msg: proto.IWebMessageInfo,
+): string | undefined {
+  const primary = msg?.key?.participant || msg?.key?.remoteJid || undefined;
+  if (!primary) return undefined;
+  return preferStableUserJid(primary, messageSenderAlt(msg));
 }
 
 /**
@@ -37,6 +57,14 @@ export function normalizeUserJid(jid: string): string {
 /** The part before "@" (and before any ":device"). */
 export function jidUser(jid: string): string {
   return normalizeUserJid(jid).split("@")[0] ?? "";
+}
+
+/**
+ * Bare id for `@mention` text in chat (`@57300…`), not the full JID.
+ * Keeps the historical name; strips `@lid` / `@s.whatsapp.net` / etc.
+ */
+export function removeLidSuffix(jid: string): string {
+  return jidUser(jid);
 }
 
 export const isLidJid = (jid: string) => jid.endsWith("@lid");

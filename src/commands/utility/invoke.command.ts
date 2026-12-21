@@ -1,5 +1,9 @@
 import type { proto } from "baileys";
 import { placeVoiceCall } from "../../core/whatsapp/call-manager";
+import {
+  classifyInvokeCallEnd,
+  invokeCallEndText,
+} from "../../core/whatsapp/invoke-call-end";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import logger from "../../shared/utils/logger/logger";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
@@ -50,6 +54,15 @@ export class InvokeCommand implements CommandHandler {
           await sendMessageToGroup(
             chatJid,
             `✅ ${tag} contestó la llamada.`,
+            [targetJid],
+          );
+        },
+        onEnded: async ({ previousStatus, endReason }) => {
+          const kind = classifyInvokeCallEnd({ previousStatus, endReason });
+          if (!kind) return;
+          await sendMessageToGroup(
+            chatJid,
+            invokeCallEndText(kind, tag),
             [targetJid],
           );
         },

@@ -12,6 +12,7 @@ import {
   createAudioResource,
   createCallManager,
   type Call,
+  type CallEndReason,
   type CallManager,
 } from "baileys-voip";
 import type { WASocket } from "baileys";
@@ -303,6 +304,11 @@ export type PlaceVoiceCallOptions = {
   speakText?: string;
   /** Fired once the call reaches Active (answered). */
   onActive?: () => void | Promise<void>;
+  /** Fired once when the call ends, with who ended it. */
+  onEnded?: (info: {
+    previousStatus: CallStatus;
+    endReason?: CallEndReason;
+  }) => void | Promise<void>;
 };
 
 /**
@@ -345,7 +351,17 @@ export async function placeVoiceCall(
       });
     }
   }, INVOKE_RING_TIMEOUT_MS);
-  call.on(CallStatus.Ended, () => clearTimeout(ringTimer));
+  call.on(CallStatus.Ended, (from, to) => {
+    clearTimeout(ringTimer);
+    void Promise.resolve(
+      opts.onEnded?.({
+        previousStatus: from.status,
+        endReason: to.endReason,
+      }),
+    ).catch((error: unknown) => {
+      logger.warn("[voip] onEnded callback failed", { error });
+    });
+  });
 
   let spoke = false;
   call.on(CallStatus.Active, () => {

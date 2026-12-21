@@ -6,6 +6,8 @@ import {
   jidUser,
   normalizeUserJid,
   phoneFromJid,
+  preferStableUserJid,
+  removeLidSuffix,
 } from "./jid";
 
 describe("extractSenderJid", () => {
@@ -28,6 +30,34 @@ describe("extractSenderJid", () => {
     const msg = { key: {} };
     expect(extractSenderJid(msg as any)).toBeUndefined();
   });
+
+  test("prefers phone participantAlt over LID participant", () => {
+    const msg = {
+      key: {
+        participant: "123456789012345@lid",
+        participantAlt: "573001234567@s.whatsapp.net",
+        remoteJid: "120363@g.us",
+      },
+    };
+    expect(extractSenderJid(msg as any)).toBe("573001234567@s.whatsapp.net");
+  });
+});
+
+describe("preferStableUserJid", () => {
+  test("keeps phone when primary is phone", () => {
+    expect(
+      preferStableUserJid(
+        "573001234567@s.whatsapp.net",
+        "999@lid",
+      ),
+    ).toBe("573001234567@s.whatsapp.net");
+  });
+
+  test("swaps LID primary for phone alt", () => {
+    expect(
+      preferStableUserJid("999@lid", "573001234567@s.whatsapp.net"),
+    ).toBe("573001234567@s.whatsapp.net");
+  });
 });
 
 describe("isGroupJid", () => {
@@ -37,6 +67,13 @@ describe("isGroupJid", () => {
 
   test("rechaza un JID de usuario", () => {
     expect(isGroupJid("573001234567@s.whatsapp.net")).toBe(false);
+  });
+});
+
+describe("removeLidSuffix", () => {
+  test("bare id for phone and LID mentions", () => {
+    expect(removeLidSuffix("573001234567@s.whatsapp.net")).toBe("573001234567");
+    expect(removeLidSuffix("111111111111111@lid")).toBe("111111111111111");
   });
 });
 

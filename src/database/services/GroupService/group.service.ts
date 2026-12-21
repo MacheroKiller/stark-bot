@@ -24,36 +24,6 @@ export class GroupService {
     return getGroupCollection().findOne({ whatsappId });
   }
 
-  async setMessageRankLeaderIfMissing(
-    whatsappId: string,
-    leaderJid: string,
-  ): Promise<void> {
-    await getGroupCollection().updateOne(
-      {
-        whatsappId,
-        $or: [
-          { messageRankLeaderJid: { $exists: false } },
-          { messageRankLeaderJid: null },
-          { messageRankLeaderJid: "" },
-        ],
-      },
-      { $set: { messageRankLeaderJid: leaderJid } },
-    );
-  }
-
-  async replaceMessageRankLeader(
-    whatsappId: string,
-    previousJid: string,
-    nextJid: string,
-  ): Promise<boolean> {
-    const updated = await getGroupCollection().findOneAndUpdate(
-      { whatsappId, messageRankLeaderJid: previousJid },
-      { $set: { messageRankLeaderJid: nextJid } },
-      { returnDocument: "after" },
-    );
-    return updated != null;
-  }
-
   /** Every registered group in registration order (the `/groups` numbering). */
   async findAll(): Promise<Group[]> {
     return getGroupCollection().find({}).sort({ _id: 1 }).toArray();
