@@ -45,21 +45,21 @@ describe("owned fishing stacks", () => {
       [{ id: "raw-salmon", qty: 2 }],
       [{ id: "book-luck-1", qty: 1 }],
     );
-    expect(fishingInventorySellValue(stacks)).toBe(360);
+    expect(fishingInventorySellValue(stacks)).toBe(180);
     const text = formatFishingInventory(stacks);
-    expect(text).toContain(`Salmón crudo · x2 · ${formatLootSellPrice(180)}`);
+    expect(text).toContain(`Salmón crudo · x2 · ${formatLootSellPrice(90)}`);
     expect(text).not.toContain(formatLootSellPrice(1_200));
     expect(text).toContain("Valor:");
   });
 });
 
 describe("catálogo de pesca", () => {
-  test("el megalodón es el 1 % de los peces y vale 10.000", () => {
+  test("el megalodón es el 1 % de los peces y vale 5.000", () => {
     const fish = lootInCategory("fish");
     const total = fish.reduce((sum, item) => sum + item.weight, 0);
     const megalodon = getLootById(MEGALODON_ID)!;
     expect(megalodon.category).toBe("fish");
-    expect(megalodon.sellPrice).toBe(10_000);
+    expect(megalodon.sellPrice).toBe(5_000);
     expect(megalodon.weight / total).toBeCloseTo(0.01);
   });
 
