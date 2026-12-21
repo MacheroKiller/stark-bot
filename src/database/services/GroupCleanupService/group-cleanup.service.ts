@@ -1,4 +1,9 @@
-import { getRaceCollection, getRaceReceiptCollection } from "../../models/race.model";
+import { Service, Token } from "../../../framework/container";
+import type { RaceService } from "../../../core/casino/race/race.service";
+import {
+  getRaceCollection,
+  getRaceReceiptCollection,
+} from "../../models/race.model";
 import { getGroupCollection } from "../../models/group.model";
 import { getMessageLogCollection } from "../../models/messageLog.model";
 import { getUserCollection } from "../../models/user.model";
@@ -35,29 +40,40 @@ export interface GroupCleanupCollections {
   purgeRaces?: (group: string) => Promise<void>;
 }
 
-const defaultCollections: GroupCleanupCollections = {
-  groups: getGroupCollection,
-  users: getUserCollection,
-  wallets: getWalletCollection,
-  messageLogs: getMessageLogCollection,
-  summaryReports: getWeeklySummaryReportCollection,
-  async purgeRaces(group) {
-    // Fence new race transactions before refunding active stakes or erasing history.
-    await getGroupCollection().updateOne({ whatsappId: group }, { $set: { casinoEnabled: false } });
-    const { raceService } = await import("../../../core/casino/race/race.runtime");
-    await raceService.closeGroup(group);
-    await getRaceCollection().deleteMany({ groupWhatsappId: group });
-    await getRaceReceiptCollection().deleteMany({ groupWhatsappId: group });
-  },
-};
+export const GROUP_CLEANUP_COLLECTIONS = new Token<GroupCleanupCollections>(
+  "Group cleanup collections",
+);
 
+export function createGroupCleanupCollections(
+  raceService: Pick<RaceService, "closeGroup">,
+): GroupCleanupCollections {
+  return {
+    groups: getGroupCollection,
+    users: getUserCollection,
+    wallets: getWalletCollection,
+    messageLogs: getMessageLogCollection,
+    summaryReports: getWeeklySummaryReportCollection,
+    async purgeRaces(group) {
+      // Fence new race transactions before refunding active stakes or erasing history.
+      await getGroupCollection().updateOne(
+        { whatsappId: group },
+        { $set: { casinoEnabled: false } },
+      );
+      await raceService.closeGroup(group);
+      await getRaceCollection().deleteMany({ groupWhatsappId: group });
+      await getRaceReceiptCollection().deleteMany({ groupWhatsappId: group });
+    },
+  };
+}
+
+@Service(GroupSummaryConfigService, GROUP_CLEANUP_COLLECTIONS)
 export class GroupCleanupService {
   constructor(
     private readonly summaryConfigService: Pick<
       GroupSummaryConfigService,
       "remove"
-    > = new GroupSummaryConfigService(),
-    private readonly collections: GroupCleanupCollections = defaultCollections,
+    >,
+    private readonly collections: GroupCleanupCollections,
   ) {}
 
   async purgeGroup(groupWhatsappId: string): Promise<GroupPurgeResult> {

@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type {
   InventoryItem,
   RodEnchantments,
@@ -48,6 +49,7 @@ function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
  * - Manage administrator status.
  * - Ensure player fields (hp / inventory) exist.
  */
+@Service()
 export class UserService {
   /**
    * Finds a user by WhatsApp and group identifiers.

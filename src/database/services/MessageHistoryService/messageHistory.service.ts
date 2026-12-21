@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import { getMessageLogCollection } from "../../models/messageLog.model";
 
 /**
@@ -9,6 +10,7 @@ import { getMessageLogCollection } from "../../models/messageLog.model";
  * caller must check before calling `record`. This service does not
  * re-check eligibility itself.
  */
+@Service()
 export class MessageHistoryService {
   /**
    * Stores a single message for later inclusion in a weekly summary.

@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type {
   CommandOverride,
   Group,
@@ -13,6 +14,7 @@ import { startOfDayInBogota } from "../WalletService/wallet.service";
  * - Retrieve groups by their WhatsApp identifier.
  * - Create groups when they do not already exist.
  */
+@Service()
 export class GroupService {
   /**
    * Finds a group by its WhatsApp identifier.

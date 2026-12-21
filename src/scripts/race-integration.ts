@@ -1,3 +1,4 @@
+import { GroupSummaryConfigService } from "../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 /** Optional integration check against an isolated local replica set. */
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
@@ -7,9 +8,12 @@ import { getGroupCollection } from "../database/models/group.model";
 import { getRaceCollection } from "../database/models/race.model";
 import { CasinoBankService } from "../database/services/CasinoBankService/casino-bank.service";
 import { MongoRaceStore } from "../database/services/RaceService/race.store";
-import { rekeyRaceWallet } from "../database/services/RaceService/race.identity";
+import { RaceIdentityService } from "../database/services/RaceService/race.identity";
 import { WalletService } from "../database/services/WalletService/wallet.service";
-import { GroupCleanupService } from "../database/services/GroupCleanupService/group-cleanup.service";
+import {
+  GroupCleanupService,
+  createGroupCleanupCollections,
+} from "../database/services/GroupCleanupService/group-cleanup.service";
 import { RaceService } from "../core/casino/race/race.service";
 import { RaceScheduler } from "../core/schedulers/race.scheduler";
 import { RACE_CONFIG } from "../core/casino/race/race.config";
@@ -72,7 +76,11 @@ try {
     service.bet(A, ALIAS, "bet1", winner, 100),
   ]);
   assert.equal((await wallets.findWallet(A, ALIAS))!.balance, 400);
-  await rekeyRaceWallet(A, ALIAS, PLAYER);
+  await new RaceIdentityService(wallets, new CasinoBankService()).rekeyWallet(
+    A,
+    ALIAS,
+    PLAYER,
+  );
   assert.equal((await wallets.findWallet(A, PLAYER))!.balance, 400);
   assert.equal(
     (await store.active(A))!.bets.find((bet) => bet.userJid === PLAYER)?.amount,
@@ -148,7 +156,10 @@ try {
     /procesado/,
   );
   await service.bet(A, PLAYER, "new-bet", 1, 100);
-  await new GroupCleanupService().purgeGroup(A);
+  await new GroupCleanupService(
+    new GroupSummaryConfigService(),
+    createGroupCleanupCollections(service),
+  ).purgeGroup(A);
   assert.equal(
     await getRaceCollection().countDocuments({ groupWhatsappId: A }),
     0,

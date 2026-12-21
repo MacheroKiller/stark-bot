@@ -1,4 +1,6 @@
-import type { CommandHandler } from "./command.interface";
+import { applicationContainer } from "../application.container";
+import { bindWhatsApp } from "../core/whatsapp/whatsapp.bindings";
+import { resolveCommands } from "../framework/command";
 import { CasinoCommand } from "./casino/casino.command";
 import { BjCommand } from "./casino/bj.command";
 import { BlackjackCommand } from "./casino/blackjack.command";
@@ -9,7 +11,10 @@ import { RCommand } from "./casino/r.command";
 import { RouletteCommand } from "./casino/roulette.command";
 import { SbCommand } from "./casino/sb.command";
 import { SicCommand } from "./casino/sic.command";
-import { DisableBotCommand, EnableBotCommand } from "./config/botToggle.command";
+import {
+  DisableBotCommand,
+  EnableBotCommand,
+} from "./config/botToggle.command";
 import { GroupsCommand } from "./config/groups.command";
 import { IdCommand } from "./moderation/id.command";
 import { GlobalDisableCommand } from "./config/globalDisable.command";
@@ -51,7 +56,9 @@ import { JobCommand } from "./utility/job.command";
 import { PingCommand } from "./utility/ping.command";
 import { TopCommand } from "./utility/top.command";
 
-export const handlers: CommandHandler[] = [
+bindWhatsApp(applicationContainer);
+
+export const handlers = resolveCommands(applicationContainer, [
   new PingCommand(),
   new TopCommand(),
   new FindCommand(),
@@ -72,7 +79,7 @@ export const handlers: CommandHandler[] = [
   new GroupConfigCommand(),
   new SetMessagesCommand(),
   new SetSummaryPromptCommand(),
-  new CasinoCommand(),
+  CasinoCommand,
   new SicCommand(),
   new SbCommand(),
   new RouletteCommand(),
@@ -81,7 +88,7 @@ export const handlers: CommandHandler[] = [
   new CfCommand(),
   new BlackjackCommand(),
   new BjCommand(),
-  new RaceCommand(),
+  RaceCommand,
   new PayCommand(),
   new PaydayCommand(),
   new BalanceCommand(),
@@ -105,4 +112,4 @@ export const handlers: CommandHandler[] = [
   new DisableBotCommand(),
   new GroupsCommand(),
   new IdCommand(),
-];
+]);

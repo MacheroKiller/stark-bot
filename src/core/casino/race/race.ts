@@ -27,7 +27,7 @@ export const RACE_HELP = [
   `Una apuesta por persona, entre ${coins(RACE_CONFIG.minBet)} y ${coins(RACE_CONFIG.maxBet)}. El multiplicador incluye la apuesta original. Solo monedas virtuales.`,
 ].join("\n");
 
-export function horseList(race: Race, detailed = false): string {
+export function formatRaceHorses(race: Race, detailed = false): string {
   return race.horses
     .map((h) => {
       const title = `${h.number}. ${h.emoji} *${h.name}* — x${h.multiplier.toFixed(1)} · ${(h.probability * 100).toFixed(1)}%`;
@@ -38,7 +38,11 @@ export function horseList(race: Race, detailed = false): string {
     .join("\n");
 }
 
-export function raceStatus(race: Race, now: Date, created = false): string {
+export function formatRaceStatus(
+  race: Race,
+  now: Date,
+  created = false,
+): string {
   const seconds = Math.max(
     0,
     Math.ceil((race.closesAt.getTime() - now.getTime()) / 1000),
@@ -53,7 +57,7 @@ export function raceStatus(race: Race, now: Date, created = false): string {
       : "🔒 Las apuestas están cerradas.",
     `👥 ${race.bets.length} participantes · ${coins(race.bets.reduce((total, bet) => total + bet.amount, 0))}`,
     "",
-    horseList(race),
+    formatRaceHorses(race),
     "",
     ...(betting
       ? [
@@ -65,7 +69,11 @@ export function raceStatus(race: Race, now: Date, created = false): string {
   ].join("\n");
 }
 
-export function betCopy(race: Race, bet: RaceBet, personal = false): string {
+export function formatRaceBet(
+  race: Race,
+  bet: RaceBet,
+  personal = false,
+): string {
   const horse = race.horses.find((h) => h.number === bet.horse)!;
   return [
     personal ? "🏇 *Tu apuesta*" : "✅ *Apuesta registrada*",
@@ -78,11 +86,14 @@ export function betCopy(race: Race, bet: RaceBet, personal = false): string {
   ].join("\n");
 }
 
-export function closingCopy(race: Race): string {
+export function formatRaceClosing(race: Race): string {
   return `🔒 *¡Apuestas cerradas!*\n👥 ${race.bets.length} participantes · ${coins(race.bets.reduce((total, bet) => total + bet.amount, 0))}\n¡Que comience la carrera!`;
 }
 
-export function resultCopy(race: Race): { text: string; mentions: string[] } {
+export function formatRaceResult(race: Race): {
+  text: string;
+  mentions: string[];
+} {
   if (race.state === "CANCELLED")
     return {
       text: "↩️ *Carrera cancelada.* Las apuestas fueron devueltas.",
@@ -112,7 +123,7 @@ export function resultCopy(race: Race): { text: string; mentions: string[] } {
   };
 }
 
-export function historyCopy(races: Race[]): string {
+export function formatRaceHistory(races: Race[]): string {
   if (!races.length)
     return "Todavía no hay carreras finalizadas en este grupo.";
   return [
@@ -126,7 +137,7 @@ export function historyCopy(races: Race[]): string {
   ].join("\n");
 }
 
-export function statsCopy(races: Race[], user: string): string {
+export function formatRaceStats(races: Race[], user: string): string {
   const entries = races.flatMap((race) => {
     const bets = race.bets.filter((bet) => bet.userJid === user);
     if (!bets.length) return [];

@@ -6,8 +6,9 @@ import {
 } from "../../shared/utils/concurrency/semaphore";
 import logger from "../../shared/utils/logger/logger";
 import { RACE_CONFIG } from "../casino/race/race.config";
-import { closingCopy, resultCopy } from "../casino/race/race.copy";
-import type { RaceService } from "../casino/race/race.service";
+import { formatRaceClosing, formatRaceResult } from "../casino/race/race";
+import { RaceService, RACE_CLOCK } from "../casino/race/race.service";
+import { Service, Token } from "../../framework/container";
 import type { Race, RaceState } from "../casino/race/race.types";
 
 export interface RaceDelivery {
@@ -17,6 +18,9 @@ export interface RaceDelivery {
   animation(race: Race, text: string, mentions: string[]): Promise<void>;
 }
 
+export const RACE_DELIVERY = new Token<RaceDelivery>("Race delivery");
+
+@Service(RaceService, RACE_DELIVERY, RACE_CLOCK)
 export class RaceScheduler {
   private timer?: ReturnType<typeof setInterval>;
   private readonly inFlight = new Set<string>();
@@ -86,7 +90,7 @@ export class RaceScheduler {
       if (!race || race.state === previous) return;
       if (previous === "BETTING" && race.state === "LOCKED") {
         // Closing is best effort. Wallet settlement does not depend on WhatsApp.
-        const text = closingCopy(race);
+        const text = formatRaceClosing(race);
         void this.delivery
           .allowed(group)
           .then((allowed) =>
@@ -119,7 +123,7 @@ export class RaceScheduler {
         sent = true;
         return;
       }
-      const { text, mentions } = resultCopy(claimed);
+      const { text, mentions } = formatRaceResult(claimed);
       if (claimed.state === "COMPLETED") {
         try {
           await this.delivery.animation(claimed, text, mentions);

@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { Service, Token } from "../../../framework/container";
 import { RACE_CONFIG } from "./race.config";
 import { createHorses, racePayout, simulateRace } from "./race.engine";
-import type { RaceStore, RaceTransaction } from "./race.store";
+import { RACE_STORE, type RaceStore, type RaceTransaction } from "./race.store";
 import type { Horse, Race, RaceBet, RaceState } from "./race.types";
 
 export type RaceActionResult = {
@@ -48,6 +49,12 @@ function complete(
   };
 }
 
+export const RACE_CLOCK = new Token<() => Date>("Race clock");
+export const RACE_HORSE_GENERATOR = new Token<
+  (seed: number) => Promise<Horse[]>
+>("Race horse generator");
+
+@Service(RACE_STORE, RACE_CLOCK, RACE_HORSE_GENERATOR)
 export class RaceService {
   constructor(
     readonly store: RaceStore,

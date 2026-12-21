@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type { ClientSession } from "mongodb";
 import type { Wallet } from "../../interfaces/wallet.interface";
 import { getWalletCollection } from "../../models/wallet.model";
@@ -36,6 +37,7 @@ export function startOfDayInBogota(now: Date): Date {
  * Balance never goes below 0: debits are atomic and only apply when
  * `balance >= amount`.
  */
+@Service()
 export class WalletService {
   /**
    * Returns the wallet for a user in a group, creating one with balance 0

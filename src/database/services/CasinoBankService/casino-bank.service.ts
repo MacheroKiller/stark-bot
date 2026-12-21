@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type { ClientSession } from "mongodb";
 import type {
   CasinoBank,
@@ -25,6 +26,7 @@ function assertPositiveAmount(amount: number, label = "amount"): void {
  * Credits/debits update both `balance` and the per-game `net`.
  * Balance is allowed to go negative.
  */
+@Service()
 export class CasinoBankService {
   async getOrCreate(session?: ClientSession): Promise<CasinoBank> {
     const now = new Date();

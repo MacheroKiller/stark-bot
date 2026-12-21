@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type { ClientSession } from "mongodb";
 import { RACE_CONFIG } from "../../../core/casino/race/race.config";
 import type {
@@ -89,9 +90,12 @@ class MongoRaceTransaction implements RaceTransaction {
   }
 }
 
+@Service(WalletService, CasinoBankService)
 export class MongoRaceStore implements RaceStore {
-  private readonly wallets = new WalletService();
-  private readonly house = new CasinoBankService();
+  constructor(
+    private readonly wallets: WalletService = new WalletService(),
+    private readonly house: CasinoBankService = new CasinoBankService(),
+  ) {}
 
   async transaction<T>(work: (tx: RaceTransaction) => Promise<T>): Promise<T> {
     // Concurrent starts and receipt upserts can race on a unique index. Retry

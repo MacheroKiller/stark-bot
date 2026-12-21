@@ -1,3 +1,4 @@
+import { Token } from "../../../framework/container";
 import type { Race } from "./race.types";
 
 /** Operations inside one atomic race/economy transaction. */
@@ -28,3 +29,5 @@ export interface RaceStore {
     now: Date,
   ): Promise<void>;
 }
+
+export const RACE_STORE = new Token<RaceStore>("Race store");

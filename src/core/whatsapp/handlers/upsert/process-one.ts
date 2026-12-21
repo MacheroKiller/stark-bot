@@ -26,6 +26,7 @@ export async function processIncomingMessage(
     waMsg,
     services.handleCommand,
     services.userService,
+    services.identity,
   );
   if (!resolved) return;
 
