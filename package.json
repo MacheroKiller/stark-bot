@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "test:watch": "bun test --watch",
-    "quote:preview": "bun src/scripts/quote-preview.ts"
+    "quote:preview": "bun src/scripts/quote-preview.ts",
+    "race:preview": "bun src/scripts/race-preview.ts",
+    "race:integration": "bun src/scripts/race-integration.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
