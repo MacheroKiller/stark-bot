@@ -1,3 +1,12 @@
+/** Ordered operation identifier within a group's database lifetime. */
+export interface RaceEffectKey {
+  scope: string;
+  sequence: number;
+}
+
+export type WalletEffectResult =
+  "applied" | "insufficient" | "superseded" | "missing";
+
 export type RaceState =
   | "CREATED"
   | "BETTING"
@@ -51,11 +60,28 @@ export interface RaceBet {
   payout?: number;
 }
 
+export interface RaceWalletChange {
+  walletId: string;
+  amount: number;
+}
+
+/** Persisted before any wallet or bank changes; workers can finish it after a crash. */
+export interface RaceOperation {
+  key: RaceEffectKey;
+  bets: RaceBet[];
+  walletChanges: RaceWalletChange[];
+  bankChange: number;
+  finalState?: "COMPLETED" | "CANCELLED";
+  identity?: { sourceWalletId: string; from: string; to: string };
+}
+
 export interface Race {
   _id: string;
   groupWhatsappId: string;
   state: RaceState;
   active: boolean;
+  revision?: number;
+  pending?: RaceOperation;
   createdAt: Date;
   closesAt: Date;
   completedAt?: Date;

@@ -20,6 +20,8 @@ export interface CasinoBank {
     blackjack: CasinoGameLedger;
     race?: CasinoGameLedger;
   };
+  /** Last applied race operation per group lifetime. */
+  raceEffects?: Record<string, number>;
   createdAt: Date;
   updatedAt: Date;
 }

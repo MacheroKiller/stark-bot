@@ -54,7 +54,7 @@ export function createGroupCleanupCollections(
     messageLogs: getMessageLogCollection,
     summaryReports: getWeeklySummaryReportCollection,
     async purgeRaces(group) {
-      // Fence new race transactions before refunding active stakes or erasing history.
+      // Fence new race operations before refunding active stakes or erasing history.
       await getGroupCollection().updateOne(
         { whatsappId: group },
         { $set: { casinoEnabled: false } },

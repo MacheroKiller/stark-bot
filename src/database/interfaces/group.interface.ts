@@ -19,7 +19,7 @@ export interface Group {
   lastResetAt?: Date;
   isAnnouncementOnly?: boolean;
   casinoEnabled?: boolean; //Casino
-  /** Race transactions touch this counter to serialize with casino/group changes. */
+  /** Monotonic sequence for durable race economy effects in this group. */
   raceRevision?: number;
   /**
    * `/disable bot` turns every bot feature off in the group (commands,

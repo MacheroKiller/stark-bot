@@ -77,6 +77,9 @@ export class RaceCommand extends BaseCommand {
             : race.state === "BETTING" && new Date() < race.closesAt
               ? "No tenés una apuesta. Podés participar con `/race bet 3 100`."
               : "No tenés una apuesta en esta carrera. Las apuestas están cerradas.";
+          if (race.pending)
+            response +=
+              "\n⏳ Hay una operación de monedas pendiente. Consultá /race status.";
         } else response = formatRaceStatus(race, new Date());
       } else if (!id)
         response = "⚠️ No pude identificar el mensaje. Probá de nuevo.";
@@ -108,12 +111,9 @@ export class RaceCommand extends BaseCommand {
       logger.error("[Race] Command failed", {
         error: error instanceof Error ? error.name : "unknown",
       });
-      const unsupported = (error as { code?: number }).code === 20;
       await this.send(
         group,
-        unsupported
-          ? "⚠️ Las carreras necesitan MongoDB con transacciones habilitadas. Avisale al administrador del bot."
-          : "⚠️ No pude procesar la carrera. Consultá `/race status` y probá de nuevo.",
+        "⚠️ No pude completar la operación. Si quedó pendiente, se recuperará automáticamente. Consultá `/race status`.",
       );
     }
   }

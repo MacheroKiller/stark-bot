@@ -1,5 +1,10 @@
 import { Service } from "../../../framework/container";
-import type { ClientSession } from "mongodb";
+import { ObjectId } from "mongodb";
+import { RACE_WRITE } from "../../interfaces/race-effect.interface";
+import type {
+  RaceEffectKey,
+  WalletEffectResult,
+} from "../../../core/casino/race/race.types";
 import type { Wallet } from "../../interfaces/wallet.interface";
 import { getWalletCollection } from "../../models/wallet.model";
 
@@ -50,7 +55,6 @@ export class WalletService {
   async findOrCreate(
     groupWhatsappId: string,
     whatsappId: string,
-    session?: ClientSession,
   ): Promise<Wallet> {
     const now = new Date();
     const wallet = await getWalletCollection().findOneAndUpdate(
@@ -67,7 +71,6 @@ export class WalletService {
       {
         upsert: true,
         returnDocument: "after",
-        ...(session ? { session } : {}),
       },
     );
 
@@ -287,11 +290,10 @@ export class WalletService {
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
-    session?: ClientSession,
   ): Promise<Wallet> {
     assertPositiveAmount(amount);
 
-    await this.findOrCreate(groupWhatsappId, whatsappId, session);
+    await this.findOrCreate(groupWhatsappId, whatsappId);
 
     const wallet = await getWalletCollection().findOneAndUpdate(
       { groupWhatsappId, whatsappId },
@@ -299,7 +301,7 @@ export class WalletService {
         $inc: { balance: amount },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after", ...(session ? { session } : {}) },
+      { returnDocument: "after" },
     );
 
     if (!wallet) {
@@ -309,6 +311,163 @@ export class WalletService {
     }
 
     return wallet;
+  }
+
+  /** Atomically apply a signed delta and record its decision, including insufficient funds. */
+  async applyRaceEffect(
+    walletId: string,
+    key: RaceEffectKey,
+    amount: number,
+  ): Promise<WalletEffectResult> {
+    if (!Number.isSafeInteger(amount))
+      throw new Error("Invalid race wallet effect");
+    const wallets = getWalletCollection();
+    const id = new ObjectId(walletId);
+    const path = `raceEffects.${key.scope}`;
+    const accepted = amount >= 0 ? true : { $gte: ["$balance", -amount] };
+    const updated = await wallets.findOneAndUpdate(
+      {
+        _id: id,
+        $or: [
+          { [`${path}.sequence`]: { $exists: false } },
+          { [`${path}.sequence`]: { $lt: key.sequence } },
+        ],
+      },
+      [
+        {
+          $set: {
+            balance: {
+              $cond: [accepted, { $add: ["$balance", amount] }, "$balance"],
+            },
+            [path]: { sequence: key.sequence, accepted },
+            updatedAt: "$$NOW",
+          },
+        },
+      ],
+      { returnDocument: "after", ...RACE_WRITE },
+    );
+    const wallet = updated ?? (await wallets.findOne({ _id: id }));
+    if (!wallet) return "missing";
+    const marker = wallet.raceEffects?.[key.scope];
+    if (!marker || marker.sequence < key.sequence)
+      throw new Error("Race wallet effect marker missing");
+    if (marker.sequence > key.sequence) return "superseded";
+    return marker.accepted ? "applied" : "insufficient";
+  }
+
+  /** Rename a wallet, or move its balance through a durable transfer marker when both identities have wallets. */
+  async moveRaceWallet(
+    group: string,
+    sourceWalletId: string,
+    from: string,
+    to: string,
+    key: RaceEffectKey,
+  ): Promise<void> {
+    const wallets = getWalletCollection();
+    const id = new ObjectId(sourceWalletId);
+    for (;;) {
+      const source = await wallets.findOne({
+        _id: id,
+        groupWhatsappId: group,
+        whatsappId: from,
+      });
+      if (!source) return;
+      const previous = source.raceTransfer;
+      if (previous?.scope === key.scope && previous.sequence > key.sequence)
+        return;
+      if (previous?.scope === key.scope && previous.sequence === key.sequence) {
+        if (!previous.complete) {
+          const result = await this.applyRaceEffect(
+            previous.targetWalletId,
+            key,
+            previous.amount,
+          );
+          if (result === "missing" || result === "insufficient")
+            throw new Error("Race wallet transfer target unavailable");
+          await wallets.updateOne(
+            {
+              _id: id,
+              "raceTransfer.scope": key.scope,
+              "raceTransfer.sequence": key.sequence,
+            },
+            { $set: { "raceTransfer.complete": true } },
+            RACE_WRITE,
+          );
+        }
+        // An unrelated player reward may have reached the alias since the transfer.
+        // Leave any remaining balance for a later rekey rather than discard it.
+        await wallets.deleteOne(
+          {
+            _id: id,
+            whatsappId: from,
+            balance: 0,
+            "raceTransfer.scope": key.scope,
+            "raceTransfer.sequence": key.sequence,
+            "raceTransfer.complete": true,
+            $or: [
+              { [`raceEffects.${key.scope}.sequence`]: { $exists: false } },
+              { [`raceEffects.${key.scope}.sequence`]: { $lte: key.sequence } },
+            ],
+          },
+          RACE_WRITE,
+        );
+        return;
+      }
+      if (previous && !previous.complete)
+        throw new Error("Earlier wallet transfer is unfinished");
+      const target = await wallets.findOne({
+        groupWhatsappId: group,
+        whatsappId: to,
+      });
+      const filter = {
+        _id: id,
+        whatsappId: from,
+        $or: [
+          { raceTransfer: { $exists: false } },
+          {
+            "raceTransfer.complete": true,
+            $or: [
+              { "raceTransfer.scope": { $ne: key.scope } },
+              { "raceTransfer.sequence": { $lt: key.sequence } },
+            ],
+          },
+        ],
+      };
+      if (!target) {
+        try {
+          const renamed = await wallets.updateOne(
+            filter,
+            { $set: { whatsappId: to } },
+            RACE_WRITE,
+          );
+          if (renamed.matchedCount === 1) return;
+        } catch (error) {
+          if ((error as { code?: number }).code !== 11000) throw error;
+        }
+        continue;
+      }
+      // Capture the balance and zero it in the same document write. The marker
+      // contains all information needed to resume the credit after a crash.
+      await wallets.updateOne(
+        filter,
+        [
+          {
+            $set: {
+              raceTransfer: {
+                scope: key.scope,
+                sequence: key.sequence,
+                targetWalletId: target._id!.toHexString(),
+                amount: "$balance",
+                complete: false,
+              },
+              balance: 0,
+              updatedAt: "$$NOW",
+            },
+          },
+        ],
+        RACE_WRITE,
+      );
+    }
   }
 
   /**
@@ -345,11 +504,10 @@ export class WalletService {
     groupWhatsappId: string,
     whatsappId: string,
     amount: number,
-    session?: ClientSession,
   ): Promise<Wallet | null> {
     assertPositiveAmount(amount);
 
-    await this.findOrCreate(groupWhatsappId, whatsappId, session);
+    await this.findOrCreate(groupWhatsappId, whatsappId);
 
     return getWalletCollection().findOneAndUpdate(
       {
@@ -361,7 +519,7 @@ export class WalletService {
         $inc: { balance: -amount },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after", ...(session ? { session } : {}) },
+      { returnDocument: "after" },
     );
   }
 }

@@ -1,94 +1,22 @@
 import { Service } from "../../../framework/container";
-import type { ClientSession } from "mongodb";
 import { RACE_CONFIG } from "../../../core/casino/race/race.config";
-import type {
-  RaceStore,
-  RaceTransaction,
-} from "../../../core/casino/race/race.store";
-import type { Race } from "../../../core/casino/race/race.types";
+import type { RaceStore } from "../../../core/casino/race/race.store";
+import type { Race, RaceEffectKey } from "../../../core/casino/race/race.types";
+import { RACE_WRITE } from "../../interfaces/race-effect.interface";
 import { getGroupCollection } from "../../models/group.model";
 import {
   getRaceCollection,
   getRaceReceiptCollection,
 } from "../../models/race.model";
-import { getMongoClient } from "../../mongo";
 import { WalletService } from "../WalletService/wallet.service";
 import { CasinoBankService } from "../CasinoBankService/casino-bank.service";
 
-class MongoRaceTransaction implements RaceTransaction {
-  constructor(
-    private readonly session: ClientSession,
-    private readonly wallets: WalletService,
-    private readonly house: CasinoBankService,
-  ) {}
-
-  async eligible(group: string, lock = true): Promise<boolean> {
-    const filter = {
-      whatsappId: group,
-      status: "approved" as const,
-      casinoEnabled: true,
-      botEnabled: { $ne: false },
-      isAnnouncementOnly: { $ne: true },
-    };
-    if (!lock)
-      return Boolean(
-        await getGroupCollection().findOne(filter, { session: this.session }),
-      );
-    const updated = await getGroupCollection().updateOne(
-      filter,
-      { $inc: { raceRevision: 1 } },
-      { session: this.session },
-    );
-    return updated.matchedCount === 1;
-  }
-  active(group: string) {
-    return getRaceCollection().findOne(
-      { groupWhatsappId: group, active: true },
-      { session: this.session },
-    );
-  }
-  latest(group: string) {
-    return getRaceCollection().findOne(
-      { groupWhatsappId: group, active: false },
-      { sort: { completedAt: -1 }, session: this.session },
-    );
-  }
-  get(id: string) {
-    return getRaceCollection().findOne({ _id: id }, { session: this.session });
-  }
-  async insert(race: Race) {
-    await getRaceCollection().insertOne(race, { session: this.session });
-  }
-  async save(race: Race) {
-    const result = await getRaceCollection().replaceOne(
-      { _id: race._id },
-      race,
-      { session: this.session },
-    );
-    if (result.matchedCount !== 1)
-      throw new Error("Race disappeared during transaction");
-  }
-  async remember(group: string, message: string, expiresAt: Date) {
-    const result = await getRaceReceiptCollection().updateOne(
-      { _id: `${group}:${message}` },
-      { $setOnInsert: { groupWhatsappId: group, expiresAt } },
-      { upsert: true, session: this.session },
-    );
-    return result.upsertedCount === 1;
-  }
-  async debit(group: string, user: string, amount: number) {
-    return Boolean(await this.wallets.debit(group, user, amount, this.session));
-  }
-  async credit(group: string, user: string, amount: number) {
-    await this.wallets.credit(group, user, amount, this.session);
-  }
-  async bank(amount: number) {
-    if (amount > 0)
-      await this.house.creditFromGame("race", amount, this.session);
-    if (amount < 0)
-      await this.house.debitForGame("race", -amount, this.session);
-  }
-}
+const eligibility = {
+  status: "approved" as const,
+  casinoEnabled: true,
+  botEnabled: { $ne: false },
+  isAnnouncementOnly: { $ne: true },
+};
 
 @Service(WalletService, CasinoBankService)
 export class MongoRaceStore implements RaceStore {
@@ -97,28 +25,101 @@ export class MongoRaceStore implements RaceStore {
     private readonly house: CasinoBankService,
   ) {}
 
-  async transaction<T>(work: (tx: RaceTransaction) => Promise<T>): Promise<T> {
-    // Concurrent starts and receipt upserts can race on a unique index. Retry
-    // the whole transaction, so it observes the now-existing document.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await getMongoClient().withSession((session) =>
-          session.withTransaction(
-            () =>
-              work(new MongoRaceTransaction(session, this.wallets, this.house)),
-            {
-              readPreference: "primary",
-              readConcern: { level: "snapshot" },
-              writeConcern: { w: "majority" },
-            },
-          ),
-        );
-      } catch (error) {
-        if (attempt >= 3 || (error as { code?: number }).code !== 11000)
-          throw error;
-      }
+  async eligible(group: string): Promise<boolean> {
+    return Boolean(
+      await getGroupCollection().findOne({ whatsappId: group, ...eligibility }),
+    );
+  }
+
+  get(id: string) {
+    return getRaceCollection().findOne({ _id: id });
+  }
+
+  async insert(race: Race): Promise<boolean> {
+    try {
+      await getRaceCollection().insertOne(race, RACE_WRITE);
+      return true;
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) return false;
+      throw error;
     }
   }
+
+  async save(previous: Race, next: Race): Promise<Race | null> {
+    const replacement = { ...next, revision: (previous.revision ?? 0) + 1 };
+    const result = await getRaceCollection().replaceOne(
+      { _id: previous._id, revision: previous.revision ?? { $exists: false } },
+      replacement,
+      RACE_WRITE,
+    );
+    return result.matchedCount === 1 ? replacement : null;
+  }
+
+  async remember(
+    group: string,
+    message: string,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    try {
+      const result = await getRaceReceiptCollection().updateOne(
+        { _id: `${group}:${message}` },
+        { $setOnInsert: { groupWhatsappId: group, expiresAt } },
+        { upsert: true, ...RACE_WRITE },
+      );
+      return result.upsertedCount === 1;
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) return false;
+      throw error;
+    }
+  }
+
+  async nextEffect(
+    race: Race,
+    requireEligible = false,
+  ): Promise<RaceEffectKey | null> {
+    const group = await getGroupCollection().findOneAndUpdate(
+      {
+        whatsappId: race.groupWhatsappId,
+        ...(requireEligible ? eligibility : {}),
+      },
+      { $inc: { raceRevision: 1 } },
+      { returnDocument: "after", ...RACE_WRITE },
+    );
+    if (group)
+      return { scope: group._id!.toHexString(), sequence: group.raceRevision! };
+    // A removed group can still have an outstanding refund: scope it to this race.
+    return requireEligible
+      ? null
+      : { scope: race._id, sequence: (race.revision ?? 0) + 1 };
+  }
+
+  async walletId(
+    group: string,
+    user: string,
+    create = true,
+  ): Promise<string | null> {
+    const wallet = create
+      ? await this.wallets.findOrCreate(group, user)
+      : await this.wallets.findWallet(group, user);
+    return wallet?._id?.toHexString() ?? null;
+  }
+
+  applyWallet(walletId: string, key: RaceEffectKey, amount: number) {
+    return this.wallets.applyRaceEffect(walletId, key, amount);
+  }
+  applyBank(key: RaceEffectKey, amount: number) {
+    return this.house.applyRaceEffect(key, amount);
+  }
+  moveWallet(
+    group: string,
+    sourceWalletId: string,
+    from: string,
+    to: string,
+    key: RaceEffectKey,
+  ) {
+    return this.wallets.moveRaceWallet(group, sourceWalletId, from, to, key);
+  }
+
   active(group: string) {
     return getRaceCollection().findOne({
       groupWhatsappId: group,
@@ -197,7 +198,7 @@ export class MongoRaceStore implements RaceStore {
         },
         $inc: { "notification.attempts": 1 },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", ...RACE_WRITE },
     );
   }
   async finishNotification(
@@ -217,6 +218,7 @@ export class MongoRaceStore implements RaceStore {
         },
         $unset: { "notification.token": "" },
       },
+      RACE_WRITE,
     );
   }
 }

@@ -1,24 +1,37 @@
 import { Token } from "../../../framework/container";
-import type { Race } from "./race.types";
+import type { Race, RaceEffectKey, WalletEffectResult } from "./race.types";
 
-/** Operations inside one atomic race/economy transaction. */
-export interface RaceTransaction {
-  eligible(group: string, lock?: boolean): Promise<boolean>;
+export interface RaceStore {
+  eligible(group: string): Promise<boolean>;
   active(group: string): Promise<Race | null>;
   latest(group: string): Promise<Race | null>;
   get(id: string): Promise<Race | null>;
-  insert(race: Race): Promise<void>;
-  save(race: Race): Promise<void>;
+  insert(race: Race): Promise<boolean>;
+  /** Atomically replace an unchanged race, assigning its next revision. */
+  save(previous: Race, next: Race): Promise<Race | null>;
   remember(group: string, message: string, expiresAt: Date): Promise<boolean>;
-  debit(group: string, user: string, amount: number): Promise<boolean>;
-  credit(group: string, user: string, amount: number): Promise<void>;
-  bank(amount: number): Promise<void>;
-}
-
-export interface RaceStore {
-  transaction<T>(work: (tx: RaceTransaction) => Promise<T>): Promise<T>;
-  active(group: string): Promise<Race | null>;
-  latest(group: string): Promise<Race | null>;
+  nextEffect(
+    race: Race,
+    requireEligible?: boolean,
+  ): Promise<RaceEffectKey | null>;
+  walletId(
+    group: string,
+    user: string,
+    create?: boolean,
+  ): Promise<string | null>;
+  applyWallet(
+    walletId: string,
+    key: RaceEffectKey,
+    amount: number,
+  ): Promise<WalletEffectResult>;
+  applyBank(key: RaceEffectKey, amount: number): Promise<void>;
+  moveWallet(
+    group: string,
+    sourceWalletId: string,
+    from: string,
+    to: string,
+    key: RaceEffectKey,
+  ): Promise<void>;
   history(group: string, user?: string): Promise<Race[]>;
   due(now: Date): Promise<Race[]>;
   claimNotification(id: string, now: Date, token: string): Promise<Race | null>;

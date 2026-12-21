@@ -1,4 +1,3 @@
-import type { ClientSession } from "mongodb";
 import type { User, UserInventory } from "../../interfaces/user.interface";
 import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
@@ -146,25 +145,19 @@ export async function rekeyWallet(
   groupWhatsappId: string,
   from: string,
   to: string,
-  session?: ClientSession,
 ): Promise<void> {
   const wallets = getWalletCollection();
-  const options = session ? ([{ session }] as const) : ([] as const);
-  const fromWallet = await wallets.findOne(
-    { groupWhatsappId, whatsappId: from },
-    ...options,
-  );
+  const fromWallet = await wallets.findOne({
+    groupWhatsappId,
+    whatsappId: from,
+  });
   if (!fromWallet) return;
 
-  const toWallet = await wallets.findOne(
-    { groupWhatsappId, whatsappId: to },
-    ...options,
-  );
+  const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to });
   if (!toWallet) {
     await wallets.updateOne(
       { _id: fromWallet._id },
       { $set: { whatsappId: to } },
-      ...options,
     );
     return;
   }
@@ -176,9 +169,8 @@ export async function rekeyWallet(
         balance: (toWallet.balance ?? 0) + (fromWallet.balance ?? 0),
       },
     },
-    ...options,
   );
-  await wallets.deleteOne({ _id: fromWallet._id }, ...options);
+  await wallets.deleteOne({ _id: fromWallet._id });
 }
 
 async function rekeyModerationLists(
