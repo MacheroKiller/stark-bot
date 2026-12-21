@@ -147,7 +147,7 @@ describe("createAndSendQuote", () => {
   });
 
   test("send failure is contained", async () => {
-    const { deps } = makeDeps({
+    const { deps, sendText } = makeDeps({
       sendSticker: async () => {
         throw new Error("socket closed");
       },
@@ -159,6 +159,7 @@ describe("createAndSendQuote", () => {
       deps,
     });
     expect(outcome).toBe("send-error");
+    expect(sendText.mock.calls[0]![1]).toBe(QUOTE_RENDER_ERROR_TEXT);
   });
 
   test("concurrent requests: all succeed, never more than the cap at once", async () => {

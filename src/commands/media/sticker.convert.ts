@@ -9,6 +9,11 @@ import sharp from "sharp";
 const STICKER_MAX_EDGE = 512;
 /** Reject downloads larger than this before converting. */
 export const STICKER_MAX_BYTES = 8 * 1024 * 1024;
+/**
+ * Videos are clipped to {@link STICKER_VIDEO_MAX_SECONDS}, so the source file
+ * may be larger than a static sticker payload.
+ */
+export const STICKER_VIDEO_INPUT_MAX_BYTES = 40 * 1024 * 1024;
 /** Target animated sticker size (WhatsApp plays best under ~1 MB). */
 const ANIMATED_WEBP_MAX_BYTES = 900 * 1024;
 /** Sound sticker limits from Baileys / WA Web. */
@@ -148,7 +153,7 @@ export async function videoToSoundSticker(
   if (!input?.length) {
     throw new Error("Empty video buffer");
   }
-  if (input.length > STICKER_MAX_BYTES) {
+  if (input.length > STICKER_VIDEO_INPUT_MAX_BYTES) {
     throw new Error(`Video too large (${input.length} bytes)`);
   }
 

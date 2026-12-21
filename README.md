@@ -190,6 +190,7 @@ src/
 - [Bun](https://bun.com/) v1.3+
 - A MongoDB instance (local or hosted — e.g. MongoDB Atlas free tier), unless running via Docker Compose (see below)
 - A WhatsApp account to link as the bot
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) on `PATH` (or `YT_DLP_PATH`) so `/sticker` can turn public Instagram/Facebook/YouTube/TikTok links into stickers. The Docker image installs it.
 
 ## Installation
 
@@ -238,6 +239,8 @@ Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` still work. Test a summary without What
 ```bash
 bun run start
 ```
+
+`/sticker` can also reply to a public Instagram, Facebook, YouTube or TikTok link. That path needs `yt-dlp` installed locally (`YT_DLP_PATH` overrides the binary). Docker already includes it.
 
 On first run, a QR code is printed to the terminal — scan it from WhatsApp (**Linked Devices → Link a Device**) to authenticate. The session is then persisted under `auth/<WHATSAPP_SESSION_ID>/`, so you won't need to re-scan on subsequent runs unless the session is invalidated.
 
