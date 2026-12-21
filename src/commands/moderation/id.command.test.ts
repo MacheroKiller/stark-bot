@@ -6,7 +6,9 @@ const GROUP = "120363000000000001@g.us";
 const ADMIN = "100000000002@s.whatsapp.net";
 const TARGET = "100000000003@s.whatsapp.net";
 
-function setup(sendFails = false) {
+const TARGET_LID = "200000000003@lid";
+
+function setup(sendFails = false, pn: Record<string, string> = {}) {
   const sent: { jid: string; text: string }[] = [];
   const deps: IdCommandDeps = {
     groupService: {
@@ -22,6 +24,7 @@ function setup(sendFails = false) {
       findWallet: async () => ({ balance: 2500 }),
     } as unknown as IdCommandDeps["walletService"],
     isOwner: () => false,
+    pnForLid: async (lid: string) => pn[lid],
     send: mock(async (jid: string, text: string) => {
       if (sendFails && jid === ADMIN) throw new Error("no dm");
       sent.push({ jid, text });
@@ -52,6 +55,31 @@ describe("/id", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.jid).toBe(GROUP);
     expect(sent[0]!.text).not.toContain(TARGET);
+  });
+
+  test("una mención por LID muestra el JID de número para copiar", async () => {
+    const { command, sent } = setup(false, { [TARGET_LID]: TARGET });
+    await command.execute("/id @x", GROUP, ADMIN, {
+      message: {
+        extendedTextMessage: { contextInfo: { mentionedJid: [TARGET_LID] } },
+      },
+    });
+
+    expect(sent[0]!.text).toContain(`JID: ${TARGET}`);
+    expect(sent[0]!.text).toContain("Número: +100000000003");
+    expect(sent[0]!.text).toContain(`LID: ${TARGET_LID}`);
+  });
+
+  test("si WhatsApp no conoce el número, queda el LID", async () => {
+    const { command, sent } = setup();
+    await command.execute("/id @x", GROUP, ADMIN, {
+      message: {
+        extendedTextMessage: { contextInfo: { mentionedJid: [TARGET_LID] } },
+      },
+    });
+
+    expect(sent[0]!.text).toContain(`JID: ${TARGET_LID}`);
+    expect(sent[0]!.text).toContain("Número: oculto (LID)");
   });
 
   test("bloqueado y para admins", () => {
