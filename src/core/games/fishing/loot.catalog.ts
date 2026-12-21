@@ -4,6 +4,9 @@
 
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 
+/** The shark: rarest fish, announced loudly when caught. */
+export const MEGALODON_ID = "megalodon";
+
 export type FishingLootCategory = "fish" | "junk" | "treasure";
 
 export interface FishingLootItem {
@@ -15,35 +18,42 @@ export interface FishingLootItem {
   sellPrice: number;
 }
 
-/** Fish category (MC weights: cod 60, salmon 25, puffer 13, tropical 2). */
+/** Fish category (MC-like weights out of 100; the megalodon is 1 %). */
 const FISH_ITEMS: readonly FishingLootItem[] = [
   {
     id: "raw-cod",
     name: "Bacalao crudo",
     category: "fish",
-    weight: 60,
-    sellPrice: 35,
+    weight: 59,
+    sellPrice: 105,
   },
   {
     id: "raw-salmon",
     name: "Salmón crudo",
     category: "fish",
     weight: 25,
-    sellPrice: 60,
+    sellPrice: 180,
   },
   {
     id: "pufferfish",
     name: "Pez globo",
     category: "fish",
     weight: 13,
-    sellPrice: 110,
+    sellPrice: 330,
   },
   {
     id: "tropical-fish",
     name: "Pez tropical",
     category: "fish",
     weight: 2,
-    sellPrice: 160,
+    sellPrice: 480,
+  },
+  {
+    id: MEGALODON_ID,
+    name: "MEGALODÓN",
+    category: "fish",
+    weight: 1,
+    sellPrice: 10_000,
   },
 ];
 
@@ -169,6 +179,20 @@ const TREASURE_ITEMS: readonly FishingLootItem[] = [
     category: "treasure",
     weight: 1,
     sellPrice: 7_000,
+  },
+  {
+    id: "book-luck-3",
+    name: "Libro · Luck of the Sea III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 4_000,
+  },
+  {
+    id: "book-lure-3",
+    name: "Libro · Lure III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 3_500,
   },
 ];
 
