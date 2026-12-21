@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { FISHING_RODS } from "./rods.catalog";
+import { FISHING_RODS, getRodById } from "./rods.catalog";
 import {
   categoryWeights,
+  lootWeights,
+  megalodonChance,
   missChance,
   rollFishingCatch,
   type RodEnchantments,
@@ -64,5 +66,23 @@ describe("rollFishingCatch", () => {
       expect(result.item.id).toBeTruthy();
       expect(["fish", "junk", "treasure"]).toContain(result.category);
     }
+  });
+});
+
+describe("megalodón según la caña", () => {
+  test("oro mantiene el 1 % y las mejores cañas lo hacen más probable", () => {
+    const chance = (id: string) => megalodonChance(getRodById(id)!);
+    expect(chance("rod-gold")).toBeCloseTo(0.01, 5);
+    expect(chance("rod-wood")).toBeLessThan(chance("rod-gold"));
+    expect(chance("rod-netherite")).toBeGreaterThan(chance("rod-gold"));
+    expect(chance("rod-netherite")).toBeCloseTo(0.0145, 3);
+  });
+
+  test("solo cambia el peso del megalodón", () => {
+    const wood = lootWeights("fish", getRodById("rod-wood")!);
+    expect(wood.find((item) => item.id === "raw-cod")?.weight).toBe(59);
+    expect(wood.find((item) => item.id === "megalodon")?.weight).toBeCloseTo(
+      0.55,
+    );
   });
 });
