@@ -10,7 +10,11 @@ import {
   getVideoMessage,
 } from "./sticker.service";
 import { setStickerPending } from "./sticker.pending";
-import { socialUrlFromQuotedMessage } from "./social-url";
+import {
+  firstAllowedSocialUrl,
+  quotedMessageText,
+  socialUrlFromQuotedMessage,
+} from "./social-url";
 import {
   getReplyContext,
   isQuotableContent,
@@ -22,7 +26,8 @@ const ASK_MEDIA = [
   "🖼 Enviame una *imagen* o un *video* y lo convierto en sticker.",
   "Los videos salen animados *con sonido* (máx. ~10 s).",
   "También podés responder a una foto/video con `/sticker`.",
-  "Si respondés a un link de *Instagram*, *Facebook*, *YouTube* o *TikTok*, bajo el media y lo hago sticker.",
+  "O mandá `/sticker` con un link de *Instagram*, *Facebook*, *YouTube* o *TikTok*.",
+  "Si respondés a uno de esos links, también bajo el media y lo hago sticker.",
   "Si respondés a un *texto*, lo convierto en sticker de cita (más opciones: `/q help`).",
   "_Tenés 2 minutos._",
 ].join("\n");
@@ -60,7 +65,7 @@ export class StickerCommand implements CommandHandler {
   constructor(private readonly deps: StickerCommandDeps = defaultDeps) {}
 
   async execute(
-    _message: string,
+    message: string,
     groupSender: string,
     userSender: string,
     msgObj?: proto.IWebMessageInfo,
@@ -75,9 +80,28 @@ export class StickerCommand implements CommandHandler {
       return;
     }
 
+    const inlineUrl =
+      firstAllowedSocialUrl(message) ??
+      (msgObj?.message
+        ? firstAllowedSocialUrl(quotedMessageText(msgObj.message))
+        : null);
+
     if (!msgObj) {
-      await this.deps.sendText(groupSender, ASK_MEDIA);
-      this.deps.setPending(groupSender, userSender);
+      try {
+        if (inlineUrl) {
+          await this.deps.createSocialSticker({
+            chatJid: groupSender,
+            senderJid: userSender,
+            url: inlineUrl.href,
+            host: inlineUrl.hostname,
+          });
+          return;
+        }
+        await this.deps.sendText(groupSender, ASK_MEDIA);
+        this.deps.setPending(groupSender, userSender);
+      } catch {
+        await this.deps.sendText(groupSender, STICKER_FAILED_TEXT);
+      }
       return;
     }
 
@@ -92,6 +116,17 @@ export class StickerCommand implements CommandHandler {
           sourceMsg: msg,
           quoteMsg: msg,
           clearPending: true,
+        });
+        return;
+      }
+
+      if (inlineUrl) {
+        await this.deps.createSocialSticker({
+          chatJid: groupSender,
+          senderJid: userSender,
+          url: inlineUrl.href,
+          host: inlineUrl.hostname,
+          quoteMsg: msg,
         });
         return;
       }

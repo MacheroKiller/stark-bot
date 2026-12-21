@@ -79,7 +79,7 @@ const SECTIONS: HelpSection[] = [
           { source: "/find", command: "/find", description: "buscar a un usuario" },
           { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
           { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
-          { source: "/sticker", command: "/sticker", description: "sticker desde imagen, video o link de Instagram/Facebook/YouTube/TikTok" },
+          { source: "/sticker", command: "/sticker", description: "sticker desde imagen, video o link; también /sticker <link>" },
           { source: "/q", command: "/q", description: "responder a un mensaje y convertirlo en sticker de cita" },
           { source: "/q", command: "/q help", description: "opciones: dark, light, anonymous, image, reply" },
           { source: "/bottle", command: "/bottle flip", description: "girar la botella (inscritos u owner)" },

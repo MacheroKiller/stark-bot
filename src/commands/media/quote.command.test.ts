@@ -198,6 +198,29 @@ describe("StickerCommand compatibility", () => {
     expect(deps.createQuote).not.toHaveBeenCalled();
   });
 
+  test("/sticker with a link in the same message → social sticker", async () => {
+    const { deps, cmd } = stickerDeps();
+    await cmd.execute(
+      "/sticker https://www.youtube.com/shorts/abc123/",
+      GROUP,
+      USER,
+      {
+        key: { remoteJid: GROUP, id: "1" },
+        message: {
+          conversation: "/sticker https://www.youtube.com/shorts/abc123/",
+        },
+      },
+    );
+    expect(deps.createSocialSticker).toHaveBeenCalledTimes(1);
+    const arg = (deps.createSocialSticker.mock.calls[0] as unknown as [
+      Record<string, any>,
+    ])[0];
+    expect(arg.host).toBe("www.youtube.com");
+    expect(arg.url).toContain("youtube.com/shorts/abc123");
+    expect(deps.createQuote).not.toHaveBeenCalled();
+    expect(deps.setPending).not.toHaveBeenCalled();
+  });
+
   test("no compatible content → asks for media (unchanged)", async () => {
     const { deps, cmd } = stickerDeps();
     await cmd.execute("/sticker", GROUP, USER, {
