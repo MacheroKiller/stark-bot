@@ -97,7 +97,7 @@ async function sendConvertedSticker(opts: {
   await sendStickerToGroup(opts.chatJid, webp, opts.quoteMsg);
 }
 
-function stickerFailureText(error: unknown, social: boolean): string {
+function stickerFailureText(error: unknown, _social: boolean): string {
   if (error instanceof SocialDownloadError) {
     if (error.code === "missing-binary") {
       return "No puedo bajar links ahora. Falta yt-dlp en el servidor.";

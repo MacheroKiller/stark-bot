@@ -1,5 +1,5 @@
 import type { proto } from "baileys";
-import { UserService } from "../../database/services/UserService/user.service";
+import type { UserService } from "../../database/services/UserService/user.service";
 import { isOwner } from "../../shared/utils/owner/owner";
 
 export function getMentionedUser(

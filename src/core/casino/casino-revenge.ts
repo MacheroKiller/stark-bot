@@ -1,7 +1,7 @@
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import {
-  DrugBuffTracker,
+  type DrugBuffTracker,
   drugBuffs as defaultDrugBuffs,
 } from "../player/drug-buffs";
 

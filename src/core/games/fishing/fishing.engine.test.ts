@@ -8,7 +8,6 @@ import {
 } from "./fishing.engine";
 
 const none: RodEnchantments = { luckOfTheSea: 0, lure: 0 };
-const maxLuck: RodEnchantments = { luckOfTheSea: 3, lure: 0 };
 const maxLure: RodEnchantments = { luckOfTheSea: 0, lure: 3 };
 
 const wood = FISHING_RODS[0]!;

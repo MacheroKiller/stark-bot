@@ -7,8 +7,8 @@ of truth — read it first:
 
 ## Claude-specific notes
 
-- Before finishing a change, run `bunx tsc --noEmit` and `bun test`; both
-  must pass (that is exactly what CI runs).
+- Before finishing a change, run `bun run lint`, `bun run format:check`,
+  `bunx tsc --noEmit` and `bun test`; these are the CI checks.
 - For anything that renders images (quote stickers, casino GIFs/SVGs),
   generate samples and inspect them visually (`bun run quote:preview
   <scratch-dir>`), not just the tests.

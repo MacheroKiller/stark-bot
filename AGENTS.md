@@ -12,22 +12,26 @@ bun run start               # run the bot (needs .env, MongoDB, QR pairing)
 bun run dev                 # watch mode
 bun test                    # all tests (bun:test), no WhatsApp/Mongo needed
 bun test src/core/quote     # one folder
-bunx tsc --noEmit           # type check (CI runs this + bun test)
+bun run lint                 # ESLint
+bun run format:check         # Prettier check
+bun run format               # format TypeScript source and tooling config
+bunx tsc --noEmit           # type check (CI also runs lint, format and tests)
 bun run quote:preview       # render Quote Sticker samples → artifacts/quote-previews/
 docker compose up -d        # containerized bot
 ```
 
-There is no linter or formatter configured; follow the surrounding style
-(2-space indent, double quotes, trailing commas, `import type` for types —
-`verbatimModuleSyntax` is on).
+ESLint and Prettier enforce the project style (2-space indent, double quotes,
+trailing commas, `import type` for types — `verbatimModuleSyntax` is on).
 
 ## Layout
 
 ```
 src/
   main.ts, bootstrap.ts          entry + wiring (DB, command seeding, WhatsApp, schedulers)
+  application.container.ts       application service bindings
+  framework/                     constructor injection and command decorators
   commands/                      one class per command (implements CommandHandler)
-    command.registry.ts          list of handler instances (aliases = separate instances)
+    command.registry.ts          decorated command classes and legacy instances (aliases = separate entries)
     commands.enum.ts             command strings
     handle-command.ts            dispatch: global/group config, owner/admin/casino gates
     <area>/*.command.ts          casino/, config/, economy/, games/, moderation/, utility/
@@ -45,11 +49,8 @@ assets/fonts/                    bundled fonts (see assets/fonts/README.md for l
 
 - **User-facing text is Spanish** (rioplatense "vos": *respondé*, *probá*);
   code, comments and README are English.
-- A new command = class in `src/commands/<area>/`, string in
-  `commands.enum.ts`, instance in `command.registry.ts`, entry in
-  `core/menus/help.menu.ts`. Authorization (`requiresAdmin`,
-  `requiresOwner`, `requiresCasino`, `locked`) is declared on the handler and
-  enforced centrally in `HandleCommand` — don't re-check inside commands.
+- New commands extend `BaseCommand` and use `@Command({ command, description, ...permissions }, ...dependencies)` in `src/commands/<area>/`. Add the command string to `commands.enum.ts`, its class to `command.registry.ts`, and an entry to `core/menus/help.menu.ts`. The registry also supports legacy handler instances. Authorization is enforced centrally in `HandleCommand`.
+- Use `@Service(...dependencies)` for constructor-injected services. Use typed `Token<T>` values for interfaces and functions. Bind concrete factories and values in `application.container.ts` or the relevant transport composition layer. Resolve dependencies at composition boundaries; keep service and command methods free of container lookups and dynamic service imports. Unit tests can instantiate classes directly with fakes.
 - Keep Baileys out of domain code: normalize WhatsApp data at the edge and
   inject dependencies (see `core/quote/quote.extractor.ts`, `QuoteServiceDeps`).
 - Errors from one message must never stop the bot: catch, log (no message

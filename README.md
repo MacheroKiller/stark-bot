@@ -224,10 +224,12 @@ The optional script creates a randomly named disposable database, checks simulta
 src/
 ├── main.ts                        # Entry point
 ├── bootstrap.ts                   # App wiring: DB, command config seeding, WhatsApp client, schedulers
+├── application.container.ts      # Service and adapter bindings
+├── framework/                     # Constructor injection, tokens, service/command decorators
 ├── commands/
 │   ├── command.interface.ts       # CommandHandler contract (requiresAdmin, requiresOwner, requiresCasino, locked)
 │   ├── commands.enum.ts           # Command string constants
-│   ├── command.registry.ts        # List of active command handlers (aliases are separate instances)
+│   ├── command.registry.ts        # Decorated command classes and legacy handler instances
 │   ├── handle-command.ts          # Parses incoming text, applies config/role gates, dispatches
 │   ├── casino/                    # /casino, /cf, /sb, /r, /bj, /race and their rules commands
 │   ├── config/                    # /groupconfig, /globaldisable, /globalenable, /setmessage, /setsummaryprompt
@@ -263,6 +265,37 @@ src/
     ├── pendingConfirmationStore.ts  # In-memory, TTL'd state for /purge, /reset, /trade and /sticker (expired entries are swept on every write)
     └── logger.ts                    # Leveled, namespaced logger
 ```
+
+### Constructor injection and command decorators
+
+New services can use the small framework in `src/framework/`. Class decorators declare constructor dependencies explicitly and the application container creates one lazy instance of each registered dependency. Use a `Token<T>` when a dependency is an interface or a function. This works with standard TypeScript decorators in Bun and does not require reflection metadata or an external DI library.
+
+```ts
+@Service()
+class GreetingService {
+  greet(): string {
+    return "Hola";
+  }
+}
+
+@Command({ command: "/greet", description: "Say hello" }, GreetingService, TEXT_SENDER)
+class GreetingCommand extends BaseCommand {
+  constructor(
+    private readonly greetings: GreetingService,
+    private readonly send: TextSender,
+  ) {
+    super();
+  }
+
+  override async execute(_message: string, group: string): Promise<void> {
+    await this.send(group, this.greetings.greet());
+  }
+}
+```
+
+Add the command class to `command.registry.ts`, the command string to `commands.enum.ts`, and its help entry. `resolveCommands` combines decorated classes with existing command instances and rejects duplicate names. `@Command` supports the existing `requiresAdmin`, `requiresOwner`, `requiresCasino` and `locked` metadata, interpreted by `HandleCommand`.
+
+Use `application.container.ts` to bind concrete services and interface tokens. For example, `RACE_STORE` resolves to `MongoRaceStore`, and commands, the race scheduler and cleanup all use the same `RaceService` instance. WhatsApp callbacks are bound at the transport edge in `whatsapp.bindings.ts`. Business modules receive dependencies through constructors. They can be instantiated directly with fake dependencies in tests. Existing command handlers remain compatible and can be migrated progressively when they are touched.
 
 ## Prerequisites
 
@@ -335,11 +368,18 @@ This builds and starts the bot container (MongoDB is not included: point `DB_URI
 docker compose logs -f
 ```
 
-## Running tests
+## Code quality and tests
 
 ```bash
+bun run lint          # ESLint
+bun run lint:fix      # apply safe ESLint fixes
+bun run format        # Prettier for TypeScript source and tooling config
+bun run format:check  # verify formatting
+bun run typecheck     # TypeScript
 bun test
 ```
+
+ESLint enforces TypeScript correctness rules and type-only imports. Prettier handles formatting. `src/framework/` and the race module also reject explicit `any`, while legacy integrations and test doubles can be migrated incrementally.
 
 Tests are colocated with the code they cover (e.g. `user.service.ts` next to `user.service.test.ts`). Current coverage:
 
@@ -353,7 +393,7 @@ Tests are colocated with the code they cover (e.g. `user.service.ts` next to `us
 
 The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.
 
-CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-check, so a red badge above means either a failing test or a type error, not deployment status.
+CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun test suite on pushes and pull requests to `main`.
 
 ## Roadmap
 

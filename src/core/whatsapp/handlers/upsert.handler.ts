@@ -1,6 +1,6 @@
 import { applicationContainer } from "../../../application.container";
 import { RaceIdentityService } from "../../../database/services/RaceService/race.identity";
-import { type GroupMetadata, type WASocket } from "baileys";
+import type { GroupMetadata, WASocket } from "baileys";
 import { HandleCommand } from "../../../commands/handle-command";
 import type { Group } from "../../../database/interfaces/group.interface";
 import { GroupService } from "../../../database/services/GroupService/group.service";

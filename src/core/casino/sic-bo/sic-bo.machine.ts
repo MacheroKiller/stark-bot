@@ -23,7 +23,7 @@ import {
 } from "../casino-revenge";
 import { rollSicBoDice, sumDice } from "./dice";
 import { sicBoBetBook, type SicBoBet } from "./sic-bo.bets";
-import { type SicBoDice } from "./sic-bo.evaluate";
+import type { SicBoDice } from "./sic-bo.evaluate";
 import {
   getSicBoOdds,
   payoutAmount,

@@ -70,7 +70,7 @@ export function createLogger(namespace?: string): Logger {
     if (!shouldLog(level)) return;
 
     const timestamp = nowIso();
-    let msg = typeof message === "string" ? message : message.message;
+    const msg = typeof message === "string" ? message : message.message;
     const metaObj = serializeMeta({
       ...(meta || {}),
       ...(message instanceof Error
@@ -92,7 +92,7 @@ export function createLogger(namespace?: string): Logger {
         msg,
       };
       if (metaObj) payload.meta = metaObj;
-      // eslint-disable-next-line no-console
+
       console.log(JSON.stringify(payload));
       return;
     }
@@ -100,7 +100,7 @@ export function createLogger(namespace?: string): Logger {
     const color = colors[level] || "";
     const ns = namespace ? `[${namespace}] ` : "";
     const metaStr = metaObj ? ` ${JSON.stringify(metaObj)}` : "";
-    // eslint-disable-next-line no-console
+
     console.log(
       `${color}${timestamp} ${level.toUpperCase()} ${ns}${msg}${metaStr}${RESET}`,
     );
