@@ -93,8 +93,8 @@ class MongoRaceTransaction implements RaceTransaction {
 @Service(WalletService, CasinoBankService)
 export class MongoRaceStore implements RaceStore {
   constructor(
-    private readonly wallets: WalletService = new WalletService(),
-    private readonly house: CasinoBankService = new CasinoBankService(),
+    private readonly wallets: WalletService,
+    private readonly house: CasinoBankService,
   ) {}
 
   async transaction<T>(work: (tx: RaceTransaction) => Promise<T>): Promise<T> {

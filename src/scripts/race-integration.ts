@@ -1,7 +1,7 @@
-import { GroupSummaryConfigService } from "../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
 /** Optional integration check against an isolated local replica set. */
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
+import { createApplicationContainer } from "../application.container";
 import { initDatabase } from "../database/database.bootstrap";
 import { getDb, getMongoClient } from "../database/mongo";
 import { getGroupCollection } from "../database/models/group.model";
@@ -10,10 +10,7 @@ import { CasinoBankService } from "../database/services/CasinoBankService/casino
 import { MongoRaceStore } from "../database/services/RaceService/race.store";
 import { RaceIdentityService } from "../database/services/RaceService/race.identity";
 import { WalletService } from "../database/services/WalletService/wallet.service";
-import {
-  GroupCleanupService,
-  createGroupCleanupCollections,
-} from "../database/services/GroupCleanupService/group-cleanup.service";
+import { GroupCleanupService } from "../database/services/GroupCleanupService/group-cleanup.service";
 import { RaceService } from "../core/casino/race/race.service";
 import { RaceScheduler } from "../core/schedulers/race.scheduler";
 import { RACE_CONFIG } from "../core/casino/race/race.config";
@@ -34,11 +31,13 @@ const B = "102@g.us";
 const ALIAS = "101@lid";
 const PLAYER = "101@s.whatsapp.net";
 const OTHER = "102@s.whatsapp.net";
-const wallets = new WalletService();
-const store = new MongoRaceStore();
 let now = new Date();
 const clock = () => now;
-const service = new RaceService(store, clock);
+const container = createApplicationContainer(clock);
+const wallets = container.resolve(WalletService);
+const bank = container.resolve(CasinoBankService);
+const store = container.resolve(MongoRaceStore);
+const service = container.resolve(RaceService);
 const advance = (ms: number) => {
   now = new Date(now.getTime() + ms);
 };
@@ -76,11 +75,7 @@ try {
     service.bet(A, ALIAS, "bet1", winner, 100),
   ]);
   assert.equal((await wallets.findWallet(A, ALIAS))!.balance, 400);
-  await new RaceIdentityService(wallets, new CasinoBankService()).rekeyWallet(
-    A,
-    ALIAS,
-    PLAYER,
-  );
+  await container.resolve(RaceIdentityService).rekeyWallet(A, ALIAS, PLAYER);
   assert.equal((await wallets.findWallet(A, PLAYER))!.balance, 400);
   assert.equal(
     (await store.active(A))!.bets.find((bet) => bet.userJid === PLAYER)?.amount,
@@ -95,10 +90,7 @@ try {
     }),
   );
   assert.equal((await wallets.findWallet(A, PLAYER))!.balance, 400);
-  assert.equal(
-    (await new CasinoBankService().getOrCreate()).games.race?.net,
-    400,
-  );
+  assert.equal((await bank.getOrCreate()).games.race?.net, 400);
   await service.cancel(A, OTHER, "cancel");
   assert.equal((await wallets.findWallet(A, OTHER))!.balance, 500);
   advance(RACE_CONFIG.bettingMs);
@@ -109,7 +101,7 @@ try {
   await service.advance(first.race!._id);
   const persisted = await service.advance(first.race!._id);
   assert.equal(persisted?.state, "RUNNING");
-  const restarted = new RaceService(new MongoRaceStore(), clock);
+  const restarted = createApplicationContainer(clock).resolve(RaceService);
   const published: string[] = [];
   const delivery = {
     allowed: async () => true,
@@ -138,7 +130,7 @@ try {
   const completedB = (await store.latest(B))!;
   assert.equal(completedB.state, "COMPLETED");
   assert.equal(
-    (await new CasinoBankService().getOrCreate()).games.race?.net,
+    (await bank.getOrCreate()).games.race?.net,
     200 - payout - completedB.bets[0]!.payout!,
   );
   assert.equal((await store.history(A, PLAYER)).length, 1);
@@ -156,10 +148,7 @@ try {
     /procesado/,
   );
   await service.bet(A, PLAYER, "new-bet", 1, 100);
-  await new GroupCleanupService(
-    new GroupSummaryConfigService(),
-    createGroupCleanupCollections(service),
-  ).purgeGroup(A);
+  await container.resolve(GroupCleanupService).purgeGroup(A);
   assert.equal(
     await getRaceCollection().countDocuments({ groupWhatsappId: A }),
     0,

@@ -15,9 +15,11 @@ import { RACE_DELIVERY } from "./core/schedulers/race.scheduler";
 import { WhatsAppRaceDelivery } from "./core/casino/race/race.whatsapp";
 
 /** The container owns production services; socket bindings are provided at the WhatsApp edge. */
-export function createApplicationContainer(): Container {
+export function createApplicationContainer(
+  raceClock: () => Date = () => new Date(),
+): Container {
   return new Container()
-    .value(RACE_CLOCK, () => new Date())
+    .value(RACE_CLOCK, raceClock)
     .value(RACE_HORSE_GENERATOR, generateRaceHorses)
     .factory(RACE_STORE, (container) => container.resolve(MongoRaceStore))
     .factory(RACE_DELIVERY, (container) =>
