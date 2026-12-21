@@ -39,7 +39,8 @@ export const DRUGS: readonly Drug[] = [
     effect: "gain_x2",
     price: 5_000,
     durationMs: DRUG_BUFF_DURATION_MS,
-    description: "+50% de ganancias (casino, payday, robos) por 2 min. Bono máximo 10,000.",
+    description:
+      "+50% de ganancias (casino, payday, robos) por 2 min. Bono máximo 10,000.",
   },
   {
     id: "tusi",

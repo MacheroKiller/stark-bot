@@ -1,4 +1,4 @@
-import { type WAMessage, type WAMessageKey, type WASocket } from "baileys";
+import type { WAMessage, WAMessageKey, WASocket } from "baileys";
 import {
   BJ_HIT_BUTTON,
   BJ_STAND_BUTTON,

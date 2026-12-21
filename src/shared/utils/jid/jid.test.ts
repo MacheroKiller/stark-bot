@@ -45,18 +45,15 @@ describe("extractSenderJid", () => {
 
 describe("preferStableUserJid", () => {
   test("keeps phone when primary is phone", () => {
-    expect(
-      preferStableUserJid(
-        "573001234567@s.whatsapp.net",
-        "999@lid",
-      ),
-    ).toBe("573001234567@s.whatsapp.net");
+    expect(preferStableUserJid("573001234567@s.whatsapp.net", "999@lid")).toBe(
+      "573001234567@s.whatsapp.net",
+    );
   });
 
   test("swaps LID primary for phone alt", () => {
-    expect(
-      preferStableUserJid("999@lid", "573001234567@s.whatsapp.net"),
-    ).toBe("573001234567@s.whatsapp.net");
+    expect(preferStableUserJid("999@lid", "573001234567@s.whatsapp.net")).toBe(
+      "573001234567@s.whatsapp.net",
+    );
   });
 });
 
@@ -79,9 +76,15 @@ describe("removeLidSuffix", () => {
 
 describe("normalizeUserJid / jidUser / phoneFromJid", () => {
   test("strips device suffix and lower-cases", () => {
-    expect(normalizeUserJid("573001234567:12@S.WHATSAPP.NET")).toBe("573001234567@s.whatsapp.net");
-    expect(normalizeUserJid("111111111111111:3@lid")).toBe("111111111111111@lid");
-    expect(normalizeUserJid("573001234567@c.us")).toBe("573001234567@s.whatsapp.net");
+    expect(normalizeUserJid("573001234567:12@S.WHATSAPP.NET")).toBe(
+      "573001234567@s.whatsapp.net",
+    );
+    expect(normalizeUserJid("111111111111111:3@lid")).toBe(
+      "111111111111111@lid",
+    );
+    expect(normalizeUserJid("573001234567@c.us")).toBe(
+      "573001234567@s.whatsapp.net",
+    );
   });
 
   test("user part", () => {

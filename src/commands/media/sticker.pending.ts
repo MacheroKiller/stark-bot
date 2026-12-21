@@ -21,8 +21,14 @@ export function setStickerPending(groupJid: string, senderJid: string): void {
   );
 }
 
-export function hasStickerPending(groupJid: string, senderJid: string): boolean {
-  return getPendingConfirmation<StickerPending>(pendingKey(groupJid, senderJid)) !== null;
+export function hasStickerPending(
+  groupJid: string,
+  senderJid: string,
+): boolean {
+  return (
+    getPendingConfirmation<StickerPending>(pendingKey(groupJid, senderJid)) !==
+    null
+  );
 }
 
 export function clearStickerPending(groupJid: string, senderJid: string): void {

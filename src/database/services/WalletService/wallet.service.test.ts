@@ -176,7 +176,9 @@ describe("WalletService.takeAllBalance", () => {
       balance: { $gt: 0 },
     });
     expect(findOneAndUpdate.mock.calls[1]?.[1]).toEqual(
-      expect.objectContaining({ $set: expect.objectContaining({ balance: 0 }) }),
+      expect.objectContaining({
+        $set: expect.objectContaining({ balance: 0 }),
+      }),
     );
   });
 

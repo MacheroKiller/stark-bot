@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  COINFLIP_COOLDOWN_MS,
-  CoinflipCooldown,
-} from "./coinflip.cooldown";
+import { COINFLIP_COOLDOWN_MS, CoinflipCooldown } from "./coinflip.cooldown";
 
 describe("CoinflipCooldown", () => {
   test("allows first flip immediately", () => {

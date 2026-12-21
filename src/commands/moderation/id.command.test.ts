@@ -12,12 +12,17 @@ function setup(sendFails = false, pn: Record<string, string> = {}) {
   const sent: { jid: string; text: string }[] = [];
   const deps: IdCommandDeps = {
     groupService: {
-      findByWhatsappId: async () => ({ whatsappId: GROUP, name: "Grupo de prueba", status: "approved" }),
+      findByWhatsappId: async () => ({
+        whatsappId: GROUP,
+        name: "Grupo de prueba",
+        status: "approved",
+      }),
       isMuted: () => false,
       isMimicked: () => true,
     } as unknown as IdCommandDeps["groupService"],
     userService: {
-      findUser: async () => ({ isAdmin: false, totalMessagesSent: 10, hp: 100 }) as User,
+      findUser: async () =>
+        ({ isAdmin: false, totalMessagesSent: 10, hp: 100 }) as User,
       findUserPositionList: async () => new Map([[TARGET, 5]]),
     } as unknown as IdCommandDeps["userService"],
     walletService: {
@@ -46,7 +51,10 @@ describe("/id", () => {
     expect(sent[0]!.text).toContain(`JID: ${TARGET}`);
     expect(sent[0]!.text).toContain("Mensajes: 10 (puesto #5)");
     expect(sent[0]!.text).toContain("Imitado (/mimic): sí");
-    expect(sent[1]).toEqual({ jid: GROUP, text: "📩 Te mandé la info por privado." });
+    expect(sent[1]).toEqual({
+      jid: GROUP,
+      text: "📩 Te mandé la info por privado.",
+    });
   });
 
   test("si el privado falla, avisa en el grupo sin mostrar los datos", async () => {

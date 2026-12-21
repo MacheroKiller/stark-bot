@@ -1,3 +1,4 @@
+import type { RaceIdentityService } from "../../../../database/services/RaceService/race.identity";
 import type { WAMessage } from "baileys";
 import type {
   ContextMessageDTO,
@@ -18,6 +19,11 @@ import logger from "../../../../shared/utils/logger/logger";
 import { rememberOwnerAliases } from "../../../../shared/utils/owner/owner";
 import { pressedCommandFromMessage } from "../../buttons";
 
+export interface SenderIdentityDeps {
+  raceIdentityService: Pick<RaceIdentityService, "rekeyWallet">;
+  mapLidToPhone(lid: string): Promise<string | null | undefined>;
+}
+
 export type ResolvedMessage = {
   msg: WAMessage;
   trimmedText: string;
@@ -32,6 +38,7 @@ export async function resolveMessageContext(
   msg: WAMessage,
   handleCommand: HandleCommand,
   userService: UserService,
+  identity: SenderIdentityDeps,
 ): Promise<ResolvedMessage | null> {
   const pressed = pressedCommandFromMessage(msg);
 
@@ -65,7 +72,7 @@ export async function resolveMessageContext(
     }
   }
 
-  await stabilizeSenderIdentity(msg, context);
+  await stabilizeSenderIdentity(msg, context, identity);
 
   return {
     msg,
@@ -85,6 +92,7 @@ export async function resolveMessageContext(
 async function stabilizeSenderIdentity(
   msg: WAMessage,
   context: ContextMessageDTO,
+  identity: SenderIdentityDeps,
 ): Promise<void> {
   const primaryRaw =
     msg.key?.participant ||
@@ -98,7 +106,7 @@ async function stabilizeSenderIdentity(
   let preferred = preferStableUserJid(primary, alt);
 
   if (isLidJid(preferred)) {
-    const mapped = await tryMapLidToPhone(preferred);
+    const mapped = await tryMapLidToPhone(preferred, identity.mapLidToPhone);
     if (mapped) preferred = mapped;
   }
 
@@ -112,7 +120,13 @@ async function stabilizeSenderIdentity(
 
   for (const alias of aliases) {
     try {
-      await rekeyWhatsappIdentity(context.groupJid, alias, preferred);
+      await rekeyWhatsappIdentity(
+        context.groupJid,
+        alias,
+        preferred,
+        (group, from, to) =>
+          identity.raceIdentityService.rekeyWallet(group, from, to),
+      );
     } catch (error) {
       logger.warn("[identity] Failed to rekey sender", {
         groupJid: context.groupJid,
@@ -124,11 +138,12 @@ async function stabilizeSenderIdentity(
   context.senderJid = preferred;
 }
 
-async function tryMapLidToPhone(lid: string): Promise<string | undefined> {
+async function tryMapLidToPhone(
+  lid: string,
+  map: SenderIdentityDeps["mapLidToPhone"],
+): Promise<string | undefined> {
   try {
-    const { whatsappClient } = await import("../../client");
-    const sock = whatsappClient.getSocket();
-    const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(lid);
+    const pn = await map(lid);
     if (pn && isPhoneJid(pn)) return normalizeUserJid(pn);
   } catch {
     // Socket not ready — keep LID.

@@ -12,13 +12,7 @@ import {
 } from "./menu-format";
 
 export type HelpSectionId =
-  | "group"
-  | "player"
-  | "casino"
-  | "shop"
-  | "fish"
-  | "admin"
-  | "owner";
+  "group" | "player" | "casino" | "shop" | "fish" | "admin" | "owner";
 
 export type HelpViewer = {
   isAdmin: boolean;
@@ -74,17 +68,63 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Comandos",
         entries: [
-          { source: "/ping", command: "/ping", description: "comprobar que el bot responde" },
-          { source: "/top", command: "/top", description: "ranking de mensajes; hay premio diario por puesto" },
-          { source: "/find", command: "/find", description: "buscar a un usuario" },
-          { source: "/findtop", command: "/findtop", description: "usuario en una posición del ranking" },
-          { source: "/job", command: "/job", description: "sitios para buscar trabajo" },
-          { source: "/sticker", command: "/sticker", description: "sticker desde imagen, video o link; también /sticker <link>" },
-          { source: "/q", command: "/q", description: "responder a un mensaje y convertirlo en sticker de cita" },
-          { source: "/q", command: "/q help", description: "opciones: dark, light, anonymous, image, reply" },
-          { source: "/bottle", command: "/bottle flip", description: "girar la botella (inscritos u owner)" },
-          { source: "/bottle", command: "/bottle next", description: "misma pareja, otra pregunta" },
-          { source: "/help", command: "/help", description: "volver al índice" },
+          {
+            source: "/ping",
+            command: "/ping",
+            description: "comprobar que el bot responde",
+          },
+          {
+            source: "/top",
+            command: "/top",
+            description: "ranking de mensajes; hay premio diario por puesto",
+          },
+          {
+            source: "/find",
+            command: "/find",
+            description: "buscar a un usuario",
+          },
+          {
+            source: "/findtop",
+            command: "/findtop",
+            description: "usuario en una posición del ranking",
+          },
+          {
+            source: "/job",
+            command: "/job",
+            description: "sitios para buscar trabajo",
+          },
+          {
+            source: "/sticker",
+            command: "/sticker",
+            description:
+              "sticker desde imagen, video o link; también /sticker <link>",
+          },
+          {
+            source: "/q",
+            command: "/q",
+            description:
+              "responder a un mensaje y convertirlo en sticker de cita",
+          },
+          {
+            source: "/q",
+            command: "/q help",
+            description: "opciones: dark, light, anonymous, image, reply",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle flip",
+            description: "girar la botella (inscritos u owner)",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle next",
+            description: "misma pareja, otra pregunta",
+          },
+          {
+            source: "/help",
+            command: "/help",
+            description: "volver al índice",
+          },
         ],
       },
     ],
@@ -104,29 +144,57 @@ const SECTIONS: HelpSection[] = [
         heading: "Estado",
         entries: [
           { source: "/hp", command: "/hp me", description: "tu vida" },
-          { source: "/hp", command: "/hp @user", description: "vida de otro jugador" },
+          {
+            source: "/hp",
+            command: "/hp @user",
+            description: "vida de otro jugador",
+          },
         ],
       },
       {
         heading: "Combate",
         entries: [
-          { source: "/attack", command: "/attack @user", description: "atacar; si deja sin vida, roba todo el dinero" },
+          {
+            source: "/attack",
+            command: "/attack @user",
+            description: "atacar; si deja sin vida, roba todo el dinero",
+          },
         ],
       },
       {
         heading: "Dinero",
         entries: [
           { source: "/balance", command: "/balance", description: "tu saldo" },
-          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
-          { source: "/balance", command: "/balance top", description: "los 3 más ricos" },
-          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+          {
+            source: "/balance",
+            command: "/balance @user",
+            description: "saldo de otro jugador",
+          },
+          {
+            source: "/balance",
+            command: "/balance top",
+            description: "los 3 más ricos",
+          },
+          {
+            source: "/payday",
+            command: "/payday",
+            description: `cobrar ${formatCopCurrency(500)} una vez al día`,
+          },
         ],
       },
       {
         heading: "Bolsa",
         entries: [
-          { source: "/drink", command: "/drink <1-5>", description: "beber un licor" },
-          { source: "/drug", command: "/drug <1-4>", description: "usar una droga" },
+          {
+            source: "/drink",
+            command: "/drink <1-5>",
+            description: "beber un licor",
+          },
+          {
+            source: "/drug",
+            command: "/drug <1-4>",
+            description: "usar una droga",
+          },
         ],
       },
     ],
@@ -146,28 +214,66 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Juegos",
         entries: [
-          { source: "/casino", command: "/casino rules", description: "índice de juegos" },
-          { source: "/cf", command: "/cf head|tail <amount>", description: "coinflip, siempre activo" },
-          { source: "/sic", command: "/sic bo rules", description: "reglas de Sic Bo" },
-          { source: "/roulette", command: "/roulette rules", description: "reglas de ruleta" },
-          { source: "/coinflip", command: "/coinflip rules", description: "reglas de coinflip" },
-          { source: "/blackjack", command: "/blackjack rules", description: "reglas de blackjack" },
-          { source: "/bj", command: "/bj <amount>", description: "entrar a una ronda de blackjack" },
+          {
+            source: "/casino",
+            command: "/casino rules",
+            description: "índice de juegos",
+          },
+          {
+            source: "/cf",
+            command: "/cf head|tail <amount>",
+            description: "coinflip, siempre activo",
+          },
+          {
+            source: "/sic",
+            command: "/sic bo rules",
+            description: "reglas de Sic Bo",
+          },
+          {
+            source: "/roulette",
+            command: "/roulette rules",
+            description: "reglas de ruleta",
+          },
+          {
+            source: "/coinflip",
+            command: "/coinflip rules",
+            description: "reglas de coinflip",
+          },
+          {
+            source: "/blackjack",
+            command: "/blackjack rules",
+            description: "reglas de blackjack",
+          },
+          {
+            source: "/race",
+            command: "/race",
+            description: "carreras de caballos · /race help",
+          },
+          {
+            source: "/bj",
+            command: "/bj <amount>",
+            description: "entrar a una ronda de blackjack",
+          },
         ],
       },
       {
         heading: "Dinero",
         entries: [
           { source: "/balance", command: "/balance", description: "tu saldo" },
-          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
-          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+          {
+            source: "/balance",
+            command: "/balance @user",
+            description: "saldo de otro jugador",
+          },
+          {
+            source: "/payday",
+            command: "/payday",
+            description: `cobrar ${formatCopCurrency(500)} una vez al día`,
+          },
         ],
       },
     ],
-    footer: [
-      "Mesas: `/help admin`",
-      "Volver: `/help`",
-    ],
+    footer: ["Mesas: `/help admin`", "Volver: `/help`"],
   },
   {
     id: "shop",
@@ -179,11 +285,31 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Categorías",
         entries: [
-          { source: "/shop", command: "/shop", description: "menú de la tienda" },
-          { source: "/shop", command: "/shop drink", description: "licores curativos" },
-          { source: "/shop", command: "/shop drug", description: "drogas y efectos" },
-          { source: "/shop", command: "/shop sword", description: "niveles de espadas" },
-          { source: "/shop", command: "/shop luxury", description: "lujos que no se roban" },
+          {
+            source: "/shop",
+            command: "/shop",
+            description: "menú de la tienda",
+          },
+          {
+            source: "/shop",
+            command: "/shop drink",
+            description: "licores curativos",
+          },
+          {
+            source: "/shop",
+            command: "/shop drug",
+            description: "drogas y efectos",
+          },
+          {
+            source: "/shop",
+            command: "/shop sword",
+            description: "niveles de espadas",
+          },
+          {
+            source: "/shop",
+            command: "/shop luxury",
+            description: "lujos que no se roban",
+          },
         ],
       },
     ],
@@ -202,32 +328,81 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Pesca",
         entries: [
-          { source: "/fish", command: "/fish", description: "lanzar la caña (cooldown 1 min 15 s)" },
-          { source: "/anvil", command: "/anvil luck|lure", description: "aplicar libro a la caña (yunque + libro)" },
-          { source: "/fish", command: "/shop fish", description: "cañas, yunque y venta de pesca" },
-          { source: "/fish", command: "/shop buy fish rod <1-6>", description: "comprar y equipar caña" },
-          { source: "/fish", command: "/shop buy fish anvil", description: "comprar yunque" },
-          { source: "/fish", command: "/shop sell fish <n|all>", description: "vender botín" },
-          { source: "/inventory", command: "/inventory", description: "tus ítems de pesca, número y cantidad" },
-          { source: "/trade", command: "/trade @user <n> <qty>", description: "ofrecer un stack" },
-          { source: "/trade", command: "/trade accept", description: "intercambiar si ambos ofrecieron" },
-          { source: "/trade", command: "/trade cancel", description: "cancelar tus ofertas" },
+          {
+            source: "/fish",
+            command: "/fish",
+            description: "lanzar la caña (cooldown 1 min 15 s)",
+          },
+          {
+            source: "/anvil",
+            command: "/anvil luck|lure",
+            description: "aplicar libro a la caña (yunque + libro)",
+          },
+          {
+            source: "/fish",
+            command: "/shop fish",
+            description: "cañas, yunque y venta de pesca",
+          },
+          {
+            source: "/fish",
+            command: "/shop buy fish rod <1-6>",
+            description: "comprar y equipar caña",
+          },
+          {
+            source: "/fish",
+            command: "/shop buy fish anvil",
+            description: "comprar yunque",
+          },
+          {
+            source: "/fish",
+            command: "/shop sell fish <n|all>",
+            description: "vender botín",
+          },
+          {
+            source: "/inventory",
+            command: "/inventory",
+            description: "tus ítems de pesca, número y cantidad",
+          },
+          {
+            source: "/trade",
+            command: "/trade @user <n> <qty>",
+            description: "ofrecer un stack",
+          },
+          {
+            source: "/trade",
+            command: "/trade accept",
+            description: "intercambiar si ambos ofrecieron",
+          },
+          {
+            source: "/trade",
+            command: "/trade cancel",
+            description: "cancelar tus ofertas",
+          },
         ],
       },
       {
         heading: "Dinero",
         entries: [
           { source: "/balance", command: "/balance", description: "tu saldo" },
-          { source: "/balance", command: "/balance @user", description: "saldo de otro jugador" },
-          { source: "/balance", command: "/balance top", description: "los 3 más ricos" },
-          { source: "/payday", command: "/payday", description: `cobrar ${formatCopCurrency(500)} una vez al día` },
+          {
+            source: "/balance",
+            command: "/balance @user",
+            description: "saldo de otro jugador",
+          },
+          {
+            source: "/balance",
+            command: "/balance top",
+            description: "los 3 más ricos",
+          },
+          {
+            source: "/payday",
+            command: "/payday",
+            description: `cobrar ${formatCopCurrency(500)} una vez al día`,
+          },
         ],
       },
     ],
-    footer: [
-      "Disponible para todos (no requiere casino).",
-      "Volver: `/help`",
-    ],
+    footer: ["Disponible para todos (no requiere casino).", "Volver: `/help`"],
   },
   {
     id: "admin",
@@ -239,33 +414,101 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Moderación",
         entries: [
-          { source: "/ban", command: "/ban @user", description: "expulsar del grupo" },
-          { source: "/mute", command: "/mute @user", description: "borrar sus mensajes" },
-          { source: "/unmute", command: "/unmute @user", description: "dejar de borrar sus mensajes" },
-          { source: "/mimic", command: "/mimic @user", description: "repetir su texto con vocales en i" },
-          { source: "/unmimic", command: "/unmimic @user", description: "dejar de imitarlo" },
-          { source: "/purge", command: "/purge", description: "sacar a quien tiene pocos mensajes" },
-          { source: "/reset", command: "/reset", description: "reiniciar el contador de mensajes" },
-          { source: "/setmessage", command: "/setmessage @user <number>", description: "fijar el contador de mensajes" },
-          { source: "/invoke", command: "/invoke @usuario", description: "iniciar llamada de voz a un usuario" },
-          { source: "/id", command: "/id @user", description: "datos del usuario, por privado" },
+          {
+            source: "/ban",
+            command: "/ban @user",
+            description: "expulsar del grupo",
+          },
+          {
+            source: "/mute",
+            command: "/mute @user",
+            description: "borrar sus mensajes",
+          },
+          {
+            source: "/unmute",
+            command: "/unmute @user",
+            description: "dejar de borrar sus mensajes",
+          },
+          {
+            source: "/mimic",
+            command: "/mimic @user",
+            description: "repetir su texto con vocales en i",
+          },
+          {
+            source: "/unmimic",
+            command: "/unmimic @user",
+            description: "dejar de imitarlo",
+          },
+          {
+            source: "/purge",
+            command: "/purge",
+            description: "sacar a quien tiene pocos mensajes",
+          },
+          {
+            source: "/reset",
+            command: "/reset",
+            description: "reiniciar el contador de mensajes",
+          },
+          {
+            source: "/setmessage",
+            command: "/setmessage @user <number>",
+            description: "fijar el contador de mensajes",
+          },
+          {
+            source: "/invoke",
+            command: "/invoke @usuario",
+            description: "iniciar llamada de voz a un usuario",
+          },
+          {
+            source: "/id",
+            command: "/id @user",
+            description: "datos del usuario, por privado",
+          },
         ],
       },
       {
         heading: "Bot",
         entries: [
-          { source: "/disable", command: "/disable bot", description: "apagar todas las funciones del bot en el grupo" },
-          { source: "/enable", command: "/enable bot", description: "volver a prender el bot" },
+          {
+            source: "/disable",
+            command: "/disable bot",
+            description: "apagar todas las funciones del bot en el grupo",
+          },
+          {
+            source: "/enable",
+            command: "/enable bot",
+            description: "volver a prender el bot",
+          },
         ],
       },
       {
         heading: "Mesas",
         entries: [
-          { source: "/casino", command: "/casino enable|disable", description: "activar o apagar el casino del grupo" },
-          { source: "/casino", command: "/casino balance", description: "banco global y resultado por juego" },
-          { source: "/casino", command: "/casino sic bo enable|disable", description: "abrir o cerrar Sic Bo" },
-          { source: "/casino", command: "/casino roulette enable|disable", description: "abrir o cerrar ruleta" },
-          { source: "/casino", command: "/casino blackjack enable|disable", description: "abrir o cerrar blackjack" },
+          {
+            source: "/casino",
+            command: "/casino enable|disable",
+            description: "activar o apagar el casino del grupo",
+          },
+          {
+            source: "/casino",
+            command: "/casino balance",
+            description: "banco global y resultado por juego",
+          },
+          {
+            source: "/casino",
+            command: "/casino sic bo enable|disable",
+            description: "abrir o cerrar Sic Bo",
+          },
+          {
+            source: "/casino",
+            command: "/casino roulette enable|disable",
+            description: "abrir o cerrar ruleta",
+          },
+          {
+            source: "/casino",
+            command: "/casino blackjack enable|disable",
+            description: "abrir o cerrar blackjack",
+          },
         ],
       },
     ],
@@ -281,30 +524,88 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Grupos",
         entries: [
-          { source: "/groups", command: "/groups [número|nombre]", description: "lista de grupos o detalle de uno (privado)" },
-          { source: "/approve", command: "/approve [número|nombre]", description: "aprobar un grupo pendiente (sin nada: ver pendientes)" },
-          { source: "/reject", command: "/reject [número|nombre]", description: "rechazar un grupo pendiente" },
-          { source: "/groupconfig", command: "/groupconfig [grupo] /comando enable|disable [admin|public]", description: "configurar un comando del grupo" },
+          {
+            source: "/groups",
+            command: "/groups [número|nombre]",
+            description: "lista de grupos o detalle de uno (privado)",
+          },
+          {
+            source: "/approve",
+            command: "/approve [número|nombre]",
+            description:
+              "aprobar un grupo pendiente (sin nada: ver pendientes)",
+          },
+          {
+            source: "/reject",
+            command: "/reject [número|nombre]",
+            description: "rechazar un grupo pendiente",
+          },
+          {
+            source: "/groupconfig",
+            command:
+              "/groupconfig [grupo] /comando enable|disable [admin|public]",
+            description: "configurar un comando del grupo",
+          },
         ],
       },
       {
         heading: "Comandos",
         entries: [
-          { source: "/globaldisable", command: "/globaldisable <command>", description: "desactivar un comando en todos los grupos" },
-          { source: "/globalenable", command: "/globalenable <command>", description: "activar un comando en todos los grupos" },
-          { source: "/setsummaryprompt", command: "/setsummaryprompt @<jid> <text>", description: "prompt del resumen semanal" },
-          { source: "/ia", command: "/ia <pregunta>", description: "preguntar a la IA configurada" },
-          { source: "/bottle", command: "/bottle play @a @b …", description: "armar juego de la botella (`me` para anotarte)" },
-          { source: "/bottle", command: "/bottle add @a …", description: "sumar jugadores a la partida" },
-          { source: "/bottle", command: "/bottle kick @a …", description: "sacar jugadores de la partida" },
-          { source: "/bottle", command: "/bottle stop", description: "terminar juego de la botella" },
+          {
+            source: "/globaldisable",
+            command: "/globaldisable <command>",
+            description: "desactivar un comando en todos los grupos",
+          },
+          {
+            source: "/globalenable",
+            command: "/globalenable <command>",
+            description: "activar un comando en todos los grupos",
+          },
+          {
+            source: "/setsummaryprompt",
+            command: "/setsummaryprompt @<jid> <text>",
+            description: "prompt del resumen semanal",
+          },
+          {
+            source: "/ia",
+            command: "/ia <pregunta>",
+            description: "preguntar a la IA configurada",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle play @a @b …",
+            description: "armar juego de la botella (`me` para anotarte)",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle add @a …",
+            description: "sumar jugadores a la partida",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle kick @a …",
+            description: "sacar jugadores de la partida",
+          },
+          {
+            source: "/bottle",
+            command: "/bottle stop",
+            description: "terminar juego de la botella",
+          },
         ],
       },
       {
         heading: "Economía",
         entries: [
-          { source: "/pay", command: "/pay @user <amount>", description: "acreditar saldo" },
-          { source: "/pay", command: "/pay me <amount>", description: "acreditarte saldo" },
+          {
+            source: "/pay",
+            command: "/pay @user <amount>",
+            description: "acreditar saldo",
+          },
+          {
+            source: "/pay",
+            command: "/pay me <amount>",
+            description: "acreditarte saldo",
+          },
         ],
       },
     ],
@@ -312,7 +613,9 @@ const SECTIONS: HelpSection[] = [
   },
 ];
 
-export function resolveHelpSection(raw: string | undefined): HelpSectionId | null {
+export function resolveHelpSection(
+  raw: string | undefined,
+): HelpSectionId | null {
   if (!raw) return null;
   return SECTION_ALIASES[raw] ?? null;
 }
@@ -451,10 +754,7 @@ export function buildHelpSection(
 }
 
 export function buildUnknownHelpSection(viewer: HelpViewer): string {
-  return joinMenu([
-    "No reconozco esa sección.",
-    buildHelpIndex(viewer),
-  ]);
+  return joinMenu(["No reconozco esa sección.", buildHelpIndex(viewer)]);
 }
 
 export function buildDeniedHelpSection(

@@ -1,3 +1,5 @@
+import { Service } from "../../../framework/container";
+import type { ClientSession } from "mongodb";
 import type {
   CasinoBank,
   CasinoGameId,
@@ -14,7 +16,11 @@ const EMPTY_GAME_LEDGERS = {
 } as const;
 
 function assertPositiveAmount(amount: number, label = "amount"): void {
-  if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (
+    !Number.isFinite(amount) ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  ) {
     throw new Error(`Invalid ${label}: ${amount}`);
   }
 }
@@ -24,8 +30,9 @@ function assertPositiveAmount(amount: number, label = "amount"): void {
  * Credits/debits update both `balance` and the per-game `net`.
  * Balance is allowed to go negative.
  */
+@Service()
 export class CasinoBankService {
-  async getOrCreate(): Promise<CasinoBank> {
+  async getOrCreate(session?: ClientSession): Promise<CasinoBank> {
     const now = new Date();
     let bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -38,7 +45,11 @@ export class CasinoBankService {
         },
         $set: { updatedAt: now },
       },
-      { upsert: true, returnDocument: "after" },
+      {
+        upsert: true,
+        returnDocument: "after",
+        ...(session ? { session } : {}),
+      },
     );
 
     if (!bank) {
@@ -56,7 +67,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after" },
+          { returnDocument: "after", ...(session ? { session } : {}) },
         )) ?? bank;
     }
 
@@ -70,7 +81,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after" },
+          { returnDocument: "after", ...(session ? { session } : {}) },
         )) ?? bank;
     }
 
@@ -84,7 +95,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after" },
+          { returnDocument: "after", ...(session ? { session } : {}) },
         )) ?? bank;
     }
 
@@ -147,9 +158,10 @@ export class CasinoBankService {
   async creditFromGame(
     gameId: CasinoGameId,
     amount: number,
+    session?: ClientSession,
   ): Promise<CasinoBank> {
     assertPositiveAmount(amount);
-    await this.getOrCreate();
+    await this.getOrCreate(session);
 
     const bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -160,7 +172,7 @@ export class CasinoBankService {
         },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", ...(session ? { session } : {}) },
     );
 
     if (!bank) {
@@ -177,9 +189,10 @@ export class CasinoBankService {
   async debitForGame(
     gameId: CasinoGameId,
     amount: number,
+    session?: ClientSession,
   ): Promise<CasinoBank> {
     assertPositiveAmount(amount);
-    await this.getOrCreate();
+    await this.getOrCreate(session);
 
     const bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -190,7 +203,7 @@ export class CasinoBankService {
         },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after" },
+      { returnDocument: "after", ...(session ? { session } : {}) },
     );
 
     if (!bank) {

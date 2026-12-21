@@ -37,7 +37,9 @@ export class InvokeCommand implements CommandHandler {
   locked = true;
 
   constructor(
-    private readonly selfIds: () => Promise<SelfIds | undefined> = defaultSelfIds,
+    private readonly selfIds: () => Promise<
+      SelfIds | undefined
+    > = defaultSelfIds,
   ) {}
 
   async execute(
@@ -71,27 +73,19 @@ export class InvokeCommand implements CommandHandler {
     try {
       await placeVoiceCall(targetJid, {
         onActive: async () => {
-          await sendMessageToGroup(
-            chatJid,
-            `✅ ${tag} contestó la llamada.`,
-            [targetJid],
-          );
+          await sendMessageToGroup(chatJid, `✅ ${tag} contestó la llamada.`, [
+            targetJid,
+          ]);
         },
         onEnded: async ({ previousStatus, endReason }) => {
           const kind = classifyInvokeCallEnd({ previousStatus, endReason });
           if (!kind) return;
-          await sendMessageToGroup(
-            chatJid,
-            invokeCallEndText(kind, tag),
-            [targetJid],
-          );
+          await sendMessageToGroup(chatJid, invokeCallEndText(kind, tag), [
+            targetJid,
+          ]);
         },
       });
-      await sendMessageToGroup(
-        chatJid,
-        `📞 Llamando a ${tag}…`,
-        [targetJid],
-      );
+      await sendMessageToGroup(chatJid, `📞 Llamando a ${tag}…`, [targetJid]);
     } catch (error) {
       logger.error("[/invoke] Failed to place voice call", {
         error,

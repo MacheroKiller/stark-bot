@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type { GroupSummaryConfig } from "../../interfaces/groupSummaryConfig.interface";
 import { getGroupSummaryConfigCollection } from "../../models/groupSummaryConfig.model";
 
@@ -22,6 +23,7 @@ import { getGroupSummaryConfigCollection } from "../../models/groupSummaryConfig
  */
 let enabledGroupIds = new Set<string>();
 
+@Service()
 export class GroupSummaryConfigService {
   /**
    * Populates the module-level cache from the database.

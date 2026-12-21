@@ -37,7 +37,11 @@ export class ApproveCommand implements CommandHandler {
       const buttons = pendingGroupButtons(groups, this.command, "✅");
       const sent =
         buttons.length > 0 &&
-        (await sendButtons(groupSender, { body: list, buttons, fallback: false }));
+        (await sendButtons(groupSender, {
+          body: list,
+          buttons,
+          fallback: false,
+        }));
       if (!sent) await sendMessageToGroup(groupSender, list);
       return;
     }
@@ -48,7 +52,10 @@ export class ApproveCommand implements CommandHandler {
 
     const lookup = findGroup(query, groups);
     if (!lookup.ok) {
-      await sendMessageToGroup(groupSender, groupLookupErrorText(lookup, query));
+      await sendMessageToGroup(
+        groupSender,
+        groupLookupErrorText(lookup, query),
+      );
       return;
     }
     const group = lookup.group;
@@ -69,10 +76,7 @@ export class ApproveCommand implements CommandHandler {
       userSender,
     );
 
-    await sendMessageToGroup(
-      groupSender,
-      `✅ Grupo aprobado: *${group.name}*`,
-    );
+    await sendMessageToGroup(groupSender, `✅ Grupo aprobado: *${group.name}*`);
     await sendMessageToGroup(
       targetGroupJid,
       "Hello! This group has been approved. Use /help to see the available commands.",

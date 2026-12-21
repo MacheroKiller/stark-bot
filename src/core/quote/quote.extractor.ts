@@ -79,10 +79,10 @@ function unwrap(message: proto.IMessage): proto.IMessage {
 function isViewOnce(message: proto.IMessage): boolean {
   return Boolean(
     message.viewOnceMessage ||
-      message.viewOnceMessageV2 ||
-      message.viewOnceMessageV2Extension ||
-      message.imageMessage?.viewOnce ||
-      message.videoMessage?.viewOnce,
+    message.viewOnceMessageV2 ||
+    message.viewOnceMessageV2Extension ||
+    message.imageMessage?.viewOnce ||
+    message.videoMessage?.viewOnce,
   );
 }
 
@@ -105,7 +105,9 @@ function textOf(message: proto.IMessage): string {
 }
 
 /** True when the reply targets content `/q` can draw (text or image). */
-export function isQuotableContent(message: proto.IMessage | null | undefined): boolean {
+export function isQuotableContent(
+  message: proto.IMessage | null | undefined,
+): boolean {
   if (!message) return false;
   const m = unwrap(message);
   if (isViewOnce(m)) return false;
@@ -117,7 +119,9 @@ function sameUser(a: string, b: string): boolean {
 }
 
 /** "@Carlos_99" / "carlos_99 " → "carlos_99"; undefined when blank. */
-export function cleanUsername(raw: string | null | undefined): string | undefined {
+export function cleanUsername(
+  raw: string | null | undefined,
+): string | undefined {
   const value = raw?.trim().replace(/^@+/, "");
   return value ? value : undefined;
 }
@@ -162,7 +166,11 @@ async function resolveUsername(
 export async function resolveAuthorName(
   jid: string | undefined,
   deps: QuoteExtractorDeps,
-  hints: { requesterJid?: string; requesterName?: string | null; chatJid?: string } = {},
+  hints: {
+    requesterJid?: string;
+    requesterName?: string | null;
+    chatJid?: string;
+  } = {},
 ): Promise<ResolvedAuthor> {
   if (!jid) return { id: "unknown", name: QUOTE_CONFIG.unknownAuthorName };
   const id = normalizeUserJid(jid);
@@ -183,7 +191,12 @@ export async function resolveAuthorName(
   };
 
   let name = deps.lookupName(jid);
-  if (!name && hints.requesterJid && hints.requesterName && sameUser(hints.requesterJid, jid)) {
+  if (
+    !name &&
+    hints.requesterJid &&
+    hints.requesterName &&
+    sameUser(hints.requesterJid, jid)
+  ) {
     name = hints.requesterName.trim() || undefined;
   }
   if (!name && isLidJid(id)) {
@@ -229,7 +242,11 @@ async function buildNestedReply(
     if (!isViewOnce(m)) {
       const text = textOf(m).trim();
       if (text || m.imageMessage) {
-        const author = await resolveAuthorName(inner.participant ?? undefined, deps, { chatJid });
+        const author = await resolveAuthorName(
+          inner.participant ?? undefined,
+          deps,
+          { chatJid },
+        );
         return {
           id: inner.stanzaId ?? "nested",
           author: { id: author.id, displayName: author.name },
@@ -244,7 +261,9 @@ async function buildNestedReply(
   const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
   const reply = meta?.replyTo;
   if (reply && (reply.preview.trim() || reply.isImage)) {
-    const author = await resolveAuthorName(reply.participant, deps, { chatJid });
+    const author = await resolveAuthorName(reply.participant, deps, {
+      chatJid,
+    });
     return {
       id: "nested",
       author: { id: author.id, displayName: author.name },
@@ -284,14 +303,20 @@ export async function extractQuotedMessage(
 
   let author: QuoteMessage["author"];
   if (opts.anonymous) {
-    author = { id: "anonymous", displayName: QUOTE_CONFIG.anonymousName, anonymous: true };
+    author = {
+      id: "anonymous",
+      displayName: QUOTE_CONFIG.anonymousName,
+      anonymous: true,
+    };
   } else {
     const resolved = await resolveAuthorName(authorJid, deps, {
       requesterJid: msg.key?.participant ?? msg.key?.remoteJid ?? undefined,
       requesterName: msg.pushName,
       chatJid,
     });
-    const avatar = authorJid ? await deps.getAvatar(authorJid).catch(() => undefined) : undefined;
+    const avatar = authorJid
+      ? await deps.getAvatar(authorJid).catch(() => undefined)
+      : undefined;
     author = {
       id: resolved.id,
       displayName: resolved.name,
@@ -326,7 +351,10 @@ export async function extractQuotedMessage(
     // Media expired / not downloadable and no caption: the thumbnail that
     // came inside the reply is the only picture we legitimately have.
     if (!attachment && !text && imageMessage.jpegThumbnail?.length) {
-      attachment = { type: "image", data: Buffer.from(imageMessage.jpegThumbnail) };
+      attachment = {
+        type: "image",
+        data: Buffer.from(imageMessage.jpegThumbnail),
+      };
     }
     if (!attachment && !text) return { ok: false, reason: "empty" };
   }
@@ -344,7 +372,11 @@ export async function extractQuotedMessage(
   if (opts.includeReply && QUOTE_CONFIG.maxQuoteDepth > 0) {
     const nested = await buildNestedReply(chatJid, quoted, quotedId, deps);
     if (nested) {
-      if (opts.anonymous && authorJid && nested.author.id === normalizeUserJid(authorJid)) {
+      if (
+        opts.anonymous &&
+        authorJid &&
+        nested.author.id === normalizeUserJid(authorJid)
+      ) {
         nested.author = { ...author };
       }
       message.quotedMessage = nested;

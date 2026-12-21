@@ -1,8 +1,4 @@
-import {
-  DRUGS,
-  formatDrugDuration,
-  formatDrugPrice,
-} from "./drugs.catalog";
+import { DRUGS, formatDrugDuration, formatDrugPrice } from "./drugs.catalog";
 import {
   POTIONS,
   formatPotionHeal,
@@ -125,7 +121,9 @@ export function buildShopLuxuryMenu(
   lines.push(menuHeading("Clases"));
   for (const category of categories) {
     const count = getLuxuriesByCategory(category, catalog).length;
-    lines.push(menuCommand(`/shop luxury ${category}`, `*${category}* (${count})`));
+    lines.push(
+      menuCommand(`/shop luxury ${category}`, `*${category}* (${count})`),
+    );
   }
 
   lines.push(
@@ -133,7 +131,10 @@ export function buildShopLuxuryMenu(
     `Valor protegido: *${formatLuxuryPrice(protectedLuxuryValue(ownedIds, catalog))}*`,
     "",
     menuCommand("/shop buy luxury <category> <n>", "comprar uno de cada uno"),
-    menuCommand("/shop sell luxury <category> <n>", "vender y recuperar el 90%"),
+    menuCommand(
+      "/shop sell luxury <category> <n>",
+      "vender y recuperar el 90%",
+    ),
     "Volver: `/shop`",
   );
   return lines.join("\n");
@@ -244,11 +245,7 @@ const TIER_TITLES: Record<WeaponTier, string> = {
 };
 
 export function buildShopSwordTiersMenu(): string {
-  const lines = [
-    menuTitle("Espadas"),
-    "",
-    "Elige un nivel:",
-  ];
+  const lines = [menuTitle("Espadas"), "", "Elige un nivel:"];
 
   for (let tier = 1; tier <= 10; tier++) {
     const t = tier as WeaponTier;

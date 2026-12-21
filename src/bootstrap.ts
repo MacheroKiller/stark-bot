@@ -1,4 +1,7 @@
 import { handlers } from "./commands/command.registry";
+import { pruneRaceMedia } from "./core/casino/race/race.media";
+import { applicationContainer } from "./application.container";
+import { RaceScheduler } from "./core/schedulers/race.scheduler";
 import { RankRewardScheduler } from "./core/schedulers/rank-reward.scheduler";
 import { WeeklySummaryScheduler } from "./core/schedulers/weekly-summary.scheduler";
 import { createLlmFromEnv } from "./core/summary/llm/create-llm.provider";
@@ -25,10 +28,14 @@ export class Application {
     // Must finish BEFORE WhatsApp starts delivering messages: the
     // messages.upsert handler checks this in-memory cache to decide which
     // groups get their text logged.
-    await new GroupSummaryConfigService().loadCache();
+    await applicationContainer.resolve(GroupSummaryConfigService).loadCache();
     await this.initializeWhatsApp();
     this.startWeeklySummaryScheduler();
     new RankRewardScheduler().start();
+    applicationContainer.resolve(RaceScheduler).start();
+    void pruneRaceMedia().catch(() =>
+      this.logger.warn("[Race] Temporary file cleanup failed"),
+    );
 
     this.logger.info("Stark Bot initialized successfully");
   }
@@ -39,7 +46,9 @@ export class Application {
 
   private async seedCommandConfig(): Promise<void> {
     this.logger.info("Seeding global command config...");
-    const globalCommandConfigService = new GlobalCommandConfigService();
+    const globalCommandConfigService = applicationContainer.resolve(
+      GlobalCommandConfigService,
+    );
     await globalCommandConfigService.seedDefaults(
       handlers.map((h) => h.command),
     );

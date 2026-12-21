@@ -1,3 +1,4 @@
+import { Service } from "../framework/container";
 import type { proto } from "baileys";
 import { extractSenderJid } from "../shared/utils/jid/jid";
 import logger from "../shared/utils/logger/logger";
@@ -44,12 +45,13 @@ export interface ContextMessageDTO {
   groupJid: string;
 }
 
+@Service(UserService, GroupService, GlobalCommandConfigService)
 export class HandleCommand {
   constructor(
     private readonly userService: UserService = new UserService(),
     private readonly groupService: GroupService = new GroupService(),
     private readonly globalCommandConfigService: GlobalCommandConfigService = new GlobalCommandConfigService(),
-  ) { }
+  ) {}
   private readonly handlerMap = new Map(handlers.map((h) => [h.command, h]));
 
   async handle(
@@ -73,7 +75,9 @@ export class HandleCommand {
     if (handler.requiresOwner) {
       if (!isOwner(context.senderJid)) return;
       if (handler.requiresCasino) {
-        const group = await this.groupService.findByWhatsappId(context.groupJid);
+        const group = await this.groupService.findByWhatsappId(
+          context.groupJid,
+        );
         if (!this.groupService.isCasinoEnabled(group)) return;
       }
       await handler.execute(

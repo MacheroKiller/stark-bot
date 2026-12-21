@@ -1,8 +1,4 @@
-import {
-  downloadMediaMessage,
-  type proto,
-  type WAMessage,
-} from "baileys";
+import { downloadMediaMessage, type proto, type WAMessage } from "baileys";
 import logger from "../../shared/utils/logger/logger";
 import {
   imageToStickerWebp,
@@ -10,10 +6,7 @@ import {
   STICKER_VIDEO_INPUT_MAX_BYTES,
   videoToSoundSticker,
 } from "./sticker.convert";
-import {
-  clearStickerPending,
-  hasStickerPending,
-} from "./sticker.pending";
+import { clearStickerPending, hasStickerPending } from "./sticker.pending";
 import {
   downloadSocialMedia,
   SocialDownloadError,
@@ -97,7 +90,7 @@ async function sendConvertedSticker(opts: {
   await sendStickerToGroup(opts.chatJid, webp, opts.quoteMsg);
 }
 
-function stickerFailureText(error: unknown, social: boolean): string {
+function stickerFailureText(error: unknown, _social: boolean): string {
   if (error instanceof SocialDownloadError) {
     if (error.code === "missing-binary") {
       return "No puedo bajar links ahora. Falta yt-dlp en el servidor.";
@@ -129,7 +122,8 @@ export async function createAndSendStickerFromBuffer(opts: {
   clearPending?: boolean;
   social?: boolean;
 }): Promise<boolean> {
-  const { chatJid, senderJid, raw, kind, quoteMsg, clearPending, social } = opts;
+  const { chatJid, senderJid, raw, kind, quoteMsg, clearPending, social } =
+    opts;
 
   try {
     const maxBytes =

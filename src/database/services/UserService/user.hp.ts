@@ -4,10 +4,7 @@ import {
   nextDayStartInBogota,
   regeneratedHp,
 } from "../../../core/player/hp-regen";
-import {
-  DEFAULT_PLAYER_HP,
-  type User,
-} from "../../interfaces/user.interface";
+import { DEFAULT_PLAYER_HP, type User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
 
 const CLEAR_HP_REGEN = {
@@ -169,9 +166,7 @@ export async function healHp(
   );
 
   if (!user) {
-    throw new Error(
-      `Failed to healHp for ${whatsappId} in ${groupWhatsappId}`,
-    );
+    throw new Error(`Failed to healHp for ${whatsappId} in ${groupWhatsappId}`);
   }
 
   return user;

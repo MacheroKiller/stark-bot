@@ -15,7 +15,10 @@ import type { CommandHandler } from "../command.interface";
 import { requireGroup } from "../shared/require-group";
 
 export interface IdCommandDeps {
-  groupService: Pick<GroupService, "findByWhatsappId" | "isMuted" | "isMimicked">;
+  groupService: Pick<
+    GroupService,
+    "findByWhatsappId" | "isMuted" | "isMimicked"
+  >;
   userService: Pick<UserService, "findUser" | "findUserPositionList">;
   walletService: Pick<WalletService, "findWallet">;
   isOwner: (jid: string) => boolean;
@@ -26,7 +29,8 @@ export interface IdCommandDeps {
 
 // Lazy: send-message reaches the WhatsApp client, which imports the registry.
 async function defaultSend(jid: string, text: string): Promise<unknown> {
-  const { sendMessageToGroup } = await import("../../core/whatsapp/send-message");
+  const { sendMessageToGroup } =
+    await import("../../core/whatsapp/send-message");
   return sendMessageToGroup(jid, text);
 }
 
@@ -80,7 +84,10 @@ export class IdCommand implements CommandHandler {
     const positions = user
       ? await this.deps.userService.findUserPositionList(groupJid, [targetJid])
       : undefined;
-    const wallet = await this.deps.walletService.findWallet(groupJid, targetJid);
+    const wallet = await this.deps.walletService.findWallet(
+      groupJid,
+      targetJid,
+    );
 
     const text = formatUserInfo({
       jid: target.jid,
@@ -92,7 +99,9 @@ export class IdCommand implements CommandHandler {
       user,
       position: positions?.get(targetJid),
       balance: wallet?.balance,
-      muted: target.all.some((jid) => this.deps.groupService.isMuted(group, jid)),
+      muted: target.all.some((jid) =>
+        this.deps.groupService.isMuted(group, jid),
+      ),
       mimicked: target.all.some((jid) =>
         this.deps.groupService.isMimicked(group, jid),
       ),

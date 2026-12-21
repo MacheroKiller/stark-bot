@@ -66,9 +66,7 @@ describe("firstAllowedSocialUrl", () => {
   });
 
   test("saca puntuación pegada al final", () => {
-    const url = firstAllowedSocialUrl(
-      "https://www.instagram.com/p/abc123/).",
-    );
+    const url = firstAllowedSocialUrl("https://www.instagram.com/p/abc123/).");
     expect(url?.pathname).toBe("/p/abc123/");
   });
 });

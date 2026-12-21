@@ -18,7 +18,8 @@ const USAGE = [
 
 export class PayCommand implements CommandHandler {
   command = Commands.PAY;
-  description = "Owner only: credit a user's group wallet (or yourself with /pay me)";
+  description =
+    "Owner only: credit a user's group wallet (or yourself with /pay me)";
   requiresOwner = true;
   locked = true;
 
@@ -39,8 +40,7 @@ export class PayCommand implements CommandHandler {
     const mentionedJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
 
-    const targetJid =
-      targetToken === "me" ? userSender : mentionedJid;
+    const targetJid = targetToken === "me" ? userSender : mentionedJid;
 
     if (!targetJid || !/^\d+$/.test(rawAmount)) {
       await sendMessageToGroup(groupJid, USAGE);
@@ -56,11 +56,7 @@ export class PayCommand implements CommandHandler {
       return;
     }
 
-    const wallet = await this.walletService.credit(
-      groupJid,
-      targetJid,
-      amount,
-    );
+    const wallet = await this.walletService.credit(groupJid, targetJid, amount);
 
     await sendMessageToGroup(
       groupJid,

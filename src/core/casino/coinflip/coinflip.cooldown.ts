@@ -13,11 +13,7 @@ export class CoinflipCooldown {
   private readonly lastFlipAt = new Map<string, number>();
 
   /** Milliseconds until the user may flip again; 0 if ready. */
-  remainingMs(
-    groupJid: string,
-    userJid: string,
-    now = Date.now(),
-  ): number {
+  remainingMs(groupJid: string, userJid: string, now = Date.now()): number {
     const last = this.lastFlipAt.get(cooldownKey(groupJid, userJid));
     if (last == null) return 0;
     return Math.max(0, last + COINFLIP_COOLDOWN_MS - now);
@@ -27,11 +23,7 @@ export class CoinflipCooldown {
    * Marks a flip if the cooldown has elapsed.
    * Returns false when still cooling down (does not update the timestamp).
    */
-  tryAcquire(
-    groupJid: string,
-    userJid: string,
-    now = Date.now(),
-  ): boolean {
+  tryAcquire(groupJid: string, userJid: string, now = Date.now()): boolean {
     if (this.remainingMs(groupJid, userJid, now) > 0) return false;
     this.lastFlipAt.set(cooldownKey(groupJid, userJid), now);
     return true;

@@ -5,7 +5,10 @@ import {
 } from "../../shared/utils/concurrency/semaphore";
 import logger from "../../shared/utils/logger/logger";
 import { QUOTE_CONFIG } from "./quote.config";
-import { extractQuotedMessage, type QuoteExtractorDeps } from "./quote.extractor";
+import {
+  extractQuotedMessage,
+  type QuoteExtractorDeps,
+} from "./quote.extractor";
 import {
   QUOTE_BUSY_TEXT,
   QUOTE_EMPTY_TEXT,
@@ -110,7 +113,8 @@ export async function createAndSendQuote(opts: {
     });
   } catch (error) {
     if (error instanceof ExtractError) {
-      const text = error.reason === "no-quote" ? QUOTE_NO_REPLY_TEXT : QUOTE_EMPTY_TEXT;
+      const text =
+        error.reason === "no-quote" ? QUOTE_NO_REPLY_TEXT : QUOTE_EMPTY_TEXT;
       await deps.sendText(chatJid, text, msg);
       return error.reason === "no-quote" ? "no-quote" : "empty";
     }

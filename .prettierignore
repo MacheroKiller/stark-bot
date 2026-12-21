@@ -1,0 +1,7 @@
+node_modules/
+artifacts/
+auth/
+dist/
+assets/fonts/
+bun.lock
+package-lock.json

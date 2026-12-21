@@ -66,7 +66,13 @@ export class AnvilCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!(await requireGroup(groupSender, "`/anvil` — encantar caña con libro y XP"))) return;
+    if (
+      !(await requireGroup(
+        groupSender,
+        "`/anvil` — encantar caña con libro y XP",
+      ))
+    )
+      return;
 
     const player = await this.userService.findOrCreatePlayer(
       groupSender,
@@ -104,12 +110,7 @@ export class AnvilCommand implements CommandHandler {
     if (!kindRaw) {
       await sendMessageToGroup(
         groupSender,
-        buildAnvilMenu(
-          enchants.luckOfTheSea,
-          enchants.lure,
-          books,
-          fishingXp,
-        ),
+        buildAnvilMenu(enchants.luckOfTheSea, enchants.lure, books, fishingXp),
       );
       return;
     }
@@ -194,11 +195,7 @@ export class AnvilCommand implements CommandHandler {
       1,
     );
     if (!removed) {
-      await this.userService.addFishingXp(
-        groupSender,
-        userSender,
-        book.xpCost,
-      );
+      await this.userService.addFishingXp(groupSender, userSender, book.xpCost);
       await sendMessageToGroup(
         groupSender,
         `📖 @${removeLidSuffix(userSender)} no tiene *${book.name}*.`,
@@ -219,11 +216,7 @@ export class AnvilCommand implements CommandHandler {
         book.id,
         1,
       );
-      await this.userService.addFishingXp(
-        groupSender,
-        userSender,
-        book.xpCost,
-      );
+      await this.userService.addFishingXp(groupSender, userSender, book.xpCost);
       await sendMessageToGroup(
         groupSender,
         `🔨 @${removeLidSuffix(userSender)} ya tiene ese encantamiento al máximo.`,

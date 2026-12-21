@@ -3,7 +3,8 @@
  * `balance` may go negative so winners are always paid.
  * `games.<id>.net` is cumulative house PnL for that game (stakes in − payouts out).
  */
-export type CasinoGameId = "sicBo" | "roulette" | "coinflip" | "blackjack";
+export type CasinoGameId =
+  "sicBo" | "roulette" | "coinflip" | "blackjack" | "race";
 
 export interface CasinoGameLedger {
   net: number;
@@ -17,6 +18,7 @@ export interface CasinoBank {
     roulette: CasinoGameLedger;
     coinflip: CasinoGameLedger;
     blackjack: CasinoGameLedger;
+    race?: CasinoGameLedger;
   };
   createdAt: Date;
   updatedAt: Date;

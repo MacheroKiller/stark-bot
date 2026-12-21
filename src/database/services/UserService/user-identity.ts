@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongodb";
 import type { User, UserInventory } from "../../interfaces/user.interface";
 import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
@@ -17,9 +18,12 @@ function mergeStacks(
   return out;
 }
 
-function mergeInventory(into: UserInventory, from: UserInventory): UserInventory {
+function mergeInventory(
+  into: UserInventory,
+  from: UserInventory,
+): UserInventory {
   return {
-    hand: into.hand?.length ? into.hand : from.hand ?? [],
+    hand: into.hand?.length ? into.hand : (from.hand ?? []),
     potions: mergeStacks(into.potions, from.potions),
     drugs: mergeStacks(into.drugs, from.drugs),
     fish: mergeStacks(into.fish, from.fish),
@@ -37,6 +41,7 @@ export async function rekeyWhatsappIdentity(
   groupWhatsappId: string,
   fromJid: string,
   toJid: string,
+  walletRekey = rekeyWallet,
 ): Promise<void> {
   const from = normalizeUserJid(fromJid);
   const to = normalizeUserJid(toJid);
@@ -45,17 +50,14 @@ export async function rekeyWhatsappIdentity(
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
   if (!fromUser) {
-    await rekeyWallet(groupWhatsappId, from, to);
+    await walletRekey(groupWhatsappId, from, to);
     await rekeyModerationLists(groupWhatsappId, from, to);
     return;
   }
 
   const toUser = await users.findOne({ groupWhatsappId, whatsappId: to });
   if (!toUser) {
-    await users.updateOne(
-      { _id: fromUser._id },
-      { $set: { whatsappId: to } },
-    );
+    await users.updateOne({ _id: fromUser._id }, { $set: { whatsappId: to } });
   } else {
     const merged = mergePlayer(toUser, fromUser);
     await users.updateOne(
@@ -77,7 +79,7 @@ export async function rekeyWhatsappIdentity(
     await users.deleteOne({ _id: fromUser._id });
   }
 
-  await rekeyWallet(groupWhatsappId, from, to);
+  await walletRekey(groupWhatsappId, from, to);
   await rekeyModerationLists(groupWhatsappId, from, to);
   logger.info("[identity] Rekeyed user JID in group", {
     groupWhatsappId,
@@ -121,10 +123,16 @@ function mergePlayer(keep: User, donor: User): User {
       lure: Math.max(keepLure, donorLure) as 0 | 1 | 2 | 3,
     },
     ownedWeaponIds: [
-      ...new Set([...(keep.ownedWeaponIds ?? []), ...(donor.ownedWeaponIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedWeaponIds ?? []),
+        ...(donor.ownedWeaponIds ?? []),
+      ]),
     ],
     ownedLuxuryIds: [
-      ...new Set([...(keep.ownedLuxuryIds ?? []), ...(donor.ownedLuxuryIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedLuxuryIds ?? []),
+        ...(donor.ownedLuxuryIds ?? []),
+      ]),
     ],
     hp: Math.max(keep.hp ?? 0, donor.hp ?? 0),
     totalMessagesSent: Math.max(
@@ -134,20 +142,29 @@ function mergePlayer(keep: User, donor: User): User {
   };
 }
 
-async function rekeyWallet(
+export async function rekeyWallet(
   groupWhatsappId: string,
   from: string,
   to: string,
+  session?: ClientSession,
 ): Promise<void> {
   const wallets = getWalletCollection();
-  const fromWallet = await wallets.findOne({ groupWhatsappId, whatsappId: from });
+  const options = session ? ([{ session }] as const) : ([] as const);
+  const fromWallet = await wallets.findOne(
+    { groupWhatsappId, whatsappId: from },
+    ...options,
+  );
   if (!fromWallet) return;
 
-  const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to });
+  const toWallet = await wallets.findOne(
+    { groupWhatsappId, whatsappId: to },
+    ...options,
+  );
   if (!toWallet) {
     await wallets.updateOne(
       { _id: fromWallet._id },
       { $set: { whatsappId: to } },
+      ...options,
     );
     return;
   }
@@ -159,8 +176,9 @@ async function rekeyWallet(
         balance: (toWallet.balance ?? 0) + (fromWallet.balance ?? 0),
       },
     },
+    ...options,
   );
-  await wallets.deleteOne({ _id: fromWallet._id });
+  await wallets.deleteOne({ _id: fromWallet._id }, ...options);
 }
 
 async function rekeyModerationLists(

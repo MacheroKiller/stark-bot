@@ -1,5 +1,7 @@
+import { Service } from "../../../framework/container";
 import { getGlobalCommandConfigCollection } from "../../models/globalCommandConfig.model";
 
+@Service()
 export class GlobalCommandConfigService {
   async findByCommand(command: string) {
     return getGlobalCommandConfigCollection().findOne({ command });

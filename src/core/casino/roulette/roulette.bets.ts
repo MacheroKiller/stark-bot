@@ -16,8 +16,7 @@ export interface RouletteBet {
 }
 
 export type PlaceBetResult =
-  | { ok: true; bet: RouletteBet }
-  | { ok: false; reason: "already_bet" };
+  { ok: true; bet: RouletteBet } | { ok: false; reason: "already_bet" };
 
 /**
  * In-memory Roulette round book.

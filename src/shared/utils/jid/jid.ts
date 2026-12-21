@@ -12,8 +12,7 @@ export function messageSenderAlt(
   msg: proto.IWebMessageInfo,
 ): string | undefined {
   const key = msg?.key as
-    | { participantAlt?: string; remoteJidAlt?: string }
-    | undefined;
+    { participantAlt?: string; remoteJidAlt?: string } | undefined;
   return key?.participantAlt || key?.remoteJidAlt || undefined;
 }
 
@@ -21,10 +20,7 @@ export function messageSenderAlt(
  * Prefer a phone JID over a LID so inventory/wallets stay on one document
  * across reconnects (Baileys often flips LID ↔ PN).
  */
-export function preferStableUserJid(
-  primary: string,
-  alt?: string,
-): string {
+export function preferStableUserJid(primary: string, alt?: string): string {
   const main = normalizeUserJid(primary);
   if (!alt) return main;
   const other = normalizeUserJid(alt);

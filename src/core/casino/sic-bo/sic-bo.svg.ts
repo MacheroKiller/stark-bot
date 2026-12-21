@@ -50,10 +50,7 @@ function renderDieFace(
   id: number,
 ): string {
   const pips = PIPS[value]
-    .map(
-      ([px, py]) =>
-        `<circle cx="${px}" cy="${py}" r="9" fill="#1a1a1a"/>`,
-    )
+    .map(([px, py]) => `<circle cx="${px}" cy="${py}" r="9" fill="#1a1a1a"/>`)
     .join("");
 
   return `

@@ -87,10 +87,7 @@ export type ResolveAttackInput = {
   rng?: () => number;
 };
 
-function oddsFor(
-  index: number | undefined,
-  tier: WeaponTier,
-): AttackOdds {
+function oddsFor(index: number | undefined, tier: WeaponTier): AttackOdds {
   if (index != null && index >= 0) return getAttackOddsForIndex(index);
   return getAttackOdds(tier);
 }
@@ -104,10 +101,7 @@ function resolveCounter(
     return { happened: false, reason: "unarmed" };
   }
 
-  const counterOdds = oddsFor(
-    defenderIndex ?? undefined,
-    defenderTier,
-  );
+  const counterOdds = oddsFor(defenderIndex ?? undefined, defenderTier);
   if (!roll(counterOdds.hitSuccess / 2, rng)) {
     return { happened: false, reason: "failed" };
   }
@@ -130,11 +124,7 @@ export function resolveAttack(input: ResolveAttackInput): HitOutcome {
   if (!roll(hitChance, rng)) {
     return {
       kind: "miss",
-      counter: resolveCounter(
-        input.defenderTier,
-        input.defenderIndex,
-        rng,
-      ),
+      counter: resolveCounter(input.defenderTier, input.defenderIndex, rng),
     };
   }
 

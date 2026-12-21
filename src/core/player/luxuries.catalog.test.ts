@@ -50,10 +50,14 @@ describe("luxuries catalog", () => {
       "retro",
     ]);
     expect(new Set(LUXURIES.map((item) => item.id)).size).toBe(50);
-    expect(LUXURIES.every((item) => item.name && item.price > 0 && !item.description)).toBe(
-      true,
+    expect(
+      LUXURIES.every(
+        (item) => item.name && item.price > 0 && !item.description,
+      ),
+    ).toBe(true);
+    expect(getLuxuryByCategoryIndex("deportiva", 1)?.name).toBe(
+      "Ducati Panigale V4 R",
     );
-    expect(getLuxuryByCategoryIndex("deportiva", 1)?.name).toBe("Ducati Panigale V4 R");
     expect(getLuxuryByCategoryIndex("enduro", 5)?.price).toBe(700_000);
     expect(getLuxuryByCategoryIndex("hyper", 5)?.name).toBe("MTT 420-RR");
     expect(getLuxuryByCategoryIndex("hyper", 5)?.price).toBe(20_000_000);
@@ -61,10 +65,9 @@ describe("luxuries catalog", () => {
 
   test("agrupa por categoría y el índice es 1-based", () => {
     expect(getLuxuryCategories(FIXTURE)).toEqual(["moto", "barco"]);
-    expect(getLuxuriesByCategory("moto", FIXTURE).map((item) => item.id)).toEqual([
-      "r1",
-      "ninja",
-    ]);
+    expect(
+      getLuxuriesByCategory("moto", FIXTURE).map((item) => item.id),
+    ).toEqual(["r1", "ninja"]);
     expect(getLuxuryByCategoryIndex("moto", 1, FIXTURE)?.id).toBe("r1");
     expect(getLuxuryByCategoryIndex("moto", 2, FIXTURE)?.id).toBe("ninja");
     expect(getLuxuryByCategoryIndex("Moto", 0, FIXTURE)).toBeUndefined();

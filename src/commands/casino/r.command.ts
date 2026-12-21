@@ -32,12 +32,7 @@ const USAGE = [
 const REACT_OK = "✅";
 const REACT_NO = "❌";
 
-const OUTSIDE_TYPES = new Set<RouletteBetType>([
-  "red",
-  "black",
-  "even",
-  "odd",
-]);
+const OUTSIDE_TYPES = new Set<RouletteBetType>(["red", "black", "even", "odd"]);
 
 export class RCommand implements CommandHandler {
   command = Commands.R;
@@ -158,7 +153,10 @@ function parseRBet(message: string): ParseOk | ParseErr {
   const amountRaw = parts[parts.length - 1] ?? "";
   const amount = parseAmount(amountRaw);
   if (amount == null) {
-    return { ok: false, error: "amount must be a whole number greater than 0." };
+    return {
+      ok: false,
+      error: "amount must be a whole number greater than 0.",
+    };
   }
 
   const middle = parts.slice(1, -1);

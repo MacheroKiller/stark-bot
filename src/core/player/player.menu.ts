@@ -33,9 +33,6 @@ export function buildPlayerHelp(): string {
       menuHeading("Tienda"),
       menuCommand("/shop", "bebidas, drogas, espadas y lujos"),
     ],
-    menuFooter(
-      "Más ayuda: `/help player`",
-      "Volver: `/help`",
-    ),
+    menuFooter("Más ayuda: `/help player`", "Volver: `/help`"),
   ]);
 }

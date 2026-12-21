@@ -54,8 +54,7 @@ const GAME_ID = "coinflip" as const;
 export class CfCommand implements CommandHandler {
   command = Commands.CF;
   requiresCasino = true;
-  description =
-    "Flip a coin: /cf head|tail <amount> (15s cooldown, always on)";
+  description = "Flip a coin: /cf head|tail <amount> (15s cooldown, always on)";
 
   private readonly walletService = new WalletService();
   private readonly casinoBankService = new CasinoBankService();
@@ -244,7 +243,8 @@ export class CfCommand implements CommandHandler {
       }
     }
 
-    const balancePart = balance != null ? ` · balance *${formatCopCurrency(balance)}*` : "";
+    const balancePart =
+      balance != null ? ` · balance *${formatCopCurrency(balance)}*` : "";
     const caption = [
       `🪙 *Coinflip* · *${result}*`,
       `@${removeLidSuffix(userSender)} called *${call}* · ${outcomeLine}${balancePart}`,

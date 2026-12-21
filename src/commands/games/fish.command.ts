@@ -77,8 +77,9 @@ export class FishCommand implements CommandHandler {
       return;
     }
 
-    const enchants: RodEnchantments =
-      player.rodEnchantments ?? { ...DEFAULT_ROD_ENCHANTMENTS };
+    const enchants: RodEnchantments = player.rodEnchantments ?? {
+      ...DEFAULT_ROD_ENCHANTMENTS,
+    };
     const result = rollFishingCatch(rod, enchants);
     const xpGain = rollFishingXp(result.kind);
     const { total: xpTotal } = await this.userService.addFishingXp(

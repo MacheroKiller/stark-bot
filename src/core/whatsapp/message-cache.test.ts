@@ -16,7 +16,12 @@ describe("message cache", () => {
 
   test("remembers pushName for the sender JID and its alternate (LID/PN)", () => {
     rememberMessage({
-      key: { remoteJid: GROUP, id: "M1", participant: LID, participantAlt: PN } as never,
+      key: {
+        remoteJid: GROUP,
+        id: "M1",
+        participant: LID,
+        participantAlt: PN,
+      } as never,
       pushName: "Carlos",
       messageTimestamp: 1_767_000_000,
       message: { conversation: "hola" },
@@ -81,7 +86,11 @@ describe("message cache", () => {
     expect(lookupUsername(PN)).toBe("carlitos");
 
     rememberMessage({
-      key: { remoteJid: "444444444444444@lid", id: "U2", remoteJidUsername: "dm_user" } as never,
+      key: {
+        remoteJid: "444444444444444@lid",
+        id: "U2",
+        remoteJidUsername: "dm_user",
+      } as never,
       message: { conversation: "hola" },
     });
     expect(lookupUsername("444444444444444@lid")).toBe("dm_user");
@@ -89,7 +98,12 @@ describe("message cache", () => {
 
   test("own messages never store the recipient's username as ours", () => {
     rememberMessage({
-      key: { remoteJid: "555555555555555@lid", id: "U3", fromMe: true, remoteJidUsername: "otro" } as never,
+      key: {
+        remoteJid: "555555555555555@lid",
+        id: "U3",
+        fromMe: true,
+        remoteJidUsername: "otro",
+      } as never,
       message: { conversation: "hola" },
     });
     expect(lookupUsername("555555555555555@lid")).toBeUndefined();
@@ -97,6 +111,8 @@ describe("message cache", () => {
 
   test("never throws on malformed input", () => {
     expect(() => rememberMessage({} as never)).not.toThrow();
-    expect(() => rememberMessage({ key: { remoteJid: GROUP } } as never)).not.toThrow();
+    expect(() =>
+      rememberMessage({ key: { remoteJid: GROUP } } as never),
+    ).not.toThrow();
   });
 });

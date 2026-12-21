@@ -34,7 +34,9 @@ describe("buildYtDlpArgs", () => {
       ["--cookies-from-browser", "edge"],
     );
     expect(args).toContain("--cookies-from-browser");
-    expect(args.indexOf("--cookies-from-browser")).toBeLessThan(args.indexOf("--"));
+    expect(args.indexOf("--cookies-from-browser")).toBeLessThan(
+      args.indexOf("--"),
+    );
   });
 });
 
@@ -59,8 +61,12 @@ describe("pickDownloadedFilename", () => {
 
 describe("classifyDownloadedMedia / sniffMediaKind", () => {
   test("clasifica por extensión", () => {
-    expect(classifyDownloadedMedia("media.jpg", Buffer.from("x"))).toBe("image");
-    expect(classifyDownloadedMedia("media.mp4", Buffer.from("x"))).toBe("video");
+    expect(classifyDownloadedMedia("media.jpg", Buffer.from("x"))).toBe(
+      "image",
+    );
+    expect(classifyDownloadedMedia("media.mp4", Buffer.from("x"))).toBe(
+      "video",
+    );
     expect(classifyDownloadedMedia("media.json", Buffer.from("x"))).toBeNull();
   });
 
@@ -78,15 +84,18 @@ describe("classifyDownloadedMedia / sniffMediaKind", () => {
 describe("downloadSocialMedia", () => {
   test("lee el archivo que deja yt-dlp", async () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00]);
-    const media = await downloadSocialMedia("https://www.instagram.com/p/abc/", {
-      resolveBinary: () => "yt-dlp",
-      runYtDlp: async (_binary, args) => {
-        const outFlag = args.indexOf("-o");
-        const template = args[outFlag + 1]!;
-        await writeFile(join(dirname(template), "media.jpg"), jpeg);
-        return { code: 0, stderr: "" };
+    const media = await downloadSocialMedia(
+      "https://www.instagram.com/p/abc/",
+      {
+        resolveBinary: () => "yt-dlp",
+        runYtDlp: async (_binary, args) => {
+          const outFlag = args.indexOf("-o");
+          const template = args[outFlag + 1]!;
+          await writeFile(join(dirname(template), "media.jpg"), jpeg);
+          return { code: 0, stderr: "" };
+        },
       },
-    });
+    );
     expect(media.kind).toBe("image");
     expect(media.buffer.equals(jpeg)).toBe(true);
   });

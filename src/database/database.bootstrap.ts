@@ -2,6 +2,7 @@ import type { ILogger } from "../shared/utils/logger/logger";
 import { getMongoClient } from "./mongo";
 import { getGroupSummaryConfigCollection } from "./models/groupSummaryConfig.model";
 import { getMessageLogCollection } from "./models/messageLog.model";
+import { ensureRaceIndexes } from "./models/race.model";
 import { getWalletCollection } from "./models/wallet.model";
 import { getWeeklySummaryReportCollection } from "./models/weeklySummaryReport.model";
 
@@ -61,5 +62,6 @@ async function ensureIndexes(logger: ILogger): Promise<void> {
     { unique: true },
   );
 
+  await ensureRaceIndexes();
   logger.info("✅ Database indexes ensured");
 }

@@ -1,3 +1,4 @@
+import { Service } from "../../../framework/container";
 import type {
   CommandOverride,
   Group,
@@ -13,6 +14,7 @@ import { startOfDayInBogota } from "../WalletService/wallet.service";
  * - Retrieve groups by their WhatsApp identifier.
  * - Create groups when they do not already exist.
  */
+@Service()
 export class GroupService {
   /**
    * Finds a group by its WhatsApp identifier.
@@ -36,7 +38,11 @@ export class GroupService {
   /** Approved groups where `/casino enable` is on. */
   async findApprovedWithCasino(): Promise<Group[]> {
     return getGroupCollection()
-      .find({ status: "approved", casinoEnabled: true, botEnabled: { $ne: false } })
+      .find({
+        status: "approved",
+        casinoEnabled: true,
+        botEnabled: { $ne: false },
+      })
       .toArray();
   }
 

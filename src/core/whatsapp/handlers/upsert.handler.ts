@@ -1,9 +1,11 @@
-import { type GroupMetadata, type WASocket } from "baileys";
+import { applicationContainer } from "../../../application.container";
+import { RaceIdentityService } from "../../../database/services/RaceService/race.identity";
+import type { GroupMetadata, WASocket } from "baileys";
 import { HandleCommand } from "../../../commands/handle-command";
 import type { Group } from "../../../database/interfaces/group.interface";
 import { GroupService } from "../../../database/services/GroupService/group.service";
 import { WalletService } from "../../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
 import { UserService } from "../../../database/services/UserService/user.service";
 import { getOwnerJids } from "../../../shared/utils/owner/owner";
@@ -28,13 +30,18 @@ const JOIN_CASH_BONUS = 1_000;
  * Handles commands, gratitude messages, and auto-replies.
  */
 export function MessageUpsertEvents(sock: WASocket) {
-  const groupService = new GroupService();
-  const handleCommand = new HandleCommand();
-  const userService = new UserService();
-  const walletService = new WalletService();
-  const groupSummaryConfigService = new GroupSummaryConfigService();
-  const groupCleanupService = new GroupCleanupService();
-  const messageHistoryService = new MessageHistoryService();
+  const groupService = applicationContainer.resolve(GroupService);
+  const handleCommand = applicationContainer.resolve(HandleCommand);
+  const userService = applicationContainer.resolve(UserService);
+  const walletService = applicationContainer.resolve(WalletService);
+  const groupSummaryConfigService = applicationContainer.resolve(
+    GroupSummaryConfigService,
+  );
+  const groupCleanupService = applicationContainer.resolve(GroupCleanupService);
+  const messageHistoryService = applicationContainer.resolve(
+    MessageHistoryService,
+  );
+  const raceIdentityService = applicationContainer.resolve(RaceIdentityService);
 
   const services: UpsertServices = {
     groupService,
@@ -42,6 +49,10 @@ export function MessageUpsertEvents(sock: WASocket) {
     userService,
     groupSummaryConfigService,
     messageHistoryService,
+    identity: {
+      raceIdentityService,
+      mapLidToPhone: (lid) => sock.signalRepository.lidMapping.getPNForLID(lid),
+    },
   };
 
   sock.ev.on("messages.upsert", async ({ messages }) => {

@@ -1,4 +1,4 @@
-import { Boom } from "@hapi/boom";
+import type { Boom } from "@hapi/boom";
 import { DisconnectReason, type WASocket } from "baileys";
 import { mkdir } from "fs/promises";
 import path from "path";

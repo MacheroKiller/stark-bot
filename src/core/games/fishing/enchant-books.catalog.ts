@@ -75,7 +75,9 @@ export function getEnchantBook(
   kind: EnchantKind,
   level: 1 | 2 | 3,
 ): EnchantBook | undefined {
-  return ENCHANT_BOOKS.find((book) => book.kind === kind && book.level === level);
+  return ENCHANT_BOOKS.find(
+    (book) => book.kind === kind && book.level === level,
+  );
 }
 
 /** Book needed to raise rod from `currentLevel` to the next. */

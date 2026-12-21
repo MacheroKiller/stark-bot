@@ -10,7 +10,12 @@ import {
 const DM = "100000000001@s.whatsapp.net";
 const groups: Group[] = [
   { whatsappId: "111@g.us", name: "Familia", status: "approved" },
-  { whatsappId: "222@g.us", name: "Trabajo", status: "pending", casinoEnabled: true },
+  {
+    whatsappId: "222@g.us",
+    name: "Trabajo",
+    status: "pending",
+    casinoEnabled: true,
+  },
 ];
 
 function setup(
@@ -102,7 +107,11 @@ describe("/groups", () => {
   test("detalle de un pendiente: aprobar, rechazar y volver", async () => {
     const { command, buttonMessages } = setup(undefined, true);
     await command.execute("/groups 2", DM, DM);
-    expect(buttonMessages[0]!.ids).toEqual(["cmd:/approve 2", "cmd:/reject 2", "cmd:/groups"]);
+    expect(buttonMessages[0]!.ids).toEqual([
+      "cmd:/approve 2",
+      "cmd:/reject 2",
+      "cmd:/groups",
+    ]);
   });
 
   test("detalle de un aprobado: switches que corren en el grupo", async () => {

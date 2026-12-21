@@ -162,7 +162,10 @@ function makeMeasure(ctx: SKRSContext2D, size: number): MeasureFn {
 }
 
 /** Square-crops and normalizes an avatar; null when it is not a valid image. */
-async function loadAvatar(data: Buffer | undefined, px: number): Promise<Image | null> {
+async function loadAvatar(
+  data: Buffer | undefined,
+  px: number,
+): Promise<Image | null> {
   if (!data?.length) return null;
   try {
     const png = await sharp(data, { limitInputPixels: 4096 * 4096 })
@@ -182,7 +185,9 @@ async function loadAttachment(
 ): Promise<ImageLayout | null> {
   if (!data?.length) return null;
   try {
-    const meta = await sharp(data, { limitInputPixels: 8192 * 8192 }).metadata();
+    const meta = await sharp(data, {
+      limitInputPixels: 8192 * 8192,
+    }).metadata();
     const srcW = meta.autoOrient?.width ?? meta.width ?? 0;
     const srcH = meta.autoOrient?.height ?? meta.height ?? 0;
     if (!srcW || !srcH) return null;
@@ -216,14 +221,18 @@ function layoutReply(
   const name = reply.author.displayName;
   const color = nameColorFor(reply.author.id, theme, reply.author.anonymous);
   const preview =
-    stripWhatsAppMarkup(reply.text).replace(/\s*\n\s*/g, " ").trim() ||
-    (reply.type === "image" ? "📷 Foto" : "");
+    stripWhatsAppMarkup(reply.text)
+      .replace(/\s*\n\s*/g, " ")
+      .trim() || (reply.type === "image" ? "📷 Foto" : "");
   const innerMax = M.contentMaxWidth - M.replyBar - M.replyPadX * 2;
-  const text = layoutText([{ text: truncateGraphemes(preview, 300), style: PLAIN_STYLE }], {
-    maxWidth: innerMax,
-    maxLines: QUOTE_CONFIG.maxReplyLines,
-    measure,
-  });
+  const text = layoutText(
+    [{ text: truncateGraphemes(preview, 300), style: PLAIN_STYLE }],
+    {
+      maxWidth: innerMax,
+      maxLines: QUOTE_CONFIG.maxReplyLines,
+      measure,
+    },
+  );
 
   ctx.font = quoteFont(M.replyNameSize, { bold: true });
   const nameWidth = Math.min(ctx.measureText(name).width, innerMax);
@@ -240,7 +249,11 @@ async function computeLayout(
   scale: number,
 ): Promise<BubbleLayout> {
   const name = message.author.displayName;
-  const nameColor = nameColorFor(message.author.id, theme, message.author.anonymous);
+  const nameColor = nameColorFor(
+    message.author.id,
+    theme,
+    message.author.anonymous,
+  );
   const usernameLabel =
     !message.author.anonymous && message.author.username
       ? `@${message.author.username}`
@@ -263,7 +276,10 @@ async function computeLayout(
       ? await loadAttachment(message.attachment.data, scale)
       : null;
 
-  const rawText = truncateGraphemes(message.text.trim(), QUOTE_CONFIG.maxTextLength);
+  const rawText = truncateGraphemes(
+    message.text.trim(),
+    QUOTE_CONFIG.maxTextLength,
+  );
   const text = rawText
     ? layoutText(formatWhatsAppText(rawText, message.mentions), {
         maxWidth: M.contentMaxWidth,
@@ -279,9 +295,7 @@ async function computeLayout(
   const timeOnImage = Boolean(time && image && !text);
   const lastLineWidth = text?.lines.at(-1)?.width ?? 0;
   const timeInline = Boolean(
-    time &&
-      text &&
-      lastLineWidth + M.timeGap + timeWidth <= M.contentMaxWidth,
+    time && text && lastLineWidth + M.timeGap + timeWidth <= M.contentMaxWidth,
   );
 
   let contentWidth = Math.max(nameWidth, reply?.width ?? 0, text?.width ?? 0);
@@ -318,7 +332,13 @@ async function computeLayout(
   };
 }
 
-function bubblePath(ctx: SKRSContext2D, x: number, y: number, w: number, h: number) {
+function bubblePath(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   const r = M.radius;
   ctx.beginPath();
   // Top-left corner is square: the tail attaches there.
@@ -355,7 +375,12 @@ function roundRectPath(
   ctx.roundRect(x, y, w, h, r);
 }
 
-function drawDefaultAvatar(ctx: SKRSContext2D, x: number, y: number, theme: QuoteTheme) {
+function drawDefaultAvatar(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  theme: QuoteTheme,
+) {
   const d = M.avatar;
   const cx = x + d / 2;
   const cy = y + d / 2;
@@ -396,12 +421,19 @@ function drawAvatar(
   ctx.restore();
 }
 
-function ellipsizeName(ctx: SKRSContext2D, name: string, maxWidth: number): string {
+function ellipsizeName(
+  ctx: SKRSContext2D,
+  name: string,
+  maxWidth: number,
+): string {
   if (ctx.measureText(name).width <= maxWidth) return name;
-  const graphemes = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name)].map(
-    (s) => s.segment,
-  );
-  while (graphemes.length > 1 && ctx.measureText(`${graphemes.join("")}…`).width > maxWidth) {
+  const graphemes = [
+    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name),
+  ].map((s) => s.segment);
+  while (
+    graphemes.length > 1 &&
+    ctx.measureText(`${graphemes.join("")}…`).width > maxWidth
+  ) {
     graphemes.pop();
   }
   return `${graphemes.join("").trimEnd()}…`;
@@ -419,7 +451,11 @@ function drawTextLayout(
   opts: { size: number; lineHeight: number; color: string; linkColor: string },
 ) {
   layout.lines.forEach((line, index) => {
-    const y = baseline(top + index * opts.lineHeight, opts.lineHeight, opts.size);
+    const y = baseline(
+      top + index * opts.lineHeight,
+      opts.lineHeight,
+      opts.size,
+    );
     let cursor = x;
     for (const piece of line.pieces) {
       ctx.font = textFont(piece.style, opts.size);
@@ -479,7 +515,12 @@ function drawTimeOnImage(
   img: ImageLayout,
 ) {
   const gradientTop = imgY + img.height - 28;
-  const gradient = ctx.createLinearGradient(0, gradientTop, 0, imgY + img.height);
+  const gradient = ctx.createLinearGradient(
+    0,
+    gradientTop,
+    0,
+    imgY + img.height,
+  );
   gradient.addColorStop(0, "rgba(11,20,26,0)");
   gradient.addColorStop(1, "rgba(11,20,26,0.5)");
   ctx.save();
@@ -515,9 +556,14 @@ export async function renderQuotePng(
   const bubbleX = M.margin + M.avatar + M.avatarGap + M.tail;
   const bubbleY = M.margin;
   const width = Math.ceil(bubbleX + layout.width + M.margin);
-  const height = Math.ceil(M.margin + Math.max(layout.height, M.avatar) + M.margin);
+  const height = Math.ceil(
+    M.margin + Math.max(layout.height, M.avatar) + M.margin,
+  );
 
-  const canvas = createCanvas(Math.ceil(width * scale), Math.ceil(height * scale));
+  const canvas = createCanvas(
+    Math.ceil(width * scale),
+    Math.ceil(height * scale),
+  );
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
   ctx.textBaseline = "alphabetic";
@@ -568,7 +614,11 @@ export async function renderQuotePng(
     const nameDrawn = ctx.measureText(nameText).width;
     ctx.font = quoteFont(M.usernameSize);
     ctx.fillStyle = theme.timestamp;
-    ctx.fillText(usernameText, contentX + nameDrawn + M.usernameGap, nameBaseline);
+    ctx.fillText(
+      usernameText,
+      contentX + nameDrawn + M.usernameGap,
+      nameBaseline,
+    );
   }
   y += M.nameLine;
 
@@ -584,10 +634,19 @@ export async function renderQuotePng(
     ctx.save();
     roundRectPath(ctx, imgX, y, imgW, img.height, M.imageRadius);
     ctx.clip();
-    ctx.drawImage(img.image, imgX + (imgW - img.width) / 2, y, img.width, img.height);
+    ctx.drawImage(
+      img.image,
+      imgX + (imgW - img.width) / 2,
+      y,
+      img.width,
+      img.height,
+    );
     ctx.restore();
     if (layout.timeOnImage && layout.time) {
-      drawTimeOnImage(ctx, layout.time, layout.timeWidth, imgX, y, { ...img, width: imgW });
+      drawTimeOnImage(ctx, layout.time, layout.timeWidth, imgX, y, {
+        ...img,
+        width: imgW,
+      });
     }
     y += img.height + (layout.text ? 4 : 0);
   }

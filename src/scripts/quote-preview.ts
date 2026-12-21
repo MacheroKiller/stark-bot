@@ -58,8 +58,15 @@ async function main() {
   const avatar = await fakeAvatar();
   const photo = await fakePhoto();
 
-  const carlos = { id: "573001112233@s.whatsapp.net", displayName: "Carlos", avatar };
-  const andres = { id: "573004445566@s.whatsapp.net", displayName: "Andrés Felipe" };
+  const carlos = {
+    id: "573001112233@s.whatsapp.net",
+    displayName: "Carlos",
+    avatar,
+  };
+  const andres = {
+    id: "573004445566@s.whatsapp.net",
+    displayName: "Andrés Felipe",
+  };
   const base = (over: Partial<QuoteMessage>): QuoteMessage => ({
     id: "PREVIEW",
     author: carlos,
@@ -74,10 +81,17 @@ async function main() {
     message: QuoteMessage;
     opts?: Partial<QuoteRenderOptions>;
   }> = [
-    { name: "dark-short", message: base({ text: "Yo nunca cometo errores, solo descubro nuevas funcionalidades" }) },
+    {
+      name: "dark-short",
+      message: base({
+        text: "Yo nunca cometo errores, solo descubro nuevas funcionalidades",
+      }),
+    },
     {
       name: "light-short",
-      message: base({ text: "Yo nunca cometo errores, solo descubro nuevas funcionalidades" }),
+      message: base({
+        text: "Yo nunca cometo errores, solo descubro nuevas funcionalidades",
+      }),
       opts: { theme: "light" },
     },
     { name: "tiny", message: base({ text: "Ok 👍" }) },
@@ -90,16 +104,22 @@ async function main() {
           "Pasamos la noche entera revisando logs, reiniciando servicios y tomando café frío. " +
           "Al final era una variable de entorno mal escrita. Moraleja: nunca despliegues un viernes. " +
           "Y si lo haces, al menos deja el celular cargado y una pizza a mano porque la noche va a ser larga. " +
-          "Repito, nunca despliegues un viernes, ni aunque el jefe insista. ".repeat(4),
+          "Repito, nunca despliegues un viernes, ni aunque el jefe insista. ".repeat(
+            4,
+          ),
       }),
     },
     {
       name: "multiline",
-      message: base({ text: "Lista para mañana:\n\n1. Pan\n2. Leche\n3. Café ☕\n\n   — con sangría y  espacios  dobles" }),
+      message: base({
+        text: "Lista para mañana:\n\n1. Pan\n2. Leche\n3. Café ☕\n\n   — con sangría y  espacios  dobles",
+      }),
     },
     {
       name: "emojis",
-      message: base({ text: "Hoy se celebra 🎉🥳 en familia 👨‍👩‍👧‍👦 ❤️‍🔥 👍🏽👋🏿 🇨🇴🇦🇷🇪🇸 🏳️‍🌈 🏳️‍⚧️ 🧑🏻‍💻 1️⃣ ©" }),
+      message: base({
+        text: "Hoy se celebra 🎉🥳 en familia 👨‍👩‍👧‍👦 ❤️‍🔥 👍🏽👋🏿 🇨🇴🇦🇷🇪🇸 🏳️‍🌈 🏳️‍⚧️ 🧑🏻‍💻 1️⃣ ©",
+      }),
     },
     {
       name: "formatted-text",
@@ -107,7 +127,10 @@ async function main() {
         text: "Esto es *negrita*, esto _cursiva_, esto ~tachado~ y esto ```monoespaciado```.\nCombinado: *_negrita cursiva_* y 2*3*4 queda literal.",
       }),
     },
-    { name: "with-avatar", message: base({ text: "Mensaje con foto de perfil 📸" }) },
+    {
+      name: "with-avatar",
+      message: base({ text: "Mensaje con foto de perfil 📸" }),
+    },
     {
       name: "with-username",
       message: base({
@@ -129,7 +152,11 @@ async function main() {
     },
     {
       name: "no-time",
-      message: base({ author: andres, text: "Mensaje sin hora conocida", timestamp: undefined }),
+      message: base({
+        author: andres,
+        text: "Mensaje sin hora conocida",
+        timestamp: undefined,
+      }),
     },
     {
       name: "anonymous",
@@ -142,7 +169,11 @@ async function main() {
       name: "nested-reply",
       message: base({
         text: "Apenas estoy empezando 😅",
-        quotedMessage: base({ id: "Q", author: andres, text: "¿Ya terminaste el *trabajo*? Lo necesito para hoy sin falta porque mañana es la entrega final" }),
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          text: "¿Ya terminaste el *trabajo*? Lo necesito para hoy sin falta porque mañana es la entrega final",
+        }),
       }),
       opts: { includeReply: true },
     },
@@ -150,7 +181,11 @@ async function main() {
       name: "nested-reply-light",
       message: base({
         text: "Apenas estoy empezando.",
-        quotedMessage: base({ id: "Q", author: andres, text: "¿Ya terminaste el trabajo?" }),
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          text: "¿Ya terminaste el trabajo?",
+        }),
       }),
       opts: { includeReply: true, theme: "light" },
     },
@@ -164,7 +199,10 @@ async function main() {
     },
     {
       name: "image-no-caption",
-      message: base({ type: "image", attachment: { type: "image", data: photo } }),
+      message: base({
+        type: "image",
+        attachment: { type: "image", data: photo },
+      }),
     },
     {
       name: "unicode",
@@ -182,14 +220,21 @@ async function main() {
     {
       name: "long-name",
       message: base({
-        author: { id: "x@lid", displayName: "María Fernanda de los Ángeles Rodríguez Castillo ✨" },
+        author: {
+          id: "x@lid",
+          displayName: "María Fernanda de los Ángeles Rodríguez Castillo ✨",
+        },
         text: "hola",
       }),
     },
   ];
 
   for (const c of cases) {
-    const opts: QuoteRenderOptions = { theme: "dark", includeReply: false, ...c.opts };
+    const opts: QuoteRenderOptions = {
+      theme: "dark",
+      includeReply: false,
+      ...c.opts,
+    };
     const png = await renderQuotePng(c.message, opts);
     const webp = await quotePngToStickerWebp(png);
     await writeFile(join(outDir, `${c.name}.png`), png);

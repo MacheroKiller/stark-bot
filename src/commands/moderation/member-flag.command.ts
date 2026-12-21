@@ -91,11 +91,9 @@ export function memberFlagCommand(
       const mentionLabel = removeLidSuffix(mentioned);
 
       if (flagged === opts.wantFlagged) {
-        await sendMessageToGroup(
-          groupJid,
-          opts.alreadyMessage(mentionLabel),
-          [mentioned],
-        );
+        await sendMessageToGroup(groupJid, opts.alreadyMessage(mentionLabel), [
+          mentioned,
+        ]);
         return;
       }
 
@@ -106,11 +104,9 @@ export function memberFlagCommand(
           await opts.apply(this.groupService, groupJid, jid);
         }
       }
-      await sendMessageToGroup(
-        groupJid,
-        opts.successMessage(mentionLabel),
-        [mentioned],
-      );
+      await sendMessageToGroup(groupJid, opts.successMessage(mentionLabel), [
+        mentioned,
+      ]);
     }
   };
 }

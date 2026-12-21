@@ -87,9 +87,7 @@ async function decodeOggToPcm(audioPath: string): Promise<Buffer> {
         return;
       }
       reject(
-        new Error(
-          `FFmpeg decode failed (exit ${code}): ${stderr.slice(-400)}`,
-        ),
+        new Error(`FFmpeg decode failed (exit ${code}): ${stderr.slice(-400)}`),
       );
     });
   });
@@ -182,10 +180,7 @@ async function playRawPcmOnCall(call: Call, pcm: Buffer): Promise<void> {
     );
 
     await new Promise<void>((resolveDone, reject) => {
-      const onIdle = (
-        _from: { status: string },
-        to: { status: string },
-      ) => {
+      const onIdle = (_from: { status: string }, to: { status: string }) => {
         if (to.status === AudioPlayerStatus.Idle) {
           cleanupListeners();
           resolveDone();
@@ -225,10 +220,7 @@ async function playFileOnCall(call: Call, filePath: string): Promise<void> {
     player.play(createAudioResource(filePath));
 
     await new Promise<void>((resolveDone, reject) => {
-      const onIdle = (
-        _from: { status: string },
-        to: { status: string },
-      ) => {
+      const onIdle = (_from: { status: string }, to: { status: string }) => {
         if (to.status === AudioPlayerStatus.Idle) {
           cleanupListeners();
           resolveDone();

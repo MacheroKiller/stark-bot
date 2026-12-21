@@ -12,7 +12,10 @@ export async function syncStoredGroupNames(
   fetchGroups: () => Promise<Record<string, GroupMetadata>>,
   groupService: Pick<GroupService, "findAll" | "setName"> = new GroupService(),
 ): Promise<number> {
-  const [groups, all] = await Promise.all([groupService.findAll(), fetchGroups()]);
+  const [groups, all] = await Promise.all([
+    groupService.findAll(),
+    fetchGroups(),
+  ]);
   const subjects = new Map(
     Object.values(all)
       .filter((meta) => isGroupAllowedInCurrentEnv(meta.id))

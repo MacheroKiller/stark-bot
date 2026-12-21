@@ -1,9 +1,6 @@
 import logger from "../../shared/utils/logger/logger";
 import { withRetry } from "../../shared/utils/retry/with-retry";
-import {
-  isRetryableLlmError,
-  type LlmProvider,
-} from "./llm/llm.provider";
+import { isRetryableLlmError, type LlmProvider } from "./llm/llm.provider";
 
 /**
  * Used when a group has no usable prompt of its own. Must keep both

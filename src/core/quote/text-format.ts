@@ -59,7 +59,11 @@ function applyMarker(style: TextStyle, marker: Marker): TextStyle {
 }
 
 /** Index of the closing marker, or -1. */
-function findClosing(text: string, marker: Marker, contentStart: number): number {
+function findClosing(
+  text: string,
+  marker: Marker,
+  contentStart: number,
+): number {
   const multiline = marker === "```";
   for (let j = contentStart + 1; j <= text.length - marker.length; j++) {
     const ch = text[j];
@@ -86,7 +90,11 @@ function parseMarkup(text: string, style: TextStyle): StyledRun[] {
     if (marker && !isWordChar(text[i - 1])) {
       const contentStart = i + marker.length;
       const next = text[contentStart];
-      if (next !== undefined && !isSpace(next) && !text.startsWith(marker, contentStart)) {
+      if (
+        next !== undefined &&
+        !isSpace(next) &&
+        !text.startsWith(marker, contentStart)
+      ) {
         const close = findClosing(text, marker, contentStart);
         if (close > contentStart) {
           flush();
@@ -144,7 +152,10 @@ function findSpans(text: string, mentions: Map<string, string>): Span[] {
 }
 
 /** Splits a run into links / mentions (mono runs are left untouched). */
-function decorateRun(run: StyledRun, mentions: Map<string, string>): StyledRun[] {
+function decorateRun(
+  run: StyledRun,
+  mentions: Map<string, string>,
+): StyledRun[] {
   if (run.style.mono) return [run];
   const spans = findSpans(run.text, mentions);
   if (spans.length === 0) return [run];

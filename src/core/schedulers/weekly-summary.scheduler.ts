@@ -42,7 +42,7 @@ export class WeeklySummaryScheduler {
     private readonly historyService: MessageHistoryService = new MessageHistoryService(),
     private readonly reportService: WeeklySummaryReportService = new WeeklySummaryReportService(),
     private readonly timezone = "America/Bogota",
-  ) { }
+  ) {}
 
   start(): void {
     this.task = cron.schedule(

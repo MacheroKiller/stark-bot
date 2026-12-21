@@ -2,11 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { DieValue } from "./dice";
 import type { SicBoBet } from "./sic-bo.bets";
 import type { SicBoDice } from "./sic-bo.evaluate";
-import {
-  getSicBoOdds,
-  payoutAmount,
-  profitAmount,
-} from "./sic-bo.payouts";
+import { getSicBoOdds, payoutAmount, profitAmount } from "./sic-bo.payouts";
 
 const dice = (a: DieValue, b: DieValue, c: DieValue): SicBoDice => [a, b, c];
 
@@ -27,7 +23,9 @@ function bet(
 describe("getSicBoOdds", () => {
   test("returns null when bet loses", () => {
     expect(getSicBoOdds(bet({ type: "small" }), dice(6, 6, 5))).toBeNull();
-    expect(getSicBoOdds(bet({ type: "total", value: 4 }), dice(1, 2, 3))).toBeNull();
+    expect(
+      getSicBoOdds(bet({ type: "total", value: 4 }), dice(1, 2, 3)),
+    ).toBeNull();
   });
 
   test("side bets pay 1:1", () => {

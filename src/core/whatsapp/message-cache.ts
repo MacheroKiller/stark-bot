@@ -45,7 +45,10 @@ function messageKey(chatJid: string, id: string): string {
   return `${chatJid}|${id}`;
 }
 
-export function rememberName(jid: string | null | undefined, name: string | null | undefined): void {
+export function rememberName(
+  jid: string | null | undefined,
+  name: string | null | undefined,
+): void {
   const clean = name?.trim();
   if (!jid || !clean) return;
   names.set(normalizeUserJid(jid), clean);
@@ -66,7 +69,9 @@ export function rememberUsername(
   usernames.set(normalizeUserJid(jid), clean);
 }
 
-export function lookupUsername(jid: string | null | undefined): string | undefined {
+export function lookupUsername(
+  jid: string | null | undefined,
+): string | undefined {
   if (!jid) return undefined;
   return usernames.get(normalizeUserJid(jid));
 }
@@ -79,20 +84,23 @@ export function lookupMessage(
   return messages.get(messageKey(chatJid, id));
 }
 
-function contextInfoOf(message: proto.IMessage | null | undefined): proto.IContextInfo | undefined {
+function contextInfoOf(
+  message: proto.IMessage | null | undefined,
+): proto.IContextInfo | undefined {
   if (!message) return undefined;
-  return (
-    message.extendedTextMessage?.contextInfo ??
+  return (message.extendedTextMessage?.contextInfo ??
     message.imageMessage?.contextInfo ??
     message.videoMessage?.contextInfo ??
     message.stickerMessage?.contextInfo ??
     message.documentMessage?.contextInfo ??
     message.audioMessage?.contextInfo ??
-    undefined
-  ) as proto.IContextInfo | undefined;
+    undefined) as proto.IContextInfo | undefined;
 }
 
-function previewOf(message: proto.IMessage | null | undefined): { text: string; isImage: boolean } {
+function previewOf(message: proto.IMessage | null | undefined): {
+  text: string;
+  isImage: boolean;
+} {
   const text =
     message?.conversation ??
     message?.extendedTextMessage?.text ??
@@ -112,7 +120,8 @@ export function rememberMessage(msg: proto.IWebMessageInfo): void {
     const chatJid = key?.remoteJid;
     if (!chatJid || !key?.id) return;
 
-    const senderJid = key.participant || (key.fromMe ? undefined : chatJid) || undefined;
+    const senderJid =
+      key.participant || (key.fromMe ? undefined : chatJid) || undefined;
     const extra = key as {
       participantAlt?: string;
       remoteJidAlt?: string;
@@ -127,7 +136,9 @@ export function rememberMessage(msg: proto.IWebMessageInfo): void {
         rememberName(alt, msg.pushName);
       }
       // Groups: participant_username; DMs: the chat partner's username.
-      const username = key.participant ? extra.participantUsername : extra.remoteJidUsername;
+      const username = key.participant
+        ? extra.participantUsername
+        : extra.remoteJidUsername;
       if (username) {
         rememberUsername(senderJid, username);
         rememberUsername(alt, username);

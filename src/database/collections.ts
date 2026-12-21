@@ -1,6 +1,8 @@
 export const Collections = {
   GROUP: "group",
   USER: "user",
+  RACE: "horse_races",
+  RACE_RECEIPT: "horse_race_receipts",
   WALLET: "wallet",
   CASINO_BANK: "casino_bank",
   GLOBAL_COMMAND_CONFIG: "global_command_config",

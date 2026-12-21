@@ -19,6 +19,8 @@ export interface Group {
   lastResetAt?: Date;
   isAnnouncementOnly?: boolean;
   casinoEnabled?: boolean; //Casino
+  /** Race transactions touch this counter to serialize with casino/group changes. */
+  raceRevision?: number;
   /**
    * `/disable bot` turns every bot feature off in the group (commands,
    * counting, rewards, summaries…) except `/enable bot`. Missing = enabled.

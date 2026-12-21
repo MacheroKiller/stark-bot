@@ -51,8 +51,7 @@ export class HpCommand implements CommandHandler {
     const mentionedJid =
       msgObj?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
 
-    const targetJid =
-      targetToken === "me" ? userSender : mentionedJid;
+    const targetJid = targetToken === "me" ? userSender : mentionedJid;
 
     if (!targetJid) {
       await sendMessageToGroup(groupSender, USAGE);

@@ -186,7 +186,11 @@ export class BottleCommand implements CommandHandler {
         .join(", ")}`,
     );
 
-    await sendMessageToGroup(groupJid, lines.join("\n"), session.participantJids);
+    await sendMessageToGroup(
+      groupJid,
+      lines.join("\n"),
+      session.participantJids,
+    );
   }
 
   private async handleKick(
