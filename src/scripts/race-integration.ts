@@ -1,4 +1,4 @@
-/** Optional integration check against an isolated local replica set. */
+/** Optional integration check against an isolated local standalone MongoDB. */
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { createApplicationContainer } from "../application.container";
@@ -20,7 +20,7 @@ import logger from "../shared/utils/logger/logger";
 const uri = process.env.RACE_TEST_MONGODB_URI;
 if (!uri || !/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/?(\?.*)?$/.test(uri)) {
   throw new Error(
-    "Set RACE_TEST_MONGODB_URI to a local replica set URI (127.0.0.1 or localhost)",
+    "Set RACE_TEST_MONGODB_URI to a local standalone MongoDB URI (127.0.0.1 or localhost)",
   );
 }
 process.env.DB_URI = uri;
@@ -28,6 +28,7 @@ process.env.DB_NAME = `race_test_${randomUUID().replaceAll("-", "")}`;
 
 const A = "101@g.us";
 const B = "102@g.us";
+const C = "103@g.us";
 const ALIAS = "101@lid";
 const PLAYER = "101@s.whatsapp.net";
 const OTHER = "102@s.whatsapp.net";
@@ -44,8 +45,14 @@ const advance = (ms: number) => {
 
 try {
   await initDatabase(logger);
+  const hello = await getDb().command({ hello: 1 });
+  assert.equal(
+    hello.setName,
+    undefined,
+    "Run the integration check against standalone MongoDB",
+  );
   await getGroupCollection().insertMany(
-    [A, B].map((whatsappId) => ({
+    [A, B, C].map((whatsappId) => ({
       whatsappId,
       name: "Test group",
       status: "approved",
@@ -82,13 +89,36 @@ try {
     100,
   );
   assert.equal(await wallets.findWallet(A, ALIAS), null);
+  // Lose the acknowledgement after the bank applies a replacement. Recovery
+  // must replay the same operation without debiting or crediting again.
+  const originalBank = store.applyBank.bind(store);
+  store.applyBank = async (key, amount) => {
+    await originalBank(key, amount);
+    throw new Error("forced failure after bank write");
+  };
   await assert.rejects(() =>
-    store.transaction(async (tx) => {
-      assert.equal(await tx.debit(A, PLAYER, 50), true);
-      await tx.bank(50);
-      throw new Error("forced rollback");
-    }),
+    service.bet(A, PLAYER, "replacement", winner, 150),
   );
+  assert.equal((await wallets.findWallet(A, PLAYER))!.balance, 350);
+  assert.equal((await bank.getOrCreate()).games.race?.net, 450);
+  const interrupted = (await store.active(A))!.pending!;
+  store.applyBank = originalBank;
+  await service.advance(first.race!._id);
+  assert.equal(
+    (await store.active(A))!.bets.find((bet) => bet.userJid === PLAYER)?.amount,
+    150,
+  );
+  await service.bet(A, PLAYER, "restore-stake", winner, 100);
+  const staleChange = interrupted.walletChanges[0]!;
+  assert.equal(
+    await wallets.applyRaceEffect(
+      staleChange.walletId,
+      interrupted.key,
+      staleChange.amount,
+    ),
+    "superseded",
+  );
+  await bank.applyRaceEffect(interrupted.key, interrupted.bankChange);
   assert.equal((await wallets.findWallet(A, PLAYER))!.balance, 400);
   assert.equal((await bank.getOrCreate()).games.race?.net, 400);
   await service.cancel(A, OTHER, "cancel");
@@ -155,8 +185,37 @@ try {
   );
   assert.equal(await wallets.findWallet(A, PLAYER), null);
   assert.equal((await store.history(B)).length, 1);
+
+  // Both JIDs already have wallets and placed bets. Keep the canonical wager,
+  // refund the alias, and survive a crash after crediting the destination.
+  await wallets.setBalance(C, ALIAS, 500);
+  await wallets.setBalance(C, PLAYER, 300);
+  const raceC = (await service.start(C, "start")).race!;
+  await service.bet(C, ALIAS, "alias-bet", 1, 100);
+  await service.bet(C, PLAYER, "canonical-bet", 2, 60);
+  const canonicalId = (await wallets.findWallet(C, PLAYER))!._id!.toHexString();
+  const applyWallet = wallets.applyRaceEffect.bind(wallets);
+  wallets.applyRaceEffect = async (id, key, amount) => {
+    const result = await applyWallet(id, key, amount);
+    if (id === canonicalId) throw new Error("interrupted identity credit");
+    return result;
+  };
+  await assert.rejects(() =>
+    container.resolve(RaceIdentityService).rekeyWallet(C, ALIAS, PLAYER),
+  );
+  assert.equal((await wallets.findWallet(C, PLAYER))!.balance, 740);
+  assert.equal((await wallets.findWallet(C, ALIAS))!.balance, 0);
+  wallets.applyRaceEffect = applyWallet;
+  await restarted.advance(raceC._id);
+  assert.equal(await wallets.findWallet(C, ALIAS), null);
+  assert.equal((await wallets.findWallet(C, PLAYER))!.balance, 740);
+  assert.deepEqual((await store.active(C))!.bets, [
+    { userJid: PLAYER, horse: 2, amount: 60 },
+  ]);
+  await service.cancel(C, PLAYER, "cancel");
+  assert.equal((await wallets.findWallet(C, PLAYER))!.balance, 800);
   console.log(
-    "MongoDB integration passed (concurrency, rollback, identity, settlement, recovery, fallback, purge).",
+    "MongoDB integration passed (concurrency, interrupted writes, identity, settlement, recovery, fallback, purge).",
   );
 } finally {
   await getDb().dropDatabase();

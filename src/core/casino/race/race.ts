@@ -56,6 +56,11 @@ export function formatRaceStatus(
       ? `⏳ Apuestas durante ${seconds} s.`
       : "🔒 Las apuestas están cerradas.",
     `👥 ${race.bets.length} participantes · ${coins(race.bets.reduce((total, bet) => total + bet.amount, 0))}`,
+    ...(race.pending
+      ? [
+          "⏳ Hay una operación de monedas pendiente. Se completará automáticamente.",
+        ]
+      : []),
     "",
     formatRaceHorses(race),
     "",

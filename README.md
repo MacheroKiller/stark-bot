@@ -168,11 +168,12 @@ Public probabilities use 2,048 simulations of the generated field, with one-coun
 
 #### Persistence and recovery
 
-- The command uses the usual global/group authorization and casino gate. `src/core/casino/race/` contains the independent simulation, state machine and copy. `src/core/schedulers/race.scheduler.ts` polls MongoDB at startup and every two seconds. Each group is processed independently.
+- The command uses the usual global/group authorization and casino gate. `src/core/casino/race/` contains the independent simulation, state machine and messages. `src/core/schedulers/race.scheduler.ts` polls MongoDB at startup and every two seconds. Each group is processed independently.
 - The lifecycle is `CREATED → BETTING → LOCKED → RUNNING → SETTLING → COMPLETED`. Before a result exists, a disabled casino/bot, removed group or race overdue by an hour can lead to `CANCELLED` and a full refund. Once a result exists, the scheduler finishes settlement with that result, including after a restart. Administrative casino resets finish or cancel outstanding races before resetting the group's economy.
 - `horse_races` stores the active race, fixed odds, seed, rules, participants, snapshots and ordered finish. A partial unique index enforces one active race per group. `horse_race_receipts` deduplicates mutation message IDs across races. Both completed records and receipts expire after 90 days (TTL indexes). Group removal also erases race records; active stakes are reconciled before wallets are removed.
-- `MongoRaceStore` uses the existing `WalletService` and `CasinoBankService` inside MongoDB transactions. Bet changes debit or refund only the difference, and update the bank's `games.race.net` ledger. Receipt, stake, wallet and bank changes are atomic. Settlement pays the winners and marks the race completed in a single transaction, so retrying cannot pay twice. The existing JID normalization rekeys stakes alongside wallets when a LID becomes a phone JID; if both aliases had open bets, the canonical one is kept and the other is refunded.
-- The persisted result is the sole input to rewards, classification and rendering. Final delivery has a persistent lease and retry state. If multimedia fails, the group gets the same textual classification and rewards. When the socket is offline, final delivery waits for reconnection. Failed sends are retried every 30 seconds, up to 24 attempts, without paying again. WhatsApp has no transactional send acknowledgement shared with MongoDB, so a crash immediately after a send can repeat the announcement. The wallet transaction remains idempotent.
+- `MongoRaceStore` operates on classic standalone MongoDB. Before moving coins, it persists one immutable pending operation in the race document. A revision check and the active-group unique index serialize competing writes. The existing `WalletService` and `CasinoBankService` apply each balance change and its ordered idempotency marker atomically within the same document using journaled writes. The wallet debit checks available funds in that write. A crash between documents leaves a recoverable pending operation, and the next scheduler tick completes it without repeating applied effects. During recovery, balances can reflect an operation before the race display catches up. The race blocks other mutations until recovery finishes.
+- Bet changes debit or refund only the difference, and update the bank's `games.race.net` ledger. Settlement persists the payout plan and marks the race completed only after all effects finish. Ordered markers are kept per group lifetime, rather than an ever-growing list of individual operations. JID normalization moves outstanding wagers with the same journal. If both aliases had open bets, the canonical one is kept and the other is refunded; wallet merges also have a recoverable transfer marker. A receipt recorded before a crash that occurred before the pending operation was written can consume that message without charging any coins; the player can submit a new command.
+- The persisted result is the sole input to rewards, classification and rendering. Final delivery has a persistent lease and retry state. If multimedia fails, the group gets the same textual classification and rewards. When the socket is offline, final delivery waits for reconnection. Failed sends are retried every 30 seconds, up to 24 attempts, without paying again. WhatsApp has no transactional send acknowledgement shared with MongoDB, so a crash immediately after a send can repeat the announcement. The recorded wallet effects remain idempotent.
 - Statistics are derived from the retained completed races, scoped to the requesting group; cancelled bets and races do not count. The shared bank's existing administrative reset also applies to its racing ledger.
 
 #### Configuration and deployment
@@ -192,7 +193,7 @@ The settings live in [`race.config.ts`](src/core/casino/race/race.config.ts). No
 | `media.podiumSeconds`, `media.crf`, `media.format` | 2 / 23 / `mp4-gif` (or `mp4-video`) |
 | `media.maxConcurrent`, `media.timeoutMs`, `media.maxBytes` | 2 / 45,000 / 8 MiB |
 
-**MongoDB must be a replica set or a sharded cluster for `/race`** (transactions are mandatory). Atlas clusters support this. A single-node replica set also works for local development. On a standalone deployment, other features continue to work and race mutations fail without debiting a wallet; use a replica set before enabling races. The normal `bun install --frozen-lockfile`, `bun run start` and Docker image work unchanged. The startup process creates race indexes automatically.
+**A classic standalone MongoDB instance is supported for `/race`.** Use the existing `DB_URI` (for example, `mongodb://localhost:27017`) and `DB_NAME`. The race operation journal uses single-document atomic writes with MongoDB journaling enabled, so a replica set is unnecessary. The normal `bun install --frozen-lockfile`, `bun run start` and Docker image work unchanged. The startup process creates race indexes automatically.
 
 Original 2D horses and track are drawn with the existing `@napi-rs/canvas` and bundled DejaVu fonts in a separate Bun child process. FFmpeg (`ffmpeg-static`, already used by the casino) encodes the frames to muted H.264 MP4 with `yuv420p` and `faststart`. Baileys sends this with `gifPlayback` for WhatsApp's GIF-style animation, which provides better compression than a traditional animated GIF. The renderer limits workers, time and output size, removes all temporary files on completion/failure and sweeps abandoned temporary directories after 24 hours. Odds calibration also runs off the main bot thread.
 
@@ -206,17 +207,16 @@ bunx tsc --noEmit
 bun test
 ```
 
-The normal test suite runs without a database, network or WhatsApp. For an additional real database integration check, start an isolated local replica set (e.g. MongoDB 7):
+The normal test suite runs without a database, network or WhatsApp. For an additional real database integration check, start an isolated local standalone instance (e.g. MongoDB 7):
 
 ```bash
 mkdir -p /tmp/stark-race-db
-mongod --dbpath /tmp/stark-race-db --replSet race-test --bind_ip localhost --port 27018
+mongod --dbpath /tmp/stark-race-db --bind_ip localhost --port 27018
 # In another terminal:
-mongosh --port 27018 --eval 'rs.initiate()'
-RACE_TEST_MONGODB_URI='mongodb://localhost:27018/?replicaSet=race-test' bun run race:integration
+RACE_TEST_MONGODB_URI='mongodb://localhost:27018' bun run race:integration
 ```
 
-The optional script creates a randomly named disposable database, checks simultaneous starts/bets, rollback, JID migration, settlement retries, group purge and notification fallback with fictitious users, then drops that database. It never uses the configured production database. Preview artifacts are ignored by Git.
+The optional script creates a randomly named disposable database, checks simultaneous starts/bets, interrupted writes, JID migration, settlement retries, group purge and notification fallback with fictitious users, then drops that database. It never uses the configured production database. Preview artifacts are ignored by Git.
 
 ## Architecture
 
@@ -386,7 +386,7 @@ Tests are colocated with the code they cover (e.g. `user.service.ts` next to `us
 - Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
-- Horse races (simulation, probability calibration, rendering snapshots, transaction rollback, concurrent players/groups and recovery)
+- Horse races (simulation, probability calibration, rendering snapshots, atomic effects, concurrent players/groups and interrupted-write recovery)
 - Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
 - Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/player`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/bj`
 - Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility

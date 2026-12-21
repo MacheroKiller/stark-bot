@@ -5,8 +5,9 @@ import type { RaceDelivery } from "../../schedulers/race.scheduler";
 import { RACE_CONFIG } from "./race.config";
 import { racePayout } from "./race.engine";
 import { RaceService } from "./race.service";
-import type { RaceStore, RaceTransaction } from "./race.store";
-import type { Race } from "./race.types";
+import type { RaceStore } from "./race.store";
+import type { WalletRaceEffect } from "../../../database/interfaces/race-effect.interface";
+import type { Race, RaceEffectKey, WalletEffectResult } from "./race.types";
 
 const A = "1001@g.us";
 const B = "1002@g.us";
@@ -20,8 +21,7 @@ interface Data {
   bank: number;
 }
 
-/** Transactional test double: snapshots roll back together on any failure.
- * Serializing callbacks models committed Mongo transactions and their retries. */
+/** Test double with single-document atomic writes and durable effect watermarks. */
 class MemoryStore implements RaceStore {
   data: Data = {
     races: new Map(),
@@ -29,9 +29,13 @@ class MemoryStore implements RaceStore {
     receipts: new Set(),
     bank: 0,
   };
-  eligible = new Set([A, B]);
+  enabled = new Set([A, B]);
   failBank = false;
-  private pending = Promise.resolve();
+  failAfterBank = false;
+  failFinalize = false;
+  private counters = new Map<string, number>();
+  private walletEffects = new Map<string, WalletRaceEffect>();
+  private bankEffects = new Map<string, number>();
   private key(group: string, user: string) {
     return `${group}:${user}`;
   }
@@ -41,59 +45,88 @@ class MemoryStore implements RaceStore {
   seed(group: string, user: string, amount: number) {
     this.data.wallets.set(this.key(group, user), amount);
   }
-  transaction<T>(work: (tx: RaceTransaction) => Promise<T>): Promise<T> {
-    const operation = this.pending.then(async () => {
-      const draft = structuredClone(this.data);
-      const lookup = (group: string, active: boolean) =>
-        [...draft.races.values()]
-          .reverse()
-          .find(
-            (race) => race.groupWhatsappId === group && race.active === active,
-          ) ?? null;
-      const tx: RaceTransaction = {
-        eligible: async (group) => this.eligible.has(group),
-        active: async (group) => lookup(group, true),
-        latest: async (group) => lookup(group, false),
-        get: async (id) => draft.races.get(id) ?? null,
-        insert: async (race) => {
-          if (lookup(race.groupWhatsappId, true))
-            throw new Error("duplicate active race");
-          draft.races.set(race._id, race);
-        },
-        save: async (race) => {
-          draft.races.set(race._id, race);
-        },
-        remember: async (group, message) => {
-          const key = `${group}:${message}`;
-          if (draft.receipts.has(key)) return false;
-          draft.receipts.add(key);
-          return true;
-        },
-        debit: async (group, user, amount) => {
-          const key = this.key(group, user);
-          const balance = draft.wallets.get(key) ?? 0;
-          if (balance < amount) return false;
-          draft.wallets.set(key, balance - amount);
-          return true;
-        },
-        credit: async (group, user, amount) => {
-          const key = this.key(group, user);
-          draft.wallets.set(key, (draft.wallets.get(key) ?? 0) + amount);
-        },
-        bank: async (amount) => {
-          if (this.failBank) throw new Error("bank unavailable");
-          draft.bank += amount;
-        },
-      };
-      const result = await work(tx);
-      this.data = structuredClone(draft);
-      return structuredClone(result);
-    });
-    this.pending = operation.then(
-      () => {},
-      () => {},
-    );
-    return operation;
+  async eligible(group: string) {
+    return this.enabled.has(group);
+  }
+  async get(id: string) {
+    return structuredClone(this.data.races.get(id) ?? null);
+  }
+  async insert(race: Race) {
+    if (
+      [...this.data.races.values()].some(
+        (r) => r.groupWhatsappId === race.groupWhatsappId && r.active,
+      )
+    )
+      return false;
+    this.data.races.set(race._id, structuredClone(race));
+    return true;
+  }
+  async save(previous: Race, next: Race) {
+    if (this.failFinalize && previous.pending && !next.pending)
+      throw new Error("race write interrupted");
+    if (this.data.races.get(previous._id)?.revision !== previous.revision)
+      return null;
+    const updated = { ...next, revision: (previous.revision ?? 0) + 1 };
+    this.data.races.set(previous._id, structuredClone(updated));
+    return structuredClone(updated);
+  }
+  async remember(group: string, message: string) {
+    const key = `${group}:${message}`;
+    if (this.data.receipts.has(key)) return false;
+    this.data.receipts.add(key);
+    return true;
+  }
+  async nextEffect(
+    race: Race,
+    requireEligible = false,
+  ): Promise<RaceEffectKey | null> {
+    const group = race.groupWhatsappId;
+    if (requireEligible && !this.enabled.has(group)) return null;
+    const sequence = (this.counters.get(group) ?? 0) + 1;
+    this.counters.set(group, sequence);
+    return { scope: group, sequence };
+  }
+  async walletId(group: string, user: string, create = true) {
+    const key = this.key(group, user);
+    if (!this.data.wallets.has(key) && create) this.data.wallets.set(key, 0);
+    return this.data.wallets.has(key) ? key : null;
+  }
+  async applyWallet(
+    walletId: string,
+    key: RaceEffectKey,
+    amount: number,
+  ): Promise<WalletEffectResult> {
+    const markerId = `${walletId}:${key.scope}`;
+    const marker = this.walletEffects.get(markerId);
+    if (!this.data.wallets.has(walletId)) return "missing";
+    if (marker && marker.sequence > key.sequence) return "superseded";
+    if (marker?.sequence === key.sequence)
+      return marker.accepted ? "applied" : "insufficient";
+    const balance = this.data.wallets.get(walletId)!;
+    const accepted = balance + amount >= 0;
+    if (accepted) this.data.wallets.set(walletId, balance + amount);
+    this.walletEffects.set(markerId, { sequence: key.sequence, accepted });
+    return accepted ? "applied" : "insufficient";
+  }
+  async applyBank(key: RaceEffectKey, amount: number) {
+    if (this.failBank) throw new Error("bank unavailable");
+    if ((this.bankEffects.get(key.scope) ?? 0) >= key.sequence) return;
+    this.data.bank += amount;
+    this.bankEffects.set(key.scope, key.sequence);
+    if (this.failAfterBank) throw new Error("lost bank acknowledgement");
+  }
+  async moveWallet(
+    group: string,
+    sourceWalletId: string,
+    _from: string,
+    to: string,
+    key: RaceEffectKey,
+  ) {
+    const amount = this.data.wallets.get(sourceWalletId);
+    if (amount === undefined) return;
+    const target = await this.walletId(group, to);
+    await this.applyWallet(target!, key, amount);
+    this.data.wallets.delete(sourceWalletId);
   }
   async active(group: string) {
     return structuredClone(
@@ -249,18 +282,63 @@ describe("multiplayer race lifecycle", () => {
     expect(store.balance(A, PLAYER)).toBe(500);
   });
 
-  test("failed bank update rolls back wallet, stake and duplicate receipt", async () => {
-    const { service, store } = setup();
+  test("failed bank update leaves a durable pending stake and resumes only once", async () => {
+    const { service, store, clock } = setup();
     await service.start(A, "start");
     store.failBank = true;
     await expect(service.bet(A, PLAYER, "bet", 1, 100)).rejects.toThrow(
       "bank unavailable",
     );
-    expect(store.balance(A, PLAYER)).toBe(500);
-    expect((await store.active(A))?.bets).toEqual([]);
-    store.failBank = false;
-    expect((await service.bet(A, PLAYER, "bet", 1, 100)).bet?.amount).toBe(100);
     expect(store.balance(A, PLAYER)).toBe(400);
+    expect((await store.active(A))?.bets).toEqual([]);
+    expect((await store.active(A))?.pending).toBeDefined();
+    store.failBank = false;
+    const active = (await store.active(A))!;
+    await new RaceService(store, clock).advance(active._id);
+    expect((await store.active(A))?.bets[0]?.amount).toBe(100);
+    expect((await service.bet(A, PLAYER, "bet", 1, 100)).message).toContain(
+      "procesado",
+    );
+    expect(store.balance(A, PLAYER)).toBe(400);
+    expect(store.data.bank).toBe(100);
+  });
+
+  test("a lost bank acknowledgement is recovered without repeating either balance change", async () => {
+    const { service, store, clock } = setup();
+    const race = (await service.start(A, "start")).race!;
+    store.failAfterBank = true;
+    await expect(service.bet(A, PLAYER, "bet", 1, 100)).rejects.toThrow(
+      "lost bank acknowledgement",
+    );
+    expect(store.balance(A, PLAYER)).toBe(400);
+    expect(store.data.bank).toBe(100);
+    store.failAfterBank = false;
+    await Promise.all([
+      service.advance(race._id),
+      new RaceService(store, clock).advance(race._id),
+    ]);
+    expect((await store.active(A))?.pending).toBeUndefined();
+    expect((await store.active(A))?.bets[0]?.amount).toBe(100);
+    expect(store.balance(A, PLAYER)).toBe(400);
+    expect(store.data.bank).toBe(100);
+  });
+
+  test("an insufficient-funds decision survives a crash even if the wallet changes afterwards", async () => {
+    const { service, store, clock } = setup();
+    const race = (await service.start(A, "start")).race!;
+    store.failFinalize = true;
+    await expect(
+      service.bet(A, PLAYER, "insufficient", 1, 800),
+    ).rejects.toThrow("race write interrupted");
+    expect(store.balance(A, PLAYER)).toBe(500);
+    // Another game credits the wallet while the rejected operation is pending.
+    store.seed(A, PLAYER, 1000);
+    store.failFinalize = false;
+    await new RaceService(store, clock).advance(race._id);
+    expect(store.balance(A, PLAYER)).toBe(1000);
+    expect((await store.active(A))?.bets).toEqual([]);
+    expect((await store.active(A))?.pending).toBeUndefined();
+    expect(store.data.bank).toBe(0);
   });
 
   test("deadline is enforced without a scheduler tick, abandoned races refund", async () => {
@@ -343,7 +421,11 @@ describe("multiplayer race lifecycle", () => {
     expect((await restarted.advance(race._id))?.state).toBe("SETTLING");
     store.failBank = true;
     await expect(restarted.advance(race._id)).rejects.toThrow();
-    expect(store.balance(A, PLAYER)).toBe(400);
+    const payout = racePayout(
+      100,
+      race.horses.find((horse) => horse.number === winner)!,
+    );
+    expect(store.balance(A, PLAYER)).toBe(400 + payout);
     store.failBank = false;
     await Promise.all([restarted.advance(race._id), service.advance(race._id)]);
     const done = await store.latest(A);
@@ -351,6 +433,41 @@ describe("multiplayer race lifecycle", () => {
     expect(done?.state).toBe("COMPLETED");
     expect(store.balance(A, PLAYER)).toBe(400 + done!.bets[0]!.payout!);
     expect(store.data.bank).toBe(100 - done!.bets[0]!.payout!);
+  });
+
+  test("a settlement interrupted between players credits each winner exactly once", async () => {
+    const { service, store, clock, advanceTime } = setup();
+    const race = (await service.start(A, "start")).race!;
+    const { simulateRace } = await import("./race.engine");
+    const winner = simulateRace(race.horses, race.seed).finish[0]!.number;
+    await service.bet(A, PLAYER, "first", winner, 100);
+    await service.bet(A, OTHER, "second", winner, 100);
+    advanceTime(RACE_CONFIG.bettingMs);
+    await service.advance(race._id);
+    await service.advance(race._id);
+    await service.advance(race._id);
+    const applyWallet = store.applyWallet.bind(store);
+    store.applyWallet = async (walletId, key, amount) => {
+      const result = await applyWallet(walletId, key, amount);
+      throw new Error(`wallet acknowledgement lost after ${result}`);
+    };
+    await expect(service.advance(race._id)).rejects.toThrow(
+      "wallet acknowledgement lost",
+    );
+    const payout = racePayout(
+      100,
+      race.horses.find((horse) => horse.number === winner)!,
+    );
+    expect(store.balance(A, PLAYER)).toBe(400 + payout);
+    expect(store.balance(A, OTHER)).toBe(400);
+    expect(store.data.bank).toBe(200);
+    store.applyWallet = applyWallet;
+    const restarted = new RaceService(store, clock);
+    await Promise.all([restarted.advance(race._id), service.advance(race._id)]);
+    expect(store.balance(A, PLAYER)).toBe(400 + payout);
+    expect(store.balance(A, OTHER)).toBe(400 + payout);
+    expect(store.data.bank).toBe(200 - 2 * payout);
+    expect((await store.latest(A))?.state).toBe("COMPLETED");
   });
 
   test("multimedia failure uses text; failed delivery retries without changing money", async () => {
@@ -390,17 +507,17 @@ describe("multiplayer race lifecycle", () => {
     const { service, store, advanceTime } = setup();
     await service.start(A, "start");
     await service.bet(A, PLAYER, "bet", 1, 100);
-    store.eligible.delete(A);
+    store.enabled.delete(A);
     await service.closeGroup(A);
     expect((await store.latest(A))?.state).toBe("CANCELLED");
     expect(store.balance(A, PLAYER)).toBe(500);
-    store.eligible.add(A);
+    store.enabled.add(A);
     advanceTime(RACE_CONFIG.cooldownMs);
     const race = (await service.start(A, "start2")).race!;
     advanceTime(RACE_CONFIG.bettingMs);
     await service.advance(race._id);
     await service.advance(race._id);
-    store.eligible.delete(A);
+    store.enabled.delete(A);
     await service.closeGroup(A);
     expect((await store.latest(A))?.state).toBe("COMPLETED");
   });

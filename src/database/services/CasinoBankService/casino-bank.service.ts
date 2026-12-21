@@ -1,5 +1,6 @@
 import { Service } from "../../../framework/container";
-import type { ClientSession } from "mongodb";
+import { RACE_WRITE } from "../../interfaces/race-effect.interface";
+import type { RaceEffectKey } from "../../../core/casino/race/race.types";
 import type {
   CasinoBank,
   CasinoGameId,
@@ -32,7 +33,7 @@ function assertPositiveAmount(amount: number, label = "amount"): void {
  */
 @Service()
 export class CasinoBankService {
-  async getOrCreate(session?: ClientSession): Promise<CasinoBank> {
+  async getOrCreate(): Promise<CasinoBank> {
     const now = new Date();
     let bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -48,7 +49,6 @@ export class CasinoBankService {
       {
         upsert: true,
         returnDocument: "after",
-        ...(session ? { session } : {}),
       },
     );
 
@@ -67,7 +67,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after", ...(session ? { session } : {}) },
+          { returnDocument: "after" },
         )) ?? bank;
     }
 
@@ -81,7 +81,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after", ...(session ? { session } : {}) },
+          { returnDocument: "after" },
         )) ?? bank;
     }
 
@@ -95,7 +95,7 @@ export class CasinoBankService {
               updatedAt: new Date(),
             },
           },
-          { returnDocument: "after", ...(session ? { session } : {}) },
+          { returnDocument: "after" },
         )) ?? bank;
     }
 
@@ -154,14 +154,35 @@ export class CasinoBankService {
     return bank;
   }
 
+  /** Single-document idempotent race ledger update. The group watermark survives bank resets. */
+  async applyRaceEffect(key: RaceEffectKey, amount: number): Promise<void> {
+    if (!Number.isSafeInteger(amount))
+      throw new Error("Invalid race bank effect");
+    await this.getOrCreate();
+    const path = `raceEffects.${key.scope}`;
+    await getCasinoBankCollection().updateOne(
+      {
+        _id: CASINO_BANK_ID,
+        $or: [
+          { [path]: { $exists: false } },
+          { [path]: { $lt: key.sequence } },
+        ],
+      },
+      {
+        $inc: { balance: amount, "games.race.net": amount },
+        $set: { [path]: key.sequence, updatedAt: new Date() },
+      },
+      RACE_WRITE,
+    );
+  }
+
   /** Player stake (or other intake) attributed to a game. */
   async creditFromGame(
     gameId: CasinoGameId,
     amount: number,
-    session?: ClientSession,
   ): Promise<CasinoBank> {
     assertPositiveAmount(amount);
-    await this.getOrCreate(session);
+    await this.getOrCreate();
 
     const bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -172,7 +193,7 @@ export class CasinoBankService {
         },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after", ...(session ? { session } : {}) },
+      { returnDocument: "after" },
     );
 
     if (!bank) {
@@ -189,10 +210,9 @@ export class CasinoBankService {
   async debitForGame(
     gameId: CasinoGameId,
     amount: number,
-    session?: ClientSession,
   ): Promise<CasinoBank> {
     assertPositiveAmount(amount);
-    await this.getOrCreate(session);
+    await this.getOrCreate();
 
     const bank = await getCasinoBankCollection().findOneAndUpdate(
       { _id: CASINO_BANK_ID },
@@ -203,7 +223,7 @@ export class CasinoBankService {
         },
         $set: { updatedAt: new Date() },
       },
-      { returnDocument: "after", ...(session ? { session } : {}) },
+      { returnDocument: "after" },
     );
 
     if (!bank) {
