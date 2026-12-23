@@ -14,6 +14,7 @@ import { CasinoBankService } from "../../database/services/CasinoBankService/cas
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
+import { participantJid } from "../../shared/utils/jid/identity-map";
 import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -177,8 +178,8 @@ export class CasinoCommand implements CommandHandler {
     try {
       const meta = await whatsappClient.getSocket().groupMetadata(groupJid);
       const participantIds = (meta.participants ?? [])
-        .map((p) => p.id)
-        .filter((id): id is string => Boolean(id));
+        .filter((p) => Boolean(p.id))
+        .map(participantJid);
 
       await this.walletService.setBalancesForUsers(
         groupJid,

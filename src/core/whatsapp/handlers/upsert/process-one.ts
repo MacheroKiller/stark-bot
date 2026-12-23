@@ -9,6 +9,7 @@ import { handleBlackjackButtonPress } from "../../../../commands/casino/bj.butto
 import { mimicMessage } from "../../../../shared/utils/text/mimic-message";
 import logger from "../../../../shared/utils/logger/logger";
 import { reactToMessage, sendMessageToGroup } from "../../send-message";
+import { identityResolver } from "../../identity";
 import { rememberMessage } from "../../message-cache";
 import { applyMessageGates } from "./gates";
 import { resolveMessageContext } from "./resolve-context";
@@ -103,7 +104,11 @@ export async function processIncomingMessage(
   }
 
   if (isCommand) {
-    await services.handleCommand.handle(trimmedText, context, waMsg);
+    const commandMsg = await identityResolver.withCanonicalMentions(
+      waMsg,
+      context.groupJid,
+    );
+    await services.handleCommand.handle(trimmedText, context, commandMsg);
     if (runsInOtherGroup) await reactToMessage(sender, waMsg.key, "✅");
   }
 }

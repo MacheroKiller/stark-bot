@@ -4,7 +4,7 @@ import { syncGroupAdmins, type AdminSyncDeps } from "./admin-sync";
 
 function group(
   id: string,
-  participants: { id: string; admin?: "admin" | "superadmin" | null }[],
+  participants: { id: string; phoneNumber?: string; admin?: "admin" | "superadmin" | null }[],
 ): GroupMetadata {
   return { id, subject: id, participants } as unknown as GroupMetadata;
 }
@@ -19,14 +19,18 @@ function makeDeps(
   const revokeAdminsExcept = mock(
     async (_groupJid: string, _adminIds: string[]): Promise<number> => 0,
   );
+  const mergeIdentities = mock(
+    async (_groupJid: string, _pairs: unknown[]): Promise<void> => {},
+  );
   const deps: AdminSyncDeps = {
     fetchGroups: async () => Object.fromEntries(groups.map((g) => [g.id, g])),
     isRegistered: async () => true,
     isAllowed: () => true,
     userService: { setAdminStatus, revokeAdminsExcept } as any,
+    mergeIdentities,
     ...overrides,
   };
-  return { deps, setAdminStatus, revokeAdminsExcept };
+  return { deps, setAdminStatus, revokeAdminsExcept, mergeIdentities };
 }
 
 describe("syncGroupAdmins", () => {
@@ -53,6 +57,23 @@ describe("syncGroupAdmins", () => {
       "a@s.whatsapp.net",
       "b@s.whatsapp.net",
     ]);
+  });
+
+  test("en grupos LID guarda admins por teléfono y une los datos del LID", async () => {
+    const lid = "555555555555555@lid";
+    const phone = "573000000005@s.whatsapp.net";
+    const { deps, setAdminStatus, revokeAdminsExcept, mergeIdentities } =
+      makeDeps([
+        group("g1@g.us", [{ id: lid, phoneNumber: phone, admin: "admin" }]),
+      ]);
+
+    await syncGroupAdmins(deps);
+
+    expect(mergeIdentities).toHaveBeenCalledWith("g1@g.us", [{ lid, phone }]);
+    expect(setAdminStatus).toHaveBeenCalledWith("g1@g.us", [
+      { whatsappId: phone, isAdmin: true },
+    ]);
+    expect(revokeAdminsExcept).toHaveBeenCalledWith("g1@g.us", [phone]);
   });
 
   test("omite grupos no registrados o no permitidos en el entorno", async () => {

@@ -1,6 +1,5 @@
 import type {
   InventoryItem,
-  RodEnchantments,
   User,
 } from "../../interfaces/user.interface";
 import {
@@ -371,6 +370,8 @@ export class UserService {
           update: {
             $setOnInsert: insertDefaults,
             $set: { isAdmin },
+            // Only current members get here.
+            $unset: { leftAt: "" as const },
           },
           upsert: true,
         },
@@ -433,17 +434,39 @@ export class UserService {
         groupWhatsappId,
         isAdmin: { $ne: true },
         totalMessagesSent: { $lt: maxMessages },
+        leftAt: { $exists: false },
       })
       .toArray();
   }
 
-  async deleteUsers(groupWhatsappId: string, whatsappIds: string[]) {
-    if (whatsappIds.length === 0) return { deletedCount: 0 };
+  /**
+   * Someone left the group: message count and admin flag start over, but the
+   * player (inventory, rod, XP, weapons…) is kept in case they come back.
+   */
+  async markUsersLeft(
+    groupWhatsappId: string,
+    whatsappIds: string[],
+    now: Date = new Date(),
+  ): Promise<void> {
+    if (whatsappIds.length === 0) return;
 
-    return getUserCollection().deleteMany({
-      groupWhatsappId,
-      whatsappId: { $in: whatsappIds },
-    });
+    await getUserCollection().updateMany(
+      { groupWhatsappId, whatsappId: { $in: whatsappIds } },
+      { $set: { leftAt: now, totalMessagesSent: 0, isAdmin: false } },
+    );
+  }
+
+  /** Undoes the "left" mark when someone re-joins the group. */
+  async markUsersReturned(
+    groupWhatsappId: string,
+    whatsappIds: string[],
+  ): Promise<void> {
+    if (whatsappIds.length === 0) return;
+
+    await getUserCollection().updateMany(
+      { groupWhatsappId, whatsappId: { $in: whatsappIds } },
+      { $unset: { leftAt: "" } },
+    );
   }
 
   async setTotalMessagesSent(
@@ -722,34 +745,37 @@ export class UserService {
     );
   }
 
-  async setRodEnchantments(
+  /**
+   * Consumes a book and its XP and sets that rod enchant to the book's level.
+   * @returns Updated user, or `null` if nothing was applied (nothing spent).
+   */
+  async applyEnchantBook(
     groupWhatsappId: string,
     whatsappId: string,
-    enchants: RodEnchantments,
-  ): Promise<User> {
-    return userFishing.setRodEnchantments(
+    book: Parameters<typeof userFishing.applyEnchantBook>[3],
+  ): Promise<User | null> {
+    return userFishing.applyEnchantBook(
       (group, user) => this.findOrCreatePlayer(group, user),
       groupWhatsappId,
       whatsappId,
-      enchants,
+      book,
     );
   }
 
   /**
-   * Raises Luck of the Sea or Lure by one level (max 3).
-   * @returns Updated user, or `null` if already at max.
+   * Turns several copies of a book into one better book, paying XP.
+   * @returns Updated user, or `null` if nothing was combined (nothing spent).
    */
-  async upgradeRodEnchant(
+  async combineEnchantBooks(
     groupWhatsappId: string,
     whatsappId: string,
-    kind: "luck" | "lure",
+    recipe: Parameters<typeof userFishing.combineEnchantBooks>[3],
   ): Promise<User | null> {
-    return userFishing.upgradeRodEnchant(
+    return userFishing.combineEnchantBooks(
       (group, user) => this.findOrCreatePlayer(group, user),
-      (group, user, enchants) => this.setRodEnchantments(group, user, enchants),
       groupWhatsappId,
       whatsappId,
-      kind,
+      recipe,
     );
   }
 

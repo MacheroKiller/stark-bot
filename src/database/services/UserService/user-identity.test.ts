@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 const userFindOne = mock();
 const userUpdateOne = mock();
 const userDeleteOne = mock();
+const userDistinct = mock();
+const walletDistinct = mock();
 const walletFindOne = mock();
 const walletUpdateOne = mock();
 const walletDeleteOne = mock();
@@ -14,6 +16,7 @@ mock.module("../../models/user.model", () => ({
     findOne: userFindOne,
     updateOne: userUpdateOne,
     deleteOne: userDeleteOne,
+    distinct: userDistinct,
   }),
 }));
 
@@ -22,6 +25,7 @@ mock.module("../../models/wallet.model", () => ({
     findOne: walletFindOne,
     updateOne: walletUpdateOne,
     deleteOne: walletDeleteOne,
+    distinct: walletDistinct,
   }),
 }));
 
@@ -32,7 +36,7 @@ mock.module("../../models/group.model", () => ({
   }),
 }));
 
-const { rekeyWhatsappIdentity } = await import("./user-identity");
+const { mergeGroupIdentities, rekeyWhatsappIdentity } = await import("./user-identity");
 
 const GROUP = "120363000000000001@g.us";
 const LID = "111111111111111@lid";
@@ -50,6 +54,57 @@ describe("rekeyWhatsappIdentity", () => {
     groupUpdateOne.mockReset();
     groupFindOne.mockResolvedValue(null);
     walletFindOne.mockResolvedValue(null);
+  });
+
+  test("overlapping merges add the old wallet only once", async () => {
+    const claimed = new Date("2026-01-02T12:00:00Z");
+    const wallets = new Map<string, any>([
+      [LID, { _id: LID, balance: 400, lastPaydayAt: claimed }],
+      [PN, { _id: PN, balance: 100 }],
+    ]);
+    userFindOne.mockResolvedValue(null);
+    walletFindOne.mockImplementation(async (f: any) => {
+      await Bun.sleep(1);
+      return wallets.get(f.whatsappId) ?? null;
+    });
+    walletUpdateOne.mockImplementation(async (f: any, u: any) => {
+      const wallet = wallets.get(f._id);
+      wallet.balance += u.$inc.balance;
+      wallet.lastPaydayAt = u.$max.lastPaydayAt;
+    });
+    walletDeleteOne.mockImplementation(async (f: any) => {
+      wallets.delete(f._id);
+    });
+
+    await Promise.all([
+      rekeyWhatsappIdentity(GROUP, LID, PN),
+      rekeyWhatsappIdentity(GROUP, LID, PN),
+    ]);
+
+    expect(wallets.has(LID)).toBe(false);
+    expect(wallets.get(PN)).toEqual({
+      _id: PN,
+      balance: 500,
+      lastPaydayAt: claimed,
+    });
+  });
+
+  test("mergeGroupIdentities only touches members with LID data", async () => {
+    userDistinct.mockResolvedValue([]);
+    walletDistinct.mockResolvedValue([LID]);
+    userFindOne.mockResolvedValue(null);
+    walletFindOne.mockResolvedValueOnce({ _id: "w", balance: 50 });
+
+    await mergeGroupIdentities(GROUP, [
+      { lid: LID, phone: PN },
+      { lid: "999999999999999@lid", phone: "573000000009@s.whatsapp.net" },
+    ]);
+
+    expect(userFindOne).toHaveBeenCalledTimes(1);
+    expect(walletUpdateOne).toHaveBeenCalledWith(
+      { _id: "w" },
+      { $set: { whatsappId: PN } },
+    );
   });
 
   test("renames user doc when only the LID exists", async () => {

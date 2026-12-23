@@ -3,6 +3,7 @@ import { formatUserInfo, resolveIdTarget } from "../../core/users/user-info";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
+import { canonicalUserJid } from "../../shared/utils/jid/identity-map";
 import logger from "../../shared/utils/logger/logger";
 import { isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
@@ -56,7 +57,7 @@ export class IdCommand implements CommandHandler {
       return;
     }
 
-    const targetJid = resolveIdTarget(msgObj, userSender);
+    const targetJid = canonicalUserJid(resolveIdTarget(msgObj, userSender));
     const group = await this.deps.groupService.findByWhatsappId(groupJid);
     const user = await this.deps.userService.findUser(groupJid, targetJid);
     const positions = user

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { clearIdentityMap, learnIdentity } from "../jid/identity-map";
 import { getOwnerJids, isOwner } from "./owner";
 
 const ORIGINAL_ENV = process.env.OWNER_WHATSAPP_IDS;
@@ -53,6 +54,16 @@ describe("isOwner", () => {
 
   test("true si el JID está en la lista", () => {
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
+  });
+
+  test("reconoce al owner por LID o por teléfono", () => {
+    learnIdentity("111111111111111@lid", "573001111111@s.whatsapp.net");
+    expect(isOwner("111111111111111@lid")).toBe(true);
+
+    process.env.OWNER_WHATSAPP_IDS = "111111111111111@lid";
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
+    expect(isOwner("573002222222@s.whatsapp.net")).toBe(false);
+    clearIdentityMap();
   });
 
   test("false si el JID no está en la lista", () => {

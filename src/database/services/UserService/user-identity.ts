@@ -42,6 +42,54 @@ export async function rekeyWhatsappIdentity(
   const to = normalizeUserJid(toJid);
   if (!from || !to || from === to) return;
 
+  // One at a time per person: two overlapping merges would both read the old
+  // wallet/inventory and add it twice.
+  const key = `${groupWhatsappId}|${to}`;
+  const previous = inFlight.get(key) ?? Promise.resolve();
+  const run = previous
+    .catch(() => {})
+    .then(() => rekeyLocked(groupWhatsappId, from, to));
+  inFlight.set(key, run);
+  try {
+    await run;
+  } finally {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  }
+}
+
+const inFlight = new Map<string, Promise<void>>();
+
+/** Rekeys every member that still has something stored under their LID. */
+export async function mergeGroupIdentities(
+  groupWhatsappId: string,
+  pairs: readonly { lid: string; phone: string }[],
+): Promise<void> {
+  if (pairs.length === 0) return;
+  const filter = {
+    groupWhatsappId,
+    whatsappId: { $in: pairs.map((p) => p.lid) },
+  };
+  const [users, wallets, group] = await Promise.all([
+    getUserCollection().distinct("whatsappId", filter),
+    getWalletCollection().distinct("whatsappId", filter),
+    getGroupCollection().findOne({ whatsappId: groupWhatsappId }),
+  ]);
+  const stored = new Set([
+    ...users,
+    ...wallets,
+    ...(group?.mutedJids ?? []),
+    ...(group?.mimickedJids ?? []),
+  ]);
+  for (const { lid, phone } of pairs) {
+    if (stored.has(lid)) await rekeyWhatsappIdentity(groupWhatsappId, lid, phone);
+  }
+}
+
+async function rekeyLocked(
+  groupWhatsappId: string,
+  from: string,
+  to: string,
+): Promise<void> {
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
   if (!fromUser) {
@@ -155,9 +203,11 @@ async function rekeyWallet(
   await wallets.updateOne(
     { _id: toWallet._id },
     {
-      $set: {
-        balance: (toWallet.balance ?? 0) + (fromWallet.balance ?? 0),
-      },
+      $inc: { balance: fromWallet.balance ?? 0 },
+      // Keep the latest claim so a merge never allows a second payday.
+      ...(fromWallet.lastPaydayAt
+        ? { $max: { lastPaydayAt: fromWallet.lastPaydayAt } }
+        : {}),
     },
   );
   await wallets.deleteOne({ _id: fromWallet._id });

@@ -3,19 +3,15 @@ import type {
   ContextMessageDTO,
   HandleCommand,
 } from "../../../../commands/handle-command";
-import { rekeyWhatsappIdentity } from "../../../../database/services/UserService/user-identity";
 import type { UserService } from "../../../../database/services/UserService/user.service";
 import {
   extractChatJid,
   isGroupJid,
-  isLidJid,
-  isPhoneJid,
   messageSenderAlt,
-  normalizeUserJid,
-  preferStableUserJid,
 } from "../../../../shared/utils/jid/jid";
-import logger from "../../../../shared/utils/logger/logger";
+import { learnIdentity } from "../../../../shared/utils/jid/identity-map";
 import { pressedCommandFromMessage } from "../../buttons";
+import { identityResolver } from "../../identity";
 
 export type ResolvedMessage = {
   msg: WAMessage;
@@ -79,54 +75,24 @@ export async function resolveMessageContext(
 
 /**
  * Prefer phone JIDs for persistence. When Baileys flips LID ↔ PN after a
- * reconnect, rekey Mongo docs so fishing inventory / wallets are not "lost".
+ * reconnect, data stored under the other id is moved so fishing inventory /
+ * wallets are not "lost".
  */
 async function stabilizeSenderIdentity(
   msg: WAMessage,
   context: ContextMessageDTO,
 ): Promise<void> {
-  const primaryRaw =
+  const primary =
     msg.key?.participant ||
     (!isGroupJid(msg.key?.remoteJid ?? "") ? msg.key?.remoteJid : undefined);
-  if (!primaryRaw) return;
+  if (!primary) return;
 
-  const primary = normalizeUserJid(primaryRaw);
-  const altRaw = messageSenderAlt(msg);
-  const alt = altRaw ? normalizeUserJid(altRaw) : undefined;
+  const alt = messageSenderAlt(msg);
+  learnIdentity(primary, alt);
 
-  let preferred = preferStableUserJid(primary, alt);
-
-  if (isLidJid(preferred)) {
-    const mapped = await tryMapLidToPhone(preferred);
-    if (mapped) preferred = mapped;
-  }
-
-  const aliases = [primary, alt].filter(
-    (j): j is string => Boolean(j) && j !== preferred,
+  context.senderJid = await identityResolver.resolveInGroup(
+    primary,
+    context.groupJid,
   );
-
-  for (const alias of aliases) {
-    try {
-      await rekeyWhatsappIdentity(context.groupJid, alias, preferred);
-    } catch (error) {
-      logger.warn("[identity] Failed to rekey sender", {
-        groupJid: context.groupJid,
-        error,
-      });
-    }
-  }
-
-  context.senderJid = preferred;
-}
-
-async function tryMapLidToPhone(lid: string): Promise<string | undefined> {
-  try {
-    const { whatsappClient } = await import("../../client");
-    const sock = whatsappClient.getSocket();
-    const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(lid);
-    if (pn && isPhoneJid(pn)) return normalizeUserJid(pn);
-  } catch {
-    // Socket not ready — keep LID.
-  }
-  return undefined;
+  if (alt) await identityResolver.resolveInGroup(alt, context.groupJid);
 }

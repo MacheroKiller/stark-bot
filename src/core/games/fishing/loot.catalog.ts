@@ -52,6 +52,28 @@ const TREASURE_ITEMS: readonly FishingLootItem[] = [
   { id: "saddle", name: "Silla de montar", category: "treasure", weight: 1, sellPrice: 7_000 },
 ];
 
+/**
+ * Later additions. Players type these catalog numbers in `/trade`, so new
+ * items always go at the end of FISHING_LOOT.
+ */
+const EXTRA_FISH_ITEMS: readonly FishingLootItem[] = [
+  { id: "sardine", name: "Sardina", category: "fish", weight: 34, sellPrice: 25 },
+  { id: "trout", name: "Trucha", category: "fish", weight: 20, sellPrice: 50 },
+  { id: "carp", name: "Carpa", category: "fish", weight: 16, sellPrice: 45 },
+  { id: "catfish", name: "Bagre", category: "fish", weight: 12, sellPrice: 70 },
+  { id: "tuna", name: "Atún", category: "fish", weight: 6, sellPrice: 130 },
+  { id: "eel", name: "Anguila", category: "fish", weight: 5, sellPrice: 120 },
+  { id: "swordfish", name: "Pez espada", category: "fish", weight: 2, sellPrice: 300 },
+  { id: "shark", name: "Tiburón", category: "fish", weight: 1, sellPrice: 600 },
+  { id: "golden-koi", name: "Koi dorado", category: "fish", weight: 0.3, sellPrice: 1_500 },
+];
+
+/** Weight 0: never fished, only made with `/anvil combine`. */
+const CRAFTED_ITEMS: readonly FishingLootItem[] = [
+  { id: "book-luck-3", name: "Libro · Luck of the Sea III", category: "treasure", weight: 0, sellPrice: 5_000 },
+  { id: "book-lure-3", name: "Libro · Lure III", category: "treasure", weight: 0, sellPrice: 4_000 },
+];
+
 /** Loot ids that are stored as enchant books instead of sellable fish stacks. */
 export function isEnchantBookLootId(id: string): boolean {
   return id.startsWith("book-luck-") || id.startsWith("book-lure-");
@@ -61,6 +83,8 @@ export const FISHING_LOOT: readonly FishingLootItem[] = [
   ...FISH_ITEMS,
   ...JUNK_ITEMS,
   ...TREASURE_ITEMS,
+  ...EXTRA_FISH_ITEMS,
+  ...CRAFTED_ITEMS,
 ];
 
 export function getLootById(id: string): FishingLootItem | undefined {
@@ -73,10 +97,13 @@ export function getLootByIndex(index: number): FishingLootItem | undefined {
   return FISHING_LOOT[index - 1];
 }
 
+/** Items of a category that can be fished. */
 export function lootInCategory(
   category: FishingLootCategory,
 ): readonly FishingLootItem[] {
-  return FISHING_LOOT.filter((item) => item.category === category);
+  return FISHING_LOOT.filter(
+    (item) => item.category === category && item.weight > 0,
+  );
 }
 
 export function formatLootSellPrice(price: number): string {
