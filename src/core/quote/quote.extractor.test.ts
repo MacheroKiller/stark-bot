@@ -318,6 +318,136 @@ describe("extractQuotedMessage", () => {
     expect(on.ok && on.message.quotedMessage?.text).toBe("pregunta");
   });
 
+  test("reply option: the sticker it replied to is shown (inner quote or cache)", async () => {
+    const sticker = { directPath: "/v/x", mimetype: "image/webp" };
+    const downloadImage = mock(async (_stub: unknown) => Buffer.from("webp"));
+    const inner = await extractQuotedMessage(
+      reply({
+        extendedTextMessage: {
+          text: "jajaja",
+          contextInfo: {
+            stanzaId: "S1",
+            participant: REQUESTER,
+            quotedMessage: { stickerMessage: sticker },
+          },
+        },
+      }),
+      deps({ downloadImage }),
+      { ...OPTS, includeReply: true },
+    );
+    const cached = await extractQuotedMessage(
+      reply({ conversation: "jajaja" }),
+      deps({
+        downloadImage,
+        lookupMessage: () => ({
+          replyTo: {
+            id: "S1",
+            participant: REQUESTER,
+            preview: "",
+            isImage: false,
+            sticker,
+          },
+        }),
+      }),
+      { ...OPTS, includeReply: true },
+    );
+
+    for (const r of [inner, cached]) {
+      expect(r.ok && r.message.quotedMessage).toMatchObject({
+        type: "sticker",
+        author: { displayName: "Requester" },
+        attachment: { type: "sticker", data: Buffer.from("webp") },
+      });
+    }
+    expect(downloadImage.mock.calls[1]![0]).toMatchObject({
+      key: { id: "S1", participant: REQUESTER },
+      message: { stickerMessage: sticker },
+    });
+  });
+
+  test("reply option: the photo it replied to is downloaded, else its thumbnail", async () => {
+    const image = { directPath: "/v/p" };
+    const cached = await extractQuotedMessage(
+      reply({ conversation: "Xd" }),
+      deps({
+        downloadImage: async () => Buffer.from("jpeg"),
+        lookupMessage: () => ({
+          replyTo: { id: "P1", preview: "", isImage: true, image },
+        }),
+      }),
+      { ...OPTS, includeReply: true },
+    );
+    expect(cached.ok && cached.message.quotedMessage).toMatchObject({
+      type: "image",
+      attachment: { type: "image", data: Buffer.from("jpeg") },
+    });
+
+    const expired = await extractQuotedMessage(
+      reply({
+        extendedTextMessage: {
+          text: "Xd",
+          contextInfo: {
+            quotedMessage: {
+              imageMessage: { jpegThumbnail: Buffer.from("thumb") },
+            },
+          },
+        },
+      }),
+      deps(),
+      { ...OPTS, includeReply: true },
+    );
+    expect(expired.ok && expired.message.quotedMessage?.attachment).toEqual({
+      type: "image",
+      data: Buffer.from("thumb"),
+    });
+  });
+
+  test("a sticker that can't be downloaded still shows its reply block", async () => {
+    const r = await extractQuotedMessage(
+      reply({ conversation: "jajaja" }),
+      deps({
+        lookupMessage: () => ({
+          replyTo: { preview: "", isImage: false, sticker: {} },
+        }),
+      }),
+      { ...OPTS, includeReply: true },
+    );
+    expect(r.ok && r.message.quotedMessage?.type).toBe("sticker");
+    expect(r.ok && r.message.quotedMessage?.attachment).toBeUndefined();
+  });
+
+  test("quoting a sticker keeps the message it replied to", async () => {
+    const r = await extractQuotedMessage(
+      reply({
+        stickerMessage: {
+          contextInfo: {
+            participant: REQUESTER,
+            quotedMessage: { conversation: "¿vienen?" },
+          },
+        },
+      }),
+      deps({ downloadImage: async () => Buffer.from("webp") }),
+      { ...OPTS, includeReply: true },
+    );
+    expect(r.ok && r.message).toMatchObject({
+      type: "sticker",
+      text: "",
+      attachment: { type: "sticker" },
+      quotedMessage: { text: "¿vienen?" },
+    });
+  });
+
+  test("vector stickers are not downloaded", async () => {
+    const downloadImage = mock(async () => Buffer.from("x"));
+    const r = await extractQuotedMessage(
+      reply({ stickerMessage: { isLottie: true } }),
+      deps({ downloadImage }),
+      OPTS,
+    );
+    expect(r).toEqual({ ok: false, reason: "empty" });
+    expect(downloadImage).not.toHaveBeenCalled();
+  });
+
   test("reply option without data renders the main message only", async () => {
     const r = await extractQuotedMessage(
       reply({ conversation: "solo" }),

@@ -1,3 +1,4 @@
+import { aliasOfJid } from "../../shared/utils/jid/identity-map";
 import {
   isLidJid,
   isPhoneJid,
@@ -17,7 +18,7 @@ export interface UserIdentities {
 }
 
 /**
- * Mentions arrive as LIDs, but users (and their mute/mimic entries) are
+ * Mentions may arrive as LIDs, but users (and their mute/mimic entries) are
  * rekeyed to the phone JID once they write. Resolve both forms.
  */
 export async function resolveUserIdentities(
@@ -25,9 +26,14 @@ export async function resolveUserIdentities(
   pnForLid: PnForLid,
 ): Promise<UserIdentities> {
   const target = normalizeUserJid(jid);
-  if (!isLidJid(target)) return { jid: target, all: [target] };
+  const alias = aliasOfJid(target);
+  if (!isLidJid(target)) {
+    return alias
+      ? { jid: target, lid: alias, all: [target, alias] }
+      : { jid: target, all: [target] };
+  }
 
-  const pn = await pnForLid(target).catch(() => undefined);
+  const pn = alias ?? (await pnForLid(target).catch(() => undefined));
   const phone = pn ? normalizeUserJid(pn) : undefined;
   return phone && isPhoneJid(phone)
     ? { jid: phone, lid: target, all: [phone, target] }

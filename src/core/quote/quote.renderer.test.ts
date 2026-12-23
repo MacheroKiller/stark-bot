@@ -222,6 +222,41 @@ describe("renderQuotePng", () => {
     expect((await info(png)).height).toBeGreaterThan(100);
   });
 
+  test("the sticker replied to is drawn inside the reply block", async () => {
+    const red = await sharp({
+      create: { width: 64, height: 64, channels: 4, background: "#ff0000" },
+    })
+      .webp({ lossless: true })
+      .toBuffer();
+    const message: QuoteMessage = {
+      id: "1",
+      author: { id: "a", displayName: "Ana" },
+      text: "jajaja",
+      type: "text",
+      quotedMessage: {
+        id: "2",
+        author: { id: "b", displayName: "Beto" },
+        text: "",
+        type: "sticker",
+        attachment: { type: "sticker", data: red },
+      },
+    };
+    const png = await renderQuotePng(message, {
+      theme: "dark",
+      includeReply: true,
+    });
+    const { data, info } = await sharp(png)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let redPixels = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      if (data[i]! > 250 && data[i + 1]! < 5 && data[i + 2]! < 5) redPixels++;
+    }
+    const side = 96 * QUOTE_CONFIG.renderScale;
+    expect(redPixels).toBeGreaterThan(side * side * 0.95);
+  });
+
   test("emojis, unicode and formatting render without throwing", async () => {
     const png = await renderQuotePng(
       message({

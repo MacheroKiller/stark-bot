@@ -1,5 +1,6 @@
 import { delay } from "baileys";
 import { whatsappClient } from "../../core/whatsapp/client";
+import { toParticipantIds } from "../../core/whatsapp/identity";
 import { groupCommandButton } from "../../core/whatsapp/buttons";
 import { sendButtons } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
@@ -182,9 +183,10 @@ export class PurgeCommand implements CommandHandler {
     jids: string[],
   ): Promise<{ ok: string[]; errors: string[] }> {
     try {
+      const ids = await toParticipantIds(groupJid, jids);
       const results = await whatsappClient
         .getSocket()
-        .groupParticipantsUpdate(groupJid, jids, "remove");
+        .groupParticipantsUpdate(groupJid, ids, "remove");
 
       const ok = results
         .filter(

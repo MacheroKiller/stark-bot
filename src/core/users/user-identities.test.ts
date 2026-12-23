@@ -1,10 +1,22 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  clearIdentityMap,
+  learnIdentity,
+} from "../../shared/utils/jid/identity-map";
 import { resolveUserIdentities } from "./user-identities";
 
 const LID = "200000000003@lid";
 const PHONE = "100000000003@s.whatsapp.net";
 
 describe("resolveUserIdentities", () => {
+  afterEach(clearIdentityMap);
+
+  test("un número con LID ya visto devuelve ambos", async () => {
+    learnIdentity(LID, PHONE);
+    const ids = await resolveUserIdentities(PHONE, async () => undefined);
+    expect(ids).toEqual({ jid: PHONE, lid: LID, all: [PHONE, LID] });
+  });
+
   test("LID con número conocido: número primero y ambos en all", async () => {
     const ids = await resolveUserIdentities(LID, async () => PHONE);
     expect(ids).toEqual({ jid: PHONE, lid: LID, all: [PHONE, LID] });

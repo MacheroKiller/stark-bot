@@ -18,7 +18,7 @@ export interface FishingLootItem {
   sellPrice: number;
 }
 
-/** Fish category (MC-like weights out of 100; the megalodon is 1 %). */
+/** Original fish (MC-like relative weights). */
 const FISH_ITEMS: readonly FishingLootItem[] = [
   {
     id: "raw-cod",
@@ -48,14 +48,58 @@ const FISH_ITEMS: readonly FishingLootItem[] = [
     weight: 2,
     sellPrice: 240,
   },
+];
+
+/**
+ * Later additions. Players type these catalog numbers in `/trade`, so new
+ * items always go at the end of FISHING_LOOT.
+ */
+const EXTRA_FISH_ITEMS: readonly FishingLootItem[] = [
   {
-    id: MEGALODON_ID,
-    name: "MEGALODÓN",
+    id: "sardine",
+    name: "Sardina",
     category: "fish",
-    weight: 1,
-    sellPrice: 5_000,
+    weight: 34,
+    sellPrice: 38,
+  },
+  { id: "trout", name: "Trucha", category: "fish", weight: 20, sellPrice: 75 },
+  { id: "carp", name: "Carpa", category: "fish", weight: 16, sellPrice: 68 },
+  {
+    id: "catfish",
+    name: "Bagre",
+    category: "fish",
+    weight: 12,
+    sellPrice: 105,
+  },
+  { id: "tuna", name: "Atún", category: "fish", weight: 6, sellPrice: 195 },
+  { id: "eel", name: "Anguila", category: "fish", weight: 5, sellPrice: 180 },
+  {
+    id: "swordfish",
+    name: "Pez espada",
+    category: "fish",
+    weight: 2,
+    sellPrice: 450,
+  },
+  { id: "shark", name: "Tiburón", category: "fish", weight: 1, sellPrice: 900 },
+  {
+    id: "golden-koi",
+    name: "Koi dorado",
+    category: "fish",
+    weight: 0.3,
+    sellPrice: 2_250,
   },
 ];
+
+/** Always 1 % of the fish, however many species there are. */
+const MEGALODON: FishingLootItem = {
+  id: MEGALODON_ID,
+  name: "MEGALODÓN",
+  category: "fish",
+  weight:
+    [...FISH_ITEMS, ...EXTRA_FISH_ITEMS].reduce((sum, i) => sum + i.weight, 0) /
+    99,
+  sellPrice: 5_000,
+};
 
 /** Junk category (approx MC weights). */
 const JUNK_ITEMS: readonly FishingLootItem[] = [
@@ -203,8 +247,10 @@ export function isEnchantBookLootId(id: string): boolean {
 
 export const FISHING_LOOT: readonly FishingLootItem[] = [
   ...FISH_ITEMS,
+  MEGALODON,
   ...JUNK_ITEMS,
   ...TREASURE_ITEMS,
+  ...EXTRA_FISH_ITEMS,
 ];
 
 export function getLootById(id: string): FishingLootItem | undefined {

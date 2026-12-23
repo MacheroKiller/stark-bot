@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { getLootById } from "./loot.catalog";
 import { FISHING_RODS, getRodById } from "./rods.catalog";
 import {
   categoryWeights,
@@ -82,7 +83,7 @@ describe("megalodón según la caña", () => {
     const wood = lootWeights("fish", getRodById("rod-wood")!);
     expect(wood.find((item) => item.id === "raw-cod")?.weight).toBe(59);
     expect(wood.find((item) => item.id === "megalodon")?.weight).toBeCloseTo(
-      0.55,
+      getLootById("megalodon")!.weight * 0.55,
     );
   });
 });

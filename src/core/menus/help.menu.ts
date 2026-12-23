@@ -335,8 +335,13 @@ const SECTIONS: HelpSection[] = [
           },
           {
             source: "/anvil",
-            command: "/anvil luck|lure",
-            description: "aplicar libro a la caña (yunque + libro)",
+            command: "/anvil luck|lure <1-3>",
+            description: "aplicar ese libro a la caña (yunque + libro + XP)",
+          },
+          {
+            source: "/anvil",
+            command: "/anvil combine luck|lure <1-2>",
+            description: "unir 2 libros iguales en uno mejor",
           },
           {
             source: "/fish",
@@ -365,13 +370,18 @@ const SECTIONS: HelpSection[] = [
           },
           {
             source: "/trade",
+            command: "/trade @user",
+            description: "elegir con botones qué ofrecer",
+          },
+          {
+            source: "/trade",
             command: "/trade @user <n> <qty>",
-            description: "ofrecer un stack",
+            description: "ofrecer o regalar un ítem",
           },
           {
             source: "/trade",
             command: "/trade accept",
-            description: "intercambiar si ambos ofrecieron",
+            description: "recibir lo que te ofrecieron",
           },
           {
             source: "/trade",

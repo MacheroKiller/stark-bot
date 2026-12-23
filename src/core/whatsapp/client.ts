@@ -7,6 +7,8 @@ import makeWASocket, {
   useMultiFileAuthState,
   type WASocket,
 } from "baileys";
+import { applicationContainer } from "../../application.container";
+import { RaceIdentityService } from "../../database/services/RaceService/race.identity";
 import logger from "../../shared/utils/logger/logger";
 import * as path from "path";
 import { mkdir } from "fs/promises";
@@ -137,7 +139,12 @@ export class WhatsAppClient {
         .catch((error) =>
           logger.error("Error sincronizando nombres de grupos", { error }),
         );
-      syncGroupAdmins(defaultAdminSyncDeps(fetchGroups))
+      const raceIdentity = applicationContainer.resolve(RaceIdentityService);
+      syncGroupAdmins(
+        defaultAdminSyncDeps(fetchGroups, (group, from, to) =>
+          raceIdentity.rekeyWallet(group, from, to),
+        ),
+      )
         .then(({ synced, failed }) =>
           logger.info(
             `Admins sincronizados al conectar: ${synced} grupos (${failed} con error)`,

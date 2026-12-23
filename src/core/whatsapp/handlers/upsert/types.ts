@@ -1,4 +1,4 @@
-import type { SenderIdentityDeps } from "./resolve-context";
+import type { IdentityResolver } from "../../identity";
 import type { HandleCommand } from "../../../../commands/handle-command";
 import type { GroupService } from "../../../../database/services/GroupService/group.service";
 import type { GroupSummaryConfigService } from "../../../../database/services/GroupSummaryConfigService/groupSummaryConfig.service";
@@ -11,5 +11,5 @@ export type UpsertServices = {
   userService: UserService;
   groupSummaryConfigService: GroupSummaryConfigService;
   messageHistoryService: MessageHistoryService;
-  identity: SenderIdentityDeps;
+  identity: IdentityResolver;
 };

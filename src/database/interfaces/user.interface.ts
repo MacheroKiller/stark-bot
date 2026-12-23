@@ -49,6 +49,8 @@ export interface User {
   whatsappId: string;
   isAdmin: boolean;
   totalMessagesSent: number;
+  /** Set while the player is out of the group; their items are kept. */
+  leftAt?: Date;
   /** Current hit points. Defaults to {@link DEFAULT_PLAYER_HP}. */
   hp: number;
   /** When a knockout regen finishes (start of the next America/Bogota day). */

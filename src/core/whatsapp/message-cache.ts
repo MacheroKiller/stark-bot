@@ -21,6 +21,9 @@ export interface RecentMessageMeta {
     participant?: string;
     preview: string;
     isImage: boolean;
+    /** Where to download it, when it was a sticker or photo (no image data). */
+    sticker?: proto.Message.IStickerMessage;
+    image?: proto.Message.IImageMessage;
   };
 }
 
@@ -113,6 +116,41 @@ function previewOf(message: proto.IMessage | null | undefined): {
   };
 }
 
+/** Only the download reference: thumbnails and context are dropped. */
+function stickerRef(
+  message: proto.IMessage | null | undefined,
+): proto.Message.IStickerMessage | undefined {
+  const s = message?.stickerMessage;
+  if (!s) return undefined;
+  return {
+    url: s.url,
+    directPath: s.directPath,
+    mediaKey: s.mediaKey,
+    mimetype: s.mimetype,
+    fileLength: s.fileLength,
+    fileSha256: s.fileSha256,
+    fileEncSha256: s.fileEncSha256,
+    isLottie: s.isLottie,
+  };
+}
+
+/** Same for a photo; view-once ones are never kept. */
+function imageRef(
+  message: proto.IMessage | null | undefined,
+): proto.Message.IImageMessage | undefined {
+  const i = message?.imageMessage;
+  if (!i || i.viewOnce) return undefined;
+  return {
+    url: i.url,
+    directPath: i.directPath,
+    mediaKey: i.mediaKey,
+    mimetype: i.mimetype,
+    fileLength: i.fileLength,
+    fileSha256: i.fileSha256,
+    fileEncSha256: i.fileEncSha256,
+  };
+}
+
 /** Called for every upserted message (own messages included). Never throws. */
 export function rememberMessage(msg: proto.IWebMessageInfo): void {
   try {
@@ -154,6 +192,8 @@ export function rememberMessage(msg: proto.IWebMessageInfo): void {
         participant: ctx.participant ?? undefined,
         preview: preview.text,
         isImage: preview.isImage,
+        sticker: stickerRef(ctx.quotedMessage),
+        image: imageRef(ctx.quotedMessage),
       };
     }
 

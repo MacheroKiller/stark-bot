@@ -1,9 +1,4 @@
-import type {
-  InventoryItem,
-  RodEnchantments,
-  RodEnchantLevel,
-  User,
-} from "../../interfaces/user.interface";
+import type { InventoryItem, User } from "../../interfaces/user.interface";
 import { DEFAULT_ROD_ENCHANTMENTS } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
 import { addToStacks, removeFromStacks } from "./inventory-stacks";
@@ -61,50 +56,71 @@ export async function setHasAnvil(
   return user;
 }
 
-export async function setRodEnchantments(
+/**
+ * Applies a book: takes it and the XP, and sets the rod enchant to `level`.
+ * One atomic update, so nothing is spent unless everything still holds.
+ * @returns Updated user, or `null` if the book, the XP or the level fail.
+ */
+export async function applyEnchantBook(
   ensurePlayer: EnsurePlayer,
   groupWhatsappId: string,
   whatsappId: string,
-  enchants: RodEnchantments,
-): Promise<User> {
-  await ensurePlayer(groupWhatsappId, whatsappId);
-
-  const user = await getUserCollection().findOneAndUpdate(
-    { whatsappId, groupWhatsappId },
-    { $set: { rodEnchantments: enchants } },
-    { returnDocument: "after" },
-  );
-
-  if (!user) {
-    throw new Error(
-      `Failed to setRodEnchantments for ${whatsappId} in ${groupWhatsappId}`,
-    );
-  }
-  return user;
-}
-
-export async function upgradeRodEnchant(
-  ensurePlayer: EnsurePlayer,
-  setEnchants: (
-    groupWhatsappId: string,
-    whatsappId: string,
-    enchants: RodEnchantments,
-  ) => Promise<User>,
-  groupWhatsappId: string,
-  whatsappId: string,
-  kind: "luck" | "lure",
+  book: { id: string; kind: "luck" | "lure"; level: 1 | 2 | 3; xpCost: number },
 ): Promise<User | null> {
   const player = await ensurePlayer(groupWhatsappId, whatsappId);
-  const current = player.rodEnchantments ?? { ...DEFAULT_ROD_ENCHANTMENTS };
-  const key = kind === "luck" ? "luckOfTheSea" : "lure";
-  const level = current[key] as RodEnchantLevel;
-  if (level >= 3) return null;
+  const owned = player.inventory.enchantBooks ?? [];
+  const books = removeFromStacks(owned, book.id, 1);
+  if (!books) return null;
 
-  const next: RodEnchantments = {
-    ...current,
-    [key]: (level + 1) as RodEnchantLevel,
-  };
-  return setEnchants(groupWhatsappId, whatsappId, next);
+  const field =
+    book.kind === "luck"
+      ? "rodEnchantments.luckOfTheSea"
+      : "rodEnchantments.lure";
+  return getUserCollection().findOneAndUpdate(
+    {
+      whatsappId,
+      groupWhatsappId,
+      fishingXp: { $gte: book.xpCost },
+      [field]: { $lt: book.level },
+      // Unchanged since it was read (another command may run in between).
+      "inventory.enchantBooks": owned,
+    },
+    {
+      $set: { "inventory.enchantBooks": books, [field]: book.level },
+      $inc: { fishingXp: -book.xpCost },
+    },
+    { returnDocument: "after" },
+  );
+}
+
+/**
+ * Turns `qty` copies of one book into one `toId` book, paying XP. Atomic.
+ * @returns Updated user, or `null` if the books or the XP are missing.
+ */
+export async function combineEnchantBooks(
+  ensurePlayer: EnsurePlayer,
+  groupWhatsappId: string,
+  whatsappId: string,
+  recipe: { fromId: string; qty: number; toId: string; xpCost: number },
+): Promise<User | null> {
+  const player = await ensurePlayer(groupWhatsappId, whatsappId);
+  const owned = player.inventory.enchantBooks ?? [];
+  const left = removeFromStacks(owned, recipe.fromId, recipe.qty);
+  if (!left) return null;
+
+  return getUserCollection().findOneAndUpdate(
+    {
+      whatsappId,
+      groupWhatsappId,
+      fishingXp: { $gte: recipe.xpCost },
+      "inventory.enchantBooks": owned,
+    },
+    {
+      $set: { "inventory.enchantBooks": addToStacks(left, recipe.toId, 1) },
+      $inc: { fishingXp: -recipe.xpCost },
+    },
+    { returnDocument: "after" },
+  );
 }
 
 export async function addFishLoot(

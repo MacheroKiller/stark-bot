@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { RaceCommand } from "../../../commands/casino/race.command";
 import { RaceScheduler } from "../../schedulers/race.scheduler";
 import type { RaceDelivery } from "../../schedulers/race.scheduler";
@@ -11,6 +11,18 @@ import type { Race, RaceEffectKey, WalletEffectResult } from "./race.types";
 
 const A = "1001@g.us";
 const B = "1002@g.us";
+const ORIGINAL_BOT_ENV = process.env.BOT_ENV;
+
+beforeEach(() => {
+  // Scheduler ticks skip groups outside the local allowlist.
+  delete process.env.BOT_ENV;
+});
+
+afterEach(() => {
+  if (ORIGINAL_BOT_ENV === undefined) delete process.env.BOT_ENV;
+  else process.env.BOT_ENV = ORIGINAL_BOT_ENV;
+});
+
 const PLAYER = "10001@s.whatsapp.net";
 const OTHER = "10002@s.whatsapp.net";
 

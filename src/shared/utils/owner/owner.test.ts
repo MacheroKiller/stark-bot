@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  clearOwnerAliases,
-  getOwnerJids,
-  isOwner,
-  rememberOwnerAliases,
-} from "./owner";
+import { clearIdentityMap, learnIdentity } from "../jid/identity-map";
+import { getOwnerJids, isOwner } from "./owner";
 
 const ORIGINAL_ENV = process.env.OWNER_WHATSAPP_IDS;
 
@@ -60,6 +56,16 @@ describe("isOwner", () => {
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
   });
 
+  test("reconoce al owner por LID o por teléfono", () => {
+    learnIdentity("111111111111111@lid", "573001111111@s.whatsapp.net");
+    expect(isOwner("111111111111111@lid")).toBe(true);
+
+    process.env.OWNER_WHATSAPP_IDS = "111111111111111@lid";
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
+    expect(isOwner("573002222222@s.whatsapp.net")).toBe(false);
+    clearIdentityMap();
+  });
+
   test("false si el JID no está en la lista", () => {
     expect(isOwner("573009999999@s.whatsapp.net")).toBe(false);
   });
@@ -72,12 +78,12 @@ describe("isOwner", () => {
 
 describe("isOwner con LID y alias", () => {
   beforeEach(() => {
-    clearOwnerAliases();
+    clearIdentityMap();
     process.env.OWNER_WHATSAPP_IDS = "100000000000001@lid";
   });
 
   afterEach(() => {
-    clearOwnerAliases();
+    clearIdentityMap();
     process.env.OWNER_WHATSAPP_IDS = ORIGINAL_ENV;
   });
 
@@ -88,20 +94,13 @@ describe("isOwner con LID y alias", () => {
   test("el número no es owner hasta verlo junto al LID configurado", () => {
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(false);
 
-    rememberOwnerAliases([
-      "100000000000001@lid",
-      undefined,
-      "573001111111@s.whatsapp.net",
-    ]);
+    learnIdentity("100000000000001@lid", "573001111111@s.whatsapp.net");
 
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
   });
 
   test("no recuerda alias de quien no es owner", () => {
-    rememberOwnerAliases([
-      "100000000000009@lid",
-      "573009999999@s.whatsapp.net",
-    ]);
+    learnIdentity("100000000000009@lid", "573009999999@s.whatsapp.net");
 
     expect(isOwner("573009999999@s.whatsapp.net")).toBe(false);
     expect(isOwner("100000000000009@lid")).toBe(false);

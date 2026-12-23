@@ -1,6 +1,7 @@
 /**
  * Enchanted books for fishing rods (applied on the anvil).
- * Obtained only by fishing treasure — not sold in the shop.
+ * They come from fishing treasure or from combining two equal books.
+ * Not sold in the shop.
  */
 
 import type { EnchantKind, EnchantLevel } from "./anvil.pricing";
@@ -80,12 +81,48 @@ export function getEnchantBook(
   );
 }
 
-/** Book needed to raise rod from `currentLevel` to the next. */
-export function bookForNextEnchant(
+/** Identical books consumed by one anvil combination. */
+export const BOOKS_PER_COMBINE = 2;
+
+export interface BookCombination {
+  from: EnchantBook;
+  to: EnchantBook;
+  /** Fishing XP consumed: the same as applying one of the source books. */
+  xpCost: number;
+}
+
+/** Two books of `level` make one of the next level; null for the top level. */
+export function bookCombination(
+  kind: EnchantKind,
+  level: number,
+): BookCombination | null {
+  const from = ENCHANT_BOOKS.find((b) => b.kind === kind && b.level === level);
+  const to = ENCHANT_BOOKS.find(
+    (b) => b.kind === kind && b.level === level + 1,
+  );
+  return from && to ? { from, to, xpCost: from.xpCost } : null;
+}
+
+/**
+ * Book used when the player names no level: the best one they own that
+ * improves the rod and that their XP can pay (else the cheapest owned, so the
+ * caller can say how much XP is missing).
+ */
+export function pickBookToApply(
   kind: EnchantKind,
   currentLevel: EnchantLevel,
+  owned: readonly { id: string; qty: number }[],
+  fishingXp: number,
 ): EnchantBook | null {
-  if (currentLevel >= 3) return null;
-  const next = (currentLevel + 1) as 1 | 2 | 3;
-  return getEnchantBook(kind, next) ?? null;
+  const usable = ENCHANT_BOOKS.filter(
+    (book) =>
+      book.kind === kind &&
+      book.level > currentLevel &&
+      owned.some((stack) => stack.id === book.id && stack.qty > 0),
+  );
+  return (
+    usable.filter((book) => book.xpCost <= fishingXp).at(-1) ??
+    usable[0] ??
+    null
+  );
 }

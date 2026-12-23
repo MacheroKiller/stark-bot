@@ -6,6 +6,7 @@ import type { Group } from "../../../database/interfaces/group.interface";
 import { GroupService } from "../../../database/services/GroupService/group.service";
 import { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
+import { participantJid } from "../../../shared/utils/jid/identity-map";
 import logger from "../../../shared/utils/logger/logger";
 import { UserService } from "../../../database/services/UserService/user.service";
 import { getOwnerJids } from "../../../shared/utils/owner/owner";
@@ -18,6 +19,8 @@ import { MessageHistoryService } from "../../../database/services/MessageHistory
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { stopGroupActivity } from "../../../commands/config/botToggle.command";
 import { GroupCleanupService } from "../../../database/services/GroupCleanupService/group-cleanup.service";
+import { rekeyWhatsappIdentity } from "../../../database/services/UserService/user-identity";
+import { IdentityResolver } from "../identity";
 import { includesSelf } from "../self-jid";
 import { processIncomingMessage } from "./upsert/process-one";
 import type { UpsertServices } from "./upsert/types";
@@ -43,16 +46,23 @@ export function MessageUpsertEvents(sock: WASocket) {
   );
   const raceIdentityService = applicationContainer.resolve(RaceIdentityService);
 
+  const identity = new IdentityResolver({
+    pnForLid: (lid) => sock.signalRepository.lidMapping.getPNForLID(lid),
+    groupParticipants: async (groupJid) =>
+      (await sock.groupMetadata(groupJid)).participants ?? [],
+    rekey: (groupJid, from, to) =>
+      rekeyWhatsappIdentity(groupJid, from, to, (group, alias, phone) =>
+        raceIdentityService.rekeyWallet(group, alias, phone),
+      ),
+  });
+
   const services: UpsertServices = {
     groupService,
     handleCommand,
     userService,
     groupSummaryConfigService,
     messageHistoryService,
-    identity: {
-      raceIdentityService,
-      mapLidToPhone: (lid) => sock.signalRepository.lidMapping.getPNForLID(lid),
-    },
+    identity,
   };
 
   sock.ev.on("messages.upsert", async ({ messages }) => {
@@ -102,7 +112,7 @@ export function MessageUpsertEvents(sock: WASocket) {
       }
 
       const adminUpdates = (groupInfo.participants ?? []).map((p) => ({
-        whatsappId: p.id,
+        whatsappId: participantJid(p),
         isAdmin: p.admin != null,
       }));
       await userService.setAdminStatus(groupInfo.id, adminUpdates);
@@ -158,7 +168,11 @@ export function MessageUpsertEvents(sock: WASocket) {
           return;
         }
 
-        const idUserList = participants.map((whatssapId) => whatssapId.id);
+        // Same ids as when these people write: in LID groups `id` is a LID.
+        const idUserList = await identity.resolveParticipants(
+          participants,
+          groupJid,
+        );
 
         if (action === "promote" || action === "demote") {
           const isAdmin = action === "promote";
@@ -173,14 +187,15 @@ export function MessageUpsertEvents(sock: WASocket) {
         }
 
         if (action === "remove") {
-          await userService.deleteUsers(groupJid, idUserList);
+          await userService.markUsersLeft(groupJid, idUserList);
           logger.info(
-            `Usuarios eliminados de la BD en ${groupJid} (${participants.length})`,
+            `Usuarios fuera del grupo ${groupJid} (${participants.length})`,
           );
           return;
         }
 
         if (action === "add") {
+          await userService.markUsersReturned(groupJid, idUserList);
           await grantJoinCashBonus(
             groupJid,
             idUserList,

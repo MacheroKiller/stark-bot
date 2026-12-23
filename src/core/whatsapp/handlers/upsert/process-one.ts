@@ -104,7 +104,11 @@ export async function processIncomingMessage(
   }
 
   if (isCommand) {
-    await services.handleCommand.handle(trimmedText, context, waMsg);
+    const commandMsg = await services.identity.withCanonicalMentions(
+      waMsg,
+      context.groupJid,
+    );
+    await services.handleCommand.handle(trimmedText, context, commandMsg);
     if (runsInOtherGroup) await reactToMessage(sender, waMsg.key, "✅");
   }
 }

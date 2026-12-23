@@ -75,7 +75,7 @@ export function buildShopFishMenu(
   lines.push(
     menuHeading("Yunque"),
     `💰 *${formatAnvilPrice(ANVIL_PRICE)}* · una vez · luego \`/anvil\` (con libro)`,
-    "_Los libros solo salen pescando (tesoro)._",
+    "_Los libros salen pescando (tesoro) o combinando dos iguales en `/anvil`._",
     "",
     menuCommand("/shop buy fish rod <1-6>", "comprar y equipar caña"),
     menuCommand("/shop buy fish anvil", "comprar yunque"),

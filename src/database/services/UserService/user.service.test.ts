@@ -441,6 +441,7 @@ describe("UserService.setAdminStatus", () => {
               fishingXp: 0,
             },
             $set: { isAdmin: true },
+            $unset: { leftAt: "" },
           },
           upsert: true,
         },
@@ -468,6 +469,7 @@ describe("UserService.setAdminStatus", () => {
               fishingXp: 0,
             },
             $set: { isAdmin: false },
+            $unset: { leftAt: "" },
           },
           upsert: true,
         },
@@ -646,6 +648,7 @@ describe("UserService.resetTotalMessagesSent", () => {
         groupWhatsappId: "grupo-A",
         isAdmin: { $ne: true },
         totalMessagesSent: { $lt: 5 },
+        leftAt: { $exists: false },
       });
       expect(result).toEqual(inactiveUsers);
     });
@@ -684,30 +687,38 @@ describe("UserService.resetTotalMessagesSent", () => {
     });
   });
 
-  describe("UserService.deleteUsers", () => {
+  describe("UserService.markUsersLeft / markUsersReturned", () => {
     beforeEach(() => {
+      updateMany.mockReset();
       deleteMany.mockReset();
     });
 
-    test("borra por groupWhatsappId y whatsappId $in", async () => {
-      deleteMany.mockResolvedValue({ deletedCount: 2 });
+    test("al salir reinicia mensajes y admin, sin borrar ni tocar el inventario", async () => {
+      const now = new Date("2026-01-02T12:00:00Z");
+      await new UserService().markUsersLeft("grupo-A", ["111", "222"], now);
 
-      const service = new UserService();
-      const result = await service.deleteUsers("grupo-A", ["111", "222"]);
+      expect(updateMany).toHaveBeenCalledWith(
+        { groupWhatsappId: "grupo-A", whatsappId: { $in: ["111", "222"] } },
+        { $set: { leftAt: now, totalMessagesSent: 0, isAdmin: false } },
+      );
+      expect(deleteMany).not.toHaveBeenCalled();
+    });
 
-      expect(deleteMany).toHaveBeenCalledWith({
-        groupWhatsappId: "grupo-A",
-        whatsappId: { $in: ["111", "222"] },
-      });
-      expect(result).toEqual({ deletedCount: 2 });
+    test("al volver quita la marca de salida", async () => {
+      await new UserService().markUsersReturned("grupo-A", ["111"]);
+
+      expect(updateMany).toHaveBeenCalledWith(
+        { groupWhatsappId: "grupo-A", whatsappId: { $in: ["111"] } },
+        { $unset: { leftAt: "" } },
+      );
     });
 
     test("no llama a Mongo si el array de whatsappIds está vacío", async () => {
       const service = new UserService();
-      const result = await service.deleteUsers("grupo-A", []);
+      await service.markUsersLeft("grupo-A", []);
+      await service.markUsersReturned("grupo-A", []);
 
-      expect(deleteMany).not.toHaveBeenCalled();
-      expect(result).toEqual({ deletedCount: 0 });
+      expect(updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -885,5 +896,84 @@ describe("UserService luxuries", () => {
     expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
       $pull: { ownedLuxuryIds: "r1" },
     });
+  });
+});
+
+describe("UserService enchant books", () => {
+  const books = [{ id: "book-lure-1", qty: 2 }];
+
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+    findOneAndUpdate.mockResolvedValueOnce({
+      hp: 100,
+      inventory: {
+        hand: [],
+        potions: [],
+        drugs: [],
+        fish: [],
+        enchantBooks: books,
+        fishingRod: null,
+      },
+      ownedWeaponIds: [],
+      ownedLuxuryIds: [],
+      hasAnvil: true,
+      rodEnchantments: { luckOfTheSea: 0, lure: 0 },
+      fishingXp: 100,
+    });
+  });
+
+  test("aplicar gasta libro y XP y fija el nivel en una sola escritura", async () => {
+    await new UserService().applyEnchantBook("grupo-A", "111", {
+      id: "book-lure-1",
+      kind: "lure",
+      level: 1,
+      xpCost: 20,
+    });
+
+    const [filter, update] = findOneAndUpdate.mock.calls[1]!;
+    expect(filter).toEqual({
+      whatsappId: "111",
+      groupWhatsappId: "grupo-A",
+      fishingXp: { $gte: 20 },
+      "rodEnchantments.lure": { $lt: 1 },
+      "inventory.enchantBooks": books,
+    });
+    expect(update).toEqual({
+      $set: {
+        "inventory.enchantBooks": [{ id: "book-lure-1", qty: 1 }],
+        "rodEnchantments.lure": 1,
+      },
+      $inc: { fishingXp: -20 },
+    });
+  });
+
+  test("combinar cambia dos libros por uno mejor", async () => {
+    await new UserService().combineEnchantBooks("grupo-A", "111", {
+      fromId: "book-lure-1",
+      qty: 2,
+      toId: "book-lure-2",
+      xpCost: 20,
+    });
+
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $set: { "inventory.enchantBooks": [{ id: "book-lure-2", qty: 1 }] },
+      $inc: { fishingXp: -20 },
+    });
+  });
+
+  test("sin libros suficientes no escribe nada", async () => {
+    const result = await new UserService().combineEnchantBooks(
+      "grupo-A",
+      "111",
+      {
+        fromId: "book-lure-2",
+        qty: 2,
+        toId: "book-lure-3",
+        xpCost: 45,
+      },
+    );
+
+    expect(result).toBeNull();
+    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
   });
 });
