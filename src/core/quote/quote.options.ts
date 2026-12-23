@@ -94,7 +94,7 @@ export const QUOTE_NO_REPLY_TEXT = [
 ].join("\n");
 
 export const QUOTE_EMPTY_TEXT =
-  "⚠️ Ese mensaje no tiene contenido compatible. Funciona con mensajes de texto e imágenes.";
+  "⚠️ Ese mensaje no tiene contenido compatible. Funciona con mensajes de texto, imágenes y stickers (menos algunos animados).";
 
 export const QUOTE_RENDER_ERROR_TEXT =
   "⚠️ No pude generar la cita. Intentá de nuevo en un momento.";

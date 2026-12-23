@@ -57,17 +57,31 @@ const M = {
   replyRadius: 6,
   replyGap: 4,
   imageInset: 3,
+  imageGap: 4,
   // contentMaxWidth + 2·padX − 2·imageInset: the image fills a full-width bubble.
   imageMaxWidth: 312,
   imageMinHeight: 90,
   imageMaxHeight: 340,
   imageRadius: 6,
+  stickerSize: 160,
+  replySticker: 96,
+  replyStickerGap: 4,
+  replyPhotoWidth: 48,
 } as const;
+
+/** Shown in the reply block when the message had no text. */
+const REPLY_LABELS: Record<QuoteMessage["type"], string> = {
+  text: "",
+  image: "📷 Foto",
+  sticker: "💟 Sticker",
+};
 
 interface ReplyLayout {
   name: string;
   color: string;
   text: TextLayout;
+  /** What was replied to: a photo at the right edge, a sticker under the name. */
+  thumb: ImageLayout | null;
   width: number;
   height: number;
 }
@@ -76,6 +90,8 @@ interface ImageLayout {
   image: Image;
   width: number;
   height: number;
+  /** Drawn as is, without rounded corners or a time overlay. */
+  sticker?: boolean;
 }
 
 interface BubbleLayout {
@@ -212,19 +228,80 @@ async function loadAttachment(
   }
 }
 
-function layoutReply(
+/** Fits a sticker (first frame if animated) inside a `box` square. */
+async function loadStickerImage(
+  data: Buffer | undefined,
+  box: number,
+  scale: number,
+): Promise<ImageLayout | null> {
+  if (!data?.length) return null;
+  try {
+    const { data: png, info } = await sharp(data, {
+      limitInputPixels: 4096 * 4096,
+    })
+      .resize(Math.round(box * scale), Math.round(box * scale), {
+        fit: "inside",
+      })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    return {
+      image: await loadImage(png),
+      width: info.width / scale,
+      height: info.height / scale,
+      sticker: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Reply photo, cropped to fill the right edge of the tallest reply block. */
+async function loadReplyPhoto(
+  data: Buffer,
+  scale: number,
+): Promise<ImageLayout | null> {
+  const width = M.replyPhotoWidth;
+  const height =
+    M.replyPadY * 2 + M.replyLine * (1 + QUOTE_CONFIG.maxReplyLines);
+  try {
+    const png = await sharp(data, { limitInputPixels: 8192 * 8192 })
+      .rotate()
+      .resize(width * scale, height * scale, { fit: "cover" })
+      .png()
+      .toBuffer();
+    return { image: await loadImage(png), width, height };
+  } catch {
+    return null;
+  }
+}
+
+/** Width the thumbnail takes from the text of the reply block. */
+function thumbSpaceOf(thumb: ImageLayout | null): number {
+  return thumb && !thumb.sticker ? thumb.width : 0;
+}
+
+async function layoutReply(
   ctx: SKRSContext2D,
   reply: QuoteMessage,
   theme: QuoteTheme,
-): ReplyLayout {
+  scale: number,
+): Promise<ReplyLayout> {
   const measure = makeMeasure(ctx, M.replySize);
   const name = reply.author.displayName;
   const color = nameColorFor(reply.author.id, theme, reply.author.anonymous);
   const preview =
     stripWhatsAppMarkup(reply.text)
       .replace(/\s*\n\s*/g, " ")
-      .trim() || (reply.type === "image" ? "📷 Foto" : "");
-  const innerMax = M.contentMaxWidth - M.replyBar - M.replyPadX * 2;
+      .trim() || REPLY_LABELS[reply.type];
+  const media = reply.attachment;
+  const thumb = !media
+    ? null
+    : media.type === "sticker"
+      ? await loadStickerImage(media.data, M.replySticker, scale)
+      : await loadReplyPhoto(media.data, scale);
+  const thumbSpace = thumbSpaceOf(thumb);
+  const innerMax =
+    M.contentMaxWidth - M.replyBar - M.replyPadX * 2 - thumbSpace;
   const text = layoutText(
     [{ text: truncateGraphemes(preview, 300), style: PLAIN_STYLE }],
     {
@@ -236,9 +313,21 @@ function layoutReply(
 
   ctx.font = quoteFont(M.replyNameSize, { bold: true });
   const nameWidth = Math.min(ctx.measureText(name).width, innerMax);
-  const width = M.replyBar + M.replyPadX * 2 + Math.max(nameWidth, text.width);
+  if (thumb?.sticker) {
+    // The picture replaces the "Sticker" label.
+    return {
+      name,
+      color,
+      text: { ...text, lines: [], width: 0 },
+      thumb,
+      width: M.replyBar + M.replyPadX * 2 + Math.max(nameWidth, thumb.width),
+      height: M.replyPadY * 2 + M.replyLine + M.replyStickerGap + thumb.height,
+    };
+  }
+  const width =
+    M.replyBar + M.replyPadX * 2 + thumbSpace + Math.max(nameWidth, text.width);
   const height = M.replyPadY * 2 + M.replyLine * (1 + text.lines.length);
-  return { name, color, text, width, height };
+  return { name, color, text, thumb, width, height };
 }
 
 async function computeLayout(
@@ -268,13 +357,15 @@ async function computeLayout(
 
   const reply =
     opts.includeReply && message.quotedMessage && QUOTE_CONFIG.maxQuoteDepth > 0
-      ? layoutReply(ctx, message.quotedMessage, theme)
+      ? await layoutReply(ctx, message.quotedMessage, theme, scale)
       : null;
 
   const image =
     message.attachment?.type === "image"
       ? await loadAttachment(message.attachment.data, scale)
-      : null;
+      : message.attachment?.type === "sticker"
+        ? await loadStickerImage(message.attachment.data, M.stickerSize, scale)
+        : null;
 
   const rawText = truncateGraphemes(
     message.text.trim(),
@@ -292,7 +383,7 @@ async function computeLayout(
   ctx.font = quoteFont(M.timeSize);
   const timeWidth = time ? ctx.measureText(time).width : 0;
 
-  const timeOnImage = Boolean(time && image && !text);
+  const timeOnImage = Boolean(time && image && !image.sticker && !text);
   const lastLineWidth = text?.lines.at(-1)?.width ?? 0;
   const timeInline = Boolean(
     time && text && lastLineWidth + M.timeGap + timeWidth <= M.contentMaxWidth,
@@ -306,11 +397,18 @@ async function computeLayout(
     );
   }
   let width = Math.max(M.minBubbleWidth, contentWidth + M.padX * 2);
-  if (image) width = Math.max(width, image.width + M.imageInset * 2);
+  if (image) {
+    const inset = image.sticker ? M.padX : M.imageInset;
+    width = Math.max(width, image.width + inset * 2);
+  }
 
   let height = M.padTop + M.nameLine;
   if (reply) height += reply.height + M.replyGap;
-  if (image) height += image.height + (text ? 4 : M.imageInset - M.padBottom);
+  if (image) {
+    height +=
+      image.height +
+      (text || image.sticker ? M.imageGap : M.imageInset - M.padBottom);
+  }
   if (text) height += text.lines.length * M.textLine;
   if (time && !timeInline && !timeOnImage) height += M.timeLine;
   height += M.padBottom;
@@ -487,10 +585,26 @@ function drawReply(
   ctx.clip();
   ctx.fillStyle = reply.color;
   ctx.fillRect(x, y, M.replyBar, reply.height);
+  if (reply.thumb && !reply.thumb.sticker) {
+    // Taller than short blocks: the clip above trims it evenly.
+    const { image, width: w, height: h } = reply.thumb;
+    ctx.drawImage(image, x + width - w, y + (reply.height - h) / 2, w, h);
+  }
   ctx.restore();
 
   const innerX = x + M.replyBar + M.replyPadX;
-  const innerMax = width - M.replyBar - M.replyPadX * 2;
+  const innerMax =
+    width - M.replyBar - M.replyPadX * 2 - thumbSpaceOf(reply.thumb);
+  if (reply.thumb?.sticker) {
+    const { image, width: w, height: h } = reply.thumb;
+    ctx.drawImage(
+      image,
+      innerX,
+      y + M.replyPadY + M.replyLine + M.replyStickerGap,
+      w,
+      h,
+    );
+  }
   ctx.font = quoteFont(M.replyNameSize, { bold: true });
   ctx.fillStyle = reply.color;
   ctx.fillText(
@@ -627,7 +741,11 @@ export async function renderQuotePng(
     y += layout.reply.height + M.replyGap;
   }
 
-  if (layout.image) {
+  if (layout.image?.sticker) {
+    const { image, width: w, height: h } = layout.image;
+    ctx.drawImage(image, contentX, y, w, h);
+    y += h + M.imageGap;
+  } else if (layout.image) {
     const imgX = bubbleX + M.imageInset;
     const img = layout.image;
     const imgW = layout.width - M.imageInset * 2;
@@ -648,7 +766,7 @@ export async function renderQuotePng(
         width: imgW,
       });
     }
-    y += img.height + (layout.text ? 4 : 0);
+    y += img.height + (layout.text ? M.imageGap : 0);
   }
 
   if (layout.text) {

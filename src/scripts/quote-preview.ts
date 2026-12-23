@@ -47,6 +47,17 @@ async function fakePhoto(): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toBuffer();
 }
 
+/** Synthetic sticker: a face on a transparent background. */
+async function fakeSticker(): Promise<Buffer> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+    <circle cx="256" cy="256" r="230" fill="#ffd54f" stroke="#fff" stroke-width="16"/>
+    <circle cx="176" cy="210" r="30" fill="#37474f"/>
+    <circle cx="336" cy="210" r="30" fill="#37474f"/>
+    <path d="M140 310 Q256 440 372 310 Z" fill="#c62828"/>
+  </svg>`;
+  return sharp(Buffer.from(svg)).webp().toBuffer();
+}
+
 const at = (h: number, m: number) => {
   // 14:32 in America/Bogota (UTC-5).
   const d = new Date(Date.UTC(2026, 11, 17, h + 5, m));
@@ -57,6 +68,7 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   const avatar = await fakeAvatar();
   const photo = await fakePhoto();
+  const sticker = await fakeSticker();
 
   const carlos = {
     id: "573001112233@s.whatsapp.net",
@@ -188,6 +200,59 @@ async function main() {
         }),
       }),
       opts: { includeReply: true, theme: "light" },
+    },
+    {
+      name: "reply-to-sticker",
+      message: base({
+        text: "Jajaja ese sticker es buenísimo",
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          type: "sticker",
+          attachment: { type: "sticker", data: sticker },
+        }),
+      }),
+      opts: { includeReply: true },
+    },
+    {
+      name: "reply-to-photo",
+      message: base({
+        text: "Xd",
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          type: "image",
+          attachment: { type: "image", data: photo },
+        }),
+      }),
+      opts: { includeReply: true },
+    },
+    {
+      name: "reply-to-photo-caption",
+      message: base({
+        text: "Qué belleza",
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          type: "image",
+          text: "Miren el paisaje de hoy, salimos muy temprano para alcanzar a verlo así",
+          attachment: { type: "image", data: photo },
+        }),
+      }),
+      opts: { includeReply: true },
+    },
+    {
+      name: "sticker-with-reply",
+      message: base({
+        type: "sticker",
+        attachment: { type: "sticker", data: sticker },
+        quotedMessage: base({
+          id: "Q",
+          author: andres,
+          text: "¿Ya terminaste el trabajo?",
+        }),
+      }),
+      opts: { includeReply: true },
     },
     {
       name: "image-message",

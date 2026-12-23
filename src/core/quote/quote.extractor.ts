@@ -37,10 +37,18 @@ export interface QuoteExtractorDeps {
   ):
     | {
         timestamp?: number;
-        replyTo?: { participant?: string; preview: string; isImage: boolean };
+        replyTo?: {
+          id?: string;
+          participant?: string;
+          preview: string;
+          isImage: boolean;
+          sticker?: proto.Message.IStickerMessage;
+          image?: proto.Message.IImageMessage;
+        };
       }
     | undefined;
   getAvatar(jid: string): Promise<Buffer | undefined>;
+  /** Downloads a photo or a sticker. */
   downloadImage(stub: WAMessage): Promise<Buffer>;
 }
 
@@ -90,6 +98,7 @@ function innerContext(message: proto.IMessage): proto.IContextInfo | undefined {
   return (message.extendedTextMessage?.contextInfo ??
     message.imageMessage?.contextInfo ??
     message.videoMessage?.contextInfo ??
+    message.stickerMessage?.contextInfo ??
     undefined) as proto.IContextInfo | undefined;
 }
 
@@ -229,6 +238,76 @@ async function resolveMentions(
   return out;
 }
 
+/**
+ * The sticker picture (first frame when animated), or its inline thumbnail.
+ * Undefined for vector (Lottie) stickers and expired media.
+ */
+async function loadSticker(
+  sticker: proto.Message.IStickerMessage,
+  key: WAMessage["key"],
+  deps: QuoteExtractorDeps,
+): Promise<QuoteMessage["attachment"]> {
+  const vector = sticker.isLottie || sticker.mimetype === "application/was";
+  const declared = Number(sticker.fileLength ?? 0);
+  if (!vector && declared <= QUOTE_CONFIG.imageMaxBytes) {
+    try {
+      const data = await deps.downloadImage({
+        key,
+        message: { stickerMessage: sticker },
+      });
+      if (data.length > 0 && data.length <= QUOTE_CONFIG.imageMaxBytes) {
+        return { type: "sticker", data };
+      }
+    } catch (error) {
+      logger.warn("[quote] Quoted sticker unavailable", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return sticker.pngThumbnail?.length
+    ? { type: "sticker", data: Buffer.from(sticker.pngThumbnail) }
+    : undefined;
+}
+
+/** The photo a message replied to, or its inline thumbnail. */
+async function loadReplyPhoto(
+  image: proto.Message.IImageMessage,
+  key: WAMessage["key"],
+  deps: QuoteExtractorDeps,
+): Promise<QuoteMessage["attachment"]> {
+  if (Number(image.fileLength ?? 0) <= QUOTE_CONFIG.imageMaxBytes) {
+    try {
+      const data = await deps.downloadImage({
+        key,
+        message: { imageMessage: image },
+      });
+      if (data.length > 0 && data.length <= QUOTE_CONFIG.imageMaxBytes) {
+        return { type: "image", data };
+      }
+    } catch (error) {
+      logger.warn("[quote] Replied-to photo unavailable", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return image.jpegThumbnail?.length
+    ? { type: "image", data: Buffer.from(image.jpegThumbnail) }
+    : undefined;
+}
+
+async function loadReplyMedia(
+  media: {
+    sticker?: proto.Message.IStickerMessage | null;
+    image?: proto.Message.IImageMessage | null;
+  },
+  key: WAMessage["key"],
+  deps: QuoteExtractorDeps,
+): Promise<QuoteMessage["attachment"]> {
+  if (media.sticker) return loadSticker(media.sticker, key, deps);
+  if (media.image) return loadReplyPhoto(media.image, key, deps);
+  return undefined;
+}
+
 async function buildNestedReply(
   chatJid: string,
   quoted: proto.IMessage,
@@ -241,7 +320,8 @@ async function buildNestedReply(
     const m = unwrap(inner.quotedMessage);
     if (!isViewOnce(m)) {
       const text = textOf(m).trim();
-      if (text || m.imageMessage) {
+      const sticker = m.stickerMessage ?? undefined;
+      if (text || m.imageMessage || sticker) {
         const author = await resolveAuthorName(
           inner.participant ?? undefined,
           deps,
@@ -251,7 +331,17 @@ async function buildNestedReply(
           id: inner.stanzaId ?? "nested",
           author: { id: author.id, displayName: author.name },
           text,
-          type: m.imageMessage ? "image" : "text",
+          type: sticker ? "sticker" : m.imageMessage ? "image" : "text",
+          attachment: await loadReplyMedia(
+            { sticker, image: m.imageMessage },
+            {
+              remoteJid: chatJid,
+              id: inner.stanzaId ?? undefined,
+              fromMe: false,
+              participant: inner.participant ?? undefined,
+            },
+            deps,
+          ),
         };
       }
     }
@@ -260,7 +350,7 @@ async function buildNestedReply(
   // 2) Otherwise, what we saw live when the quoted message arrived.
   const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
   const reply = meta?.replyTo;
-  if (reply && (reply.preview.trim() || reply.isImage)) {
+  if (reply && (reply.preview.trim() || reply.isImage || reply.sticker)) {
     const author = await resolveAuthorName(reply.participant, deps, {
       chatJid,
     });
@@ -268,7 +358,17 @@ async function buildNestedReply(
       id: "nested",
       author: { id: author.id, displayName: author.name },
       text: reply.preview,
-      type: reply.isImage ? "image" : "text",
+      type: reply.sticker ? "sticker" : reply.isImage ? "image" : "text",
+      attachment: await loadReplyMedia(
+        reply,
+        {
+          remoteJid: chatJid,
+          id: reply.id,
+          fromMe: false,
+          participant: reply.participant,
+        },
+        deps,
+      ),
     };
   }
   return undefined;
@@ -296,7 +396,10 @@ export async function extractQuotedMessage(
 
   const text = textOf(quoted).trim();
   const imageMessage = quoted.imageMessage ?? undefined;
-  if (!text && !imageMessage) return { ok: false, reason: "empty" };
+  const stickerMessage = quoted.stickerMessage ?? undefined;
+  if (!text && !imageMessage && !stickerMessage) {
+    return { ok: false, reason: "empty" };
+  }
 
   const quotedId = ctx.stanzaId ?? undefined;
   const meta = quotedId ? deps.lookupMessage(chatJid, quotedId) : undefined;
@@ -357,13 +460,25 @@ export async function extractQuotedMessage(
       };
     }
     if (!attachment && !text) return { ok: false, reason: "empty" };
+  } else if (stickerMessage) {
+    attachment = await loadSticker(
+      stickerMessage,
+      {
+        remoteJid: chatJid,
+        id: quotedId,
+        fromMe: false,
+        participant: ctx.participant ?? undefined,
+      },
+      deps,
+    );
+    if (!attachment) return { ok: false, reason: "empty" };
   }
 
   const message: QuoteMessage = {
     id: quotedId ?? "unknown",
     author,
     text,
-    type: attachment ? "image" : "text",
+    type: attachment?.type ?? "text",
     timestamp: meta?.timestamp ? new Date(meta.timestamp) : undefined,
     mentions: await resolveMentions(quoted, deps, chatJid),
     attachment,

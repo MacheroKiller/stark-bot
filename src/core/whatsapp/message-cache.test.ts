@@ -61,6 +61,49 @@ describe("message cache", () => {
     expect(meta?.replyTo?.preview.length).toBe(200);
   });
 
+  test("remembers how to download a sticker it replied to, without its thumbnail", () => {
+    rememberMessage({
+      key: { remoteJid: "120363000000000001@g.us", id: "STK" },
+      message: {
+        extendedTextMessage: {
+          text: "jaja",
+          contextInfo: {
+            stanzaId: "S1",
+            quotedMessage: {
+              stickerMessage: {
+                directPath: "/v/x",
+                pngThumbnail: new Uint8Array([1]),
+              },
+            },
+          },
+        },
+      },
+    });
+    const replyTo = lookupMessage("120363000000000001@g.us", "STK")?.replyTo;
+    expect(replyTo?.sticker?.directPath).toBe("/v/x");
+    expect(replyTo?.sticker?.pngThumbnail).toBeUndefined();
+  });
+
+  test("keeps a photo's download reference, never for view-once", () => {
+    const chat = "120363000000000001@g.us";
+    const replyTo = (id: string, viewOnce: boolean) => {
+      rememberMessage({
+        key: { remoteJid: chat, id },
+        message: {
+          extendedTextMessage: {
+            text: "Xd",
+            contextInfo: {
+              quotedMessage: { imageMessage: { directPath: "/v/p", viewOnce } },
+            },
+          },
+        },
+      });
+      return lookupMessage(chat, id)?.replyTo;
+    };
+    expect(replyTo("P1", false)?.image?.directPath).toBe("/v/p");
+    expect(replyTo("P2", true)?.image).toBeUndefined();
+  });
+
   test("own messages are recorded without a name", () => {
     rememberMessage({
       key: { remoteJid: GROUP, id: "B1", fromMe: true },

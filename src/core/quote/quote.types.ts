@@ -28,7 +28,8 @@ export interface QuoteMention {
 }
 
 export interface QuoteAttachment {
-  type: "image";
+  /** Stickers are drawn whole and transparent, photos fill the bubble. */
+  type: "image" | "sticker";
   data: Buffer;
 }
 
@@ -39,7 +40,7 @@ export interface QuoteMessage {
   text: string;
   /** Original send time. Omitted when unknown: never replaced with "now". */
   timestamp?: Date;
-  type: "text" | "image";
+  type: "text" | "image" | "sticker";
   mentions?: QuoteMention[];
   /** Message the author was replying to (only rendered with `/q reply`). */
   quotedMessage?: QuoteMessage;
