@@ -30,7 +30,7 @@ export class SetSummaryPromptCommand implements CommandHandler {
   constructor(
     private readonly summaryConfigService: GroupSummaryConfigService = new GroupSummaryConfigService(),
     private readonly groupService: GroupService = new GroupService(),
-  ) { }
+  ) {}
 
   async execute(
     message: string,
@@ -66,7 +66,7 @@ export class SetSummaryPromptCommand implements CommandHandler {
       await sendMessageToGroup(
         groupJid,
         `⚠️ El prompt debe incluir ${REQUIRED_PLACEHOLDERS.join(" y ")}.` +
-        (missing.length > 0 ? `\nFalta: ${missing.join(", ")}` : ""),
+          (missing.length > 0 ? `\nFalta: ${missing.join(", ")}` : ""),
       );
       return;
     }

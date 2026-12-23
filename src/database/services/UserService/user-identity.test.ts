@@ -36,7 +36,8 @@ mock.module("../../models/group.model", () => ({
   }),
 }));
 
-const { mergeGroupIdentities, rekeyWhatsappIdentity } = await import("./user-identity");
+const { mergeGroupIdentities, rekeyWallet, rekeyWhatsappIdentity } =
+  await import("./user-identity");
 
 const GROUP = "120363000000000001@g.us";
 const LID = "111111111111111@lid";
@@ -95,16 +96,37 @@ describe("rekeyWhatsappIdentity", () => {
     userFindOne.mockResolvedValue(null);
     walletFindOne.mockResolvedValueOnce({ _id: "w", balance: 50 });
 
-    await mergeGroupIdentities(GROUP, [
-      { lid: LID, phone: PN },
-      { lid: "999999999999999@lid", phone: "573000000009@s.whatsapp.net" },
-    ]);
+    await mergeGroupIdentities(
+      GROUP,
+      [
+        { lid: LID, phone: PN },
+        { lid: "999999999999999@lid", phone: "573000000009@s.whatsapp.net" },
+      ],
+      rekeyWallet,
+    );
 
     expect(userFindOne).toHaveBeenCalledTimes(1);
     expect(walletUpdateOne).toHaveBeenCalledWith(
       { _id: "w" },
       { $set: { whatsappId: PN } },
     );
+  });
+
+  test("wallets move through the given function, not directly", async () => {
+    userDistinct.mockResolvedValue([]);
+    walletDistinct.mockResolvedValue([LID]);
+    userFindOne.mockResolvedValue(null);
+    walletFindOne.mockResolvedValue({ _id: "w", balance: 50 });
+    const raceAware = mock(async () => {});
+
+    await rekeyWhatsappIdentity(GROUP, LID, PN, raceAware);
+    await mergeGroupIdentities(GROUP, [{ lid: LID, phone: PN }], raceAware);
+
+    expect(raceAware.mock.calls as unknown[]).toEqual([
+      [GROUP, LID, PN],
+      [GROUP, LID, PN],
+    ]);
+    expect(walletUpdateOne).not.toHaveBeenCalled();
   });
 
   test("renames user doc when only the LID exists", async () => {

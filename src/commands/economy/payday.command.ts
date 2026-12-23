@@ -1,9 +1,6 @@
 import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
-import {
-  applyGainMultiplier,
-  drugBuffs,
-} from "../../core/player/drug-buffs";
+import { applyGainMultiplier, drugBuffs } from "../../core/player/drug-buffs";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";

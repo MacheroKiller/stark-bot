@@ -45,7 +45,8 @@ export interface StickerCommandDeps {
 
 /** Lazy: send-message reaches the WhatsApp client → command registry. */
 async function defaultSendText(jid: string, text: string): Promise<unknown> {
-  const { sendMessageToGroup } = await import("../../core/whatsapp/send-message");
+  const { sendMessageToGroup } =
+    await import("../../core/whatsapp/send-message");
   return sendMessageToGroup(jid, text);
 }
 

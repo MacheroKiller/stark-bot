@@ -123,7 +123,15 @@ export async function encodeBlackjackFinalGif(
       title: "Mesa final",
     }),
   );
-  return encodeFrames(frames.length > 0 ? frames : [
-    buildBlackjackSvg({ cards: [], hideHole: false, title: "Mesa final" }),
-  ]);
+  return encodeFrames(
+    frames.length > 0
+      ? frames
+      : [
+          buildBlackjackSvg({
+            cards: [],
+            hideHole: false,
+            title: "Mesa final",
+          }),
+        ],
+  );
 }

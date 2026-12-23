@@ -6,6 +6,7 @@
 
 import type { FishingRod } from "./rods.catalog";
 import {
+  MEGALODON_ID,
   lootInCategory,
   type FishingLootCategory,
   type FishingLootItem,
@@ -42,10 +43,7 @@ function pickWeighted<T extends { weight: number }>(
  * Base miss chance ~22%, reduced by rod tier and Lure.
  * Floor ~5% so empty bites still happen.
  */
-export function missChance(
-  rod: FishingRod,
-  enchants: RodEnchantments,
-): number {
+export function missChance(rod: FishingRod, enchants: RodEnchantments): number {
   const lureRelief = enchants.lure * 0.025;
   const tierRelief = (rod.rarityMultiplier - 0.55) * 0.12;
   return clamp01(0.22 - lureRelief - tierRelief);
@@ -59,7 +57,10 @@ export function categoryWeights(
   luck: EnchantLevel,
 ): { fish: number; junk: number; treasure: number } {
   // Approx MC LotS shifts from unenchanted 85 / 10 / 5
-  const luckTable: Record<EnchantLevel, { fish: number; junk: number; treasure: number }> = {
+  const luckTable: Record<
+    EnchantLevel,
+    { fish: number; junk: number; treasure: number }
+  > = {
     0: { fish: 85, junk: 10, treasure: 5 },
     1: { fish: 84.85, junk: 8.08, treasure: 7.07 },
     2: { fish: 84.69, junk: 6.12, treasure: 9.18 },
@@ -74,6 +75,29 @@ export function categoryWeights(
     junk: base.junk * scale,
     treasure,
   };
+}
+
+/**
+ * Item weights within a category. Better rods make the megalodon more
+ * likely, like treasure: its 1 % of fish is the gold rod's (×1.0) chance.
+ */
+export function lootWeights(
+  category: FishingLootCategory,
+  rod: FishingRod,
+): FishingLootItem[] {
+  return lootInCategory(category).map((item) =>
+    item.id === MEGALODON_ID
+      ? { ...item, weight: item.weight * rod.rarityMultiplier }
+      : item,
+  );
+}
+
+/** Chance that a fish catch is the megalodon with this rod (0–1). */
+export function megalodonChance(rod: FishingRod): number {
+  const fish = lootWeights("fish", rod);
+  const total = fish.reduce((sum, item) => sum + item.weight, 0);
+  const megalodon = fish.find((item) => item.id === MEGALODON_ID);
+  return megalodon ? megalodon.weight / total : 0;
 }
 
 export function rollFishingCatch(
@@ -95,7 +119,6 @@ export function rollFishingCatch(
     random,
   ).category;
 
-  const pool = lootInCategory(category);
-  const item = pickWeighted(pool, random);
+  const item = pickWeighted(lootWeights(category, rod), random);
   return { kind: "catch", item, category };
 }

@@ -22,10 +22,7 @@ import {
   formatCasinoRevengeLine,
   maybeCasinoRevenge,
 } from "../casino-revenge";
-import {
-  blackjackHandBook,
-  type BlackjackHand,
-} from "./blackjack.hands";
+import { blackjackHandBook, type BlackjackHand } from "./blackjack.hands";
 import {
   blackjackCredit,
   blackjackProfit,
@@ -70,8 +67,7 @@ type TableState = {
 };
 
 export type BlackjackActionResult =
-  | { ok: true }
-  | { ok: false; reason: string };
+  { ok: true } | { ok: false; reason: string };
 
 /**
  * In-memory blackjack table per group.
@@ -249,7 +245,11 @@ export class BlackjackMachine {
     generation: number,
   ): Promise<void> {
     const table = this.tables.get(groupJid);
-    if (!table || table.generation !== generation || table.phase !== "betting") {
+    if (
+      !table ||
+      table.generation !== generation ||
+      table.phase !== "betting"
+    ) {
       return;
     }
 
@@ -270,9 +270,7 @@ export class BlackjackMachine {
         await sendGifToGroup(
           groupJid,
           gif,
-          upcard
-            ? `🃏 Mesa · carta visible ${formatCard(upcard)}`
-            : "🃏 Mesa",
+          upcard ? `🃏 Mesa · carta visible ${formatCard(upcard)}` : "🃏 Mesa",
         );
       } catch (error) {
         logger.error("Blackjack opening GIF failed", { groupJid, error });
@@ -293,10 +291,7 @@ export class BlackjackMachine {
     }
   }
 
-  private async playTurns(
-    groupJid: string,
-    generation: number,
-  ): Promise<void> {
+  private async playTurns(groupJid: string, generation: number): Promise<void> {
     const table = this.tables.get(groupJid);
     if (!table || table.generation !== generation) return;
 
@@ -349,10 +344,7 @@ export class BlackjackMachine {
         "Elige *Pedir carta* o *Quedarme*.",
       );
       if (!sentButtons) {
-        await sendMessageToGroup(
-          groupJid,
-          "Usa `/bj hit` o `/bj stand`.",
-        );
+        await sendMessageToGroup(groupJid, "Usa `/bj hit` o `/bj stand`.");
       }
 
       const action = await this.waitForTurn(table, generation);

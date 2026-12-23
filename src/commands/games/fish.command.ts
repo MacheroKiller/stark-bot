@@ -2,7 +2,9 @@ import type { proto } from "baileys";
 import {
   fishingCooldown,
   getRodById,
+  formatLootSellPrice,
   isEnchantBookLootId,
+  MEGALODON_ID,
   rollFishingCatch,
   rollFishingXp,
   type RodEnchantments,
@@ -21,7 +23,7 @@ const USAGE = [
   "`/fish` — lanzar la caña equipada",
   "",
   "Comprá caña: `/shop buy fish rod <1-6>`",
-  "Cooldown: *15s*",
+  "Cooldown: *1 min 15 s*",
 ].join("\n");
 
 export class FishCommand implements CommandHandler {
@@ -77,8 +79,9 @@ export class FishCommand implements CommandHandler {
       return;
     }
 
-    const enchants: RodEnchantments =
-      player.rodEnchantments ?? { ...DEFAULT_ROD_ENCHANTMENTS };
+    const enchants: RodEnchantments = player.rodEnchantments ?? {
+      ...DEFAULT_ROD_ENCHANTMENTS,
+    };
     const result = rollFishingCatch(rod, enchants);
     const xpGain = rollFishingXp(result.kind);
     const { total: xpTotal } = await this.userService.addFishingXp(
@@ -112,10 +115,17 @@ export class FishCommand implements CommandHandler {
       );
     }
 
-    await sendMessageToGroup(
-      groupSender,
-      `🎣 @${removeLidSuffix(userSender)} pescó *${result.item.name}*. (+${xpGain} XP · total *${xpTotal}*)`,
-      [userSender],
-    );
+    const tag = `@${removeLidSuffix(userSender)}`;
+    const text =
+      result.item.id === MEGALODON_ID
+        ? [
+            "🦈🦈🦈 *¡¡¡TIBURÓN!!!* 🦈🦈🦈",
+            "",
+            `😱 ¡${tag} sacó un *MEGALODÓN* del fondo del mar!`,
+            `💰 Vale *${formatLootSellPrice(result.item.sellPrice)}*. ¡Qué bestia! 🔥`,
+            `(+${xpGain} XP · total *${xpTotal}*)`,
+          ].join("\n")
+        : `🎣 ${tag} pescó *${result.item.name}*. (+${xpGain} XP · total *${xpTotal}*)`;
+    await sendMessageToGroup(groupSender, text, [userSender]);
   }
 }

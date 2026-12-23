@@ -4,6 +4,9 @@
 
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 
+/** The shark: rarest fish, announced loudly when caught. */
+export const MEGALODON_ID = "megalodon";
+
 export type FishingLootCategory = "fish" | "junk" | "treasure";
 
 export interface FishingLootItem {
@@ -15,41 +18,36 @@ export interface FishingLootItem {
   sellPrice: number;
 }
 
-/** Fish category (MC weights: cod 60, salmon 25, puffer 13, tropical 2). */
+/** Original fish (MC-like relative weights). */
 const FISH_ITEMS: readonly FishingLootItem[] = [
-  { id: "raw-cod", name: "Bacalao crudo", category: "fish", weight: 60, sellPrice: 35 },
-  { id: "raw-salmon", name: "Salmón crudo", category: "fish", weight: 25, sellPrice: 60 },
-  { id: "pufferfish", name: "Pez globo", category: "fish", weight: 13, sellPrice: 110 },
-  { id: "tropical-fish", name: "Pez tropical", category: "fish", weight: 2, sellPrice: 160 },
-];
-
-/** Junk category (approx MC weights). */
-const JUNK_ITEMS: readonly FishingLootItem[] = [
-  { id: "lily-pad", name: "Nenúfar", category: "junk", weight: 17, sellPrice: 15 },
-  { id: "bone", name: "Hueso", category: "junk", weight: 10, sellPrice: 20 },
-  { id: "bowl", name: "Cuenco", category: "junk", weight: 10, sellPrice: 12 },
-  { id: "leather", name: "Cuero", category: "junk", weight: 10, sellPrice: 25 },
-  { id: "leather-boots", name: "Botas de cuero", category: "junk", weight: 10, sellPrice: 30 },
-  { id: "rotten-flesh", name: "Carne podrida", category: "junk", weight: 10, sellPrice: 10 },
-  { id: "tripwire-hook", name: "Gancho de hilo", category: "junk", weight: 10, sellPrice: 22 },
-  { id: "water-bottle", name: "Frasco de agua", category: "junk", weight: 10, sellPrice: 18 },
-  { id: "stick", name: "Palo", category: "junk", weight: 5, sellPrice: 8 },
-  { id: "string", name: "Hilo", category: "junk", weight: 5, sellPrice: 15 },
-  { id: "junk-rod", name: "Caña rota", category: "junk", weight: 2, sellPrice: 40 },
-  { id: "ink-sac", name: "Saco de tinta", category: "junk", weight: 1, sellPrice: 45 },
-];
-
-/** Treasure category (equal MC weights). Enchant books go to enchantBooks bag. */
-const TREASURE_ITEMS: readonly FishingLootItem[] = [
-  { id: "bow", name: "Arco", category: "treasure", weight: 1, sellPrice: 2_500 },
-  { id: "book-luck-1", name: "Libro · Luck of the Sea I", category: "treasure", weight: 1, sellPrice: 1_200 },
-  { id: "book-luck-2", name: "Libro · Luck of the Sea II", category: "treasure", weight: 1, sellPrice: 2_500 },
-  { id: "book-lure-1", name: "Libro · Lure I", category: "treasure", weight: 1, sellPrice: 1_000 },
-  { id: "book-lure-2", name: "Libro · Lure II", category: "treasure", weight: 1, sellPrice: 2_000 },
-  { id: "treasure-rod", name: "Caña encantada", category: "treasure", weight: 1, sellPrice: 3_000 },
-  { id: "name-tag", name: "Etiqueta", category: "treasure", weight: 1, sellPrice: 4_000 },
-  { id: "nautilus-shell", name: "Caparazón de nautilo", category: "treasure", weight: 1, sellPrice: 5_000 },
-  { id: "saddle", name: "Silla de montar", category: "treasure", weight: 1, sellPrice: 7_000 },
+  {
+    id: "raw-cod",
+    name: "Bacalao crudo",
+    category: "fish",
+    weight: 59,
+    sellPrice: 53,
+  },
+  {
+    id: "raw-salmon",
+    name: "Salmón crudo",
+    category: "fish",
+    weight: 25,
+    sellPrice: 90,
+  },
+  {
+    id: "pufferfish",
+    name: "Pez globo",
+    category: "fish",
+    weight: 13,
+    sellPrice: 165,
+  },
+  {
+    id: "tropical-fish",
+    name: "Pez tropical",
+    category: "fish",
+    weight: 2,
+    sellPrice: 240,
+  },
 ];
 
 /**
@@ -57,21 +55,189 @@ const TREASURE_ITEMS: readonly FishingLootItem[] = [
  * items always go at the end of FISHING_LOOT.
  */
 const EXTRA_FISH_ITEMS: readonly FishingLootItem[] = [
-  { id: "sardine", name: "Sardina", category: "fish", weight: 34, sellPrice: 25 },
-  { id: "trout", name: "Trucha", category: "fish", weight: 20, sellPrice: 50 },
-  { id: "carp", name: "Carpa", category: "fish", weight: 16, sellPrice: 45 },
-  { id: "catfish", name: "Bagre", category: "fish", weight: 12, sellPrice: 70 },
-  { id: "tuna", name: "Atún", category: "fish", weight: 6, sellPrice: 130 },
-  { id: "eel", name: "Anguila", category: "fish", weight: 5, sellPrice: 120 },
-  { id: "swordfish", name: "Pez espada", category: "fish", weight: 2, sellPrice: 300 },
-  { id: "shark", name: "Tiburón", category: "fish", weight: 1, sellPrice: 600 },
-  { id: "golden-koi", name: "Koi dorado", category: "fish", weight: 0.3, sellPrice: 1_500 },
+  {
+    id: "sardine",
+    name: "Sardina",
+    category: "fish",
+    weight: 34,
+    sellPrice: 38,
+  },
+  { id: "trout", name: "Trucha", category: "fish", weight: 20, sellPrice: 75 },
+  { id: "carp", name: "Carpa", category: "fish", weight: 16, sellPrice: 68 },
+  {
+    id: "catfish",
+    name: "Bagre",
+    category: "fish",
+    weight: 12,
+    sellPrice: 105,
+  },
+  { id: "tuna", name: "Atún", category: "fish", weight: 6, sellPrice: 195 },
+  { id: "eel", name: "Anguila", category: "fish", weight: 5, sellPrice: 180 },
+  {
+    id: "swordfish",
+    name: "Pez espada",
+    category: "fish",
+    weight: 2,
+    sellPrice: 450,
+  },
+  { id: "shark", name: "Tiburón", category: "fish", weight: 1, sellPrice: 900 },
+  {
+    id: "golden-koi",
+    name: "Koi dorado",
+    category: "fish",
+    weight: 0.3,
+    sellPrice: 2_250,
+  },
 ];
 
-/** Weight 0: never fished, only made with `/anvil combine`. */
-const CRAFTED_ITEMS: readonly FishingLootItem[] = [
-  { id: "book-luck-3", name: "Libro · Luck of the Sea III", category: "treasure", weight: 0, sellPrice: 5_000 },
-  { id: "book-lure-3", name: "Libro · Lure III", category: "treasure", weight: 0, sellPrice: 4_000 },
+/** Always 1 % of the fish, however many species there are. */
+const MEGALODON: FishingLootItem = {
+  id: MEGALODON_ID,
+  name: "MEGALODÓN",
+  category: "fish",
+  weight:
+    [...FISH_ITEMS, ...EXTRA_FISH_ITEMS].reduce((sum, i) => sum + i.weight, 0) /
+    99,
+  sellPrice: 5_000,
+};
+
+/** Junk category (approx MC weights). */
+const JUNK_ITEMS: readonly FishingLootItem[] = [
+  {
+    id: "lily-pad",
+    name: "Nenúfar",
+    category: "junk",
+    weight: 17,
+    sellPrice: 15,
+  },
+  { id: "bone", name: "Hueso", category: "junk", weight: 10, sellPrice: 20 },
+  { id: "bowl", name: "Cuenco", category: "junk", weight: 10, sellPrice: 12 },
+  { id: "leather", name: "Cuero", category: "junk", weight: 10, sellPrice: 25 },
+  {
+    id: "leather-boots",
+    name: "Botas de cuero",
+    category: "junk",
+    weight: 10,
+    sellPrice: 30,
+  },
+  {
+    id: "rotten-flesh",
+    name: "Carne podrida",
+    category: "junk",
+    weight: 10,
+    sellPrice: 10,
+  },
+  {
+    id: "tripwire-hook",
+    name: "Gancho de hilo",
+    category: "junk",
+    weight: 10,
+    sellPrice: 22,
+  },
+  {
+    id: "water-bottle",
+    name: "Frasco de agua",
+    category: "junk",
+    weight: 10,
+    sellPrice: 18,
+  },
+  { id: "stick", name: "Palo", category: "junk", weight: 5, sellPrice: 8 },
+  { id: "string", name: "Hilo", category: "junk", weight: 5, sellPrice: 15 },
+  {
+    id: "junk-rod",
+    name: "Caña rota",
+    category: "junk",
+    weight: 2,
+    sellPrice: 40,
+  },
+  {
+    id: "ink-sac",
+    name: "Saco de tinta",
+    category: "junk",
+    weight: 1,
+    sellPrice: 45,
+  },
+];
+
+/** Treasure category (equal MC weights). Enchant books go to enchantBooks bag. */
+const TREASURE_ITEMS: readonly FishingLootItem[] = [
+  {
+    id: "bow",
+    name: "Arco",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 3_750,
+  },
+  {
+    id: "book-luck-1",
+    name: "Libro · Luck of the Sea I",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 1_800,
+  },
+  {
+    id: "book-luck-2",
+    name: "Libro · Luck of the Sea II",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 3_750,
+  },
+  {
+    id: "book-lure-1",
+    name: "Libro · Lure I",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 1_500,
+  },
+  {
+    id: "book-lure-2",
+    name: "Libro · Lure II",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 3_000,
+  },
+  {
+    id: "treasure-rod",
+    name: "Caña encantada",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 4_500,
+  },
+  {
+    id: "name-tag",
+    name: "Etiqueta",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 6_000,
+  },
+  {
+    id: "nautilus-shell",
+    name: "Caparazón de nautilo",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 7_500,
+  },
+  {
+    id: "saddle",
+    name: "Silla de montar",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 10_500,
+  },
+  {
+    id: "book-luck-3",
+    name: "Libro · Luck of the Sea III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 6_000,
+  },
+  {
+    id: "book-lure-3",
+    name: "Libro · Lure III",
+    category: "treasure",
+    weight: 1,
+    sellPrice: 5_250,
+  },
 ];
 
 /** Loot ids that are stored as enchant books instead of sellable fish stacks. */
@@ -81,10 +247,10 @@ export function isEnchantBookLootId(id: string): boolean {
 
 export const FISHING_LOOT: readonly FishingLootItem[] = [
   ...FISH_ITEMS,
+  MEGALODON,
   ...JUNK_ITEMS,
   ...TREASURE_ITEMS,
   ...EXTRA_FISH_ITEMS,
-  ...CRAFTED_ITEMS,
 ];
 
 export function getLootById(id: string): FishingLootItem | undefined {
@@ -97,13 +263,10 @@ export function getLootByIndex(index: number): FishingLootItem | undefined {
   return FISHING_LOOT[index - 1];
 }
 
-/** Items of a category that can be fished. */
 export function lootInCategory(
   category: FishingLootCategory,
 ): readonly FishingLootItem[] {
-  return FISHING_LOOT.filter(
-    (item) => item.category === category && item.weight > 0,
-  );
+  return FISHING_LOOT.filter((item) => item.category === category);
 }
 
 export function formatLootSellPrice(price: number): string {

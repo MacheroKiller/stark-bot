@@ -15,7 +15,9 @@ import { QUOTE_CONFIG } from "./quote.config";
  *   quote, the renderer draws the default one.
  */
 
-export type ProfilePictureUrlFn = (jid: string) => Promise<string | null | undefined>;
+export type ProfilePictureUrlFn = (
+  jid: string,
+) => Promise<string | null | undefined>;
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 const ALLOWED_HOST_SUFFIXES = [".whatsapp.net", ".whatsapp.com", ".fbcdn.net"];
@@ -34,7 +36,10 @@ export function isAllowedAvatarUrl(raw: string): boolean {
   return ALLOWED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
-async function readCapped(response: Response, maxBytes: number): Promise<Buffer> {
+async function readCapped(
+  response: Response,
+  maxBytes: number,
+): Promise<Buffer> {
   const declared = Number(response.headers.get("content-length") ?? 0);
   if (declared > maxBytes) throw new Error("Avatar too large");
   if (!response.body) return Buffer.from(await response.arrayBuffer());

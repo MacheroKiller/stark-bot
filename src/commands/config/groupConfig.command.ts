@@ -44,7 +44,10 @@ export class GroupConfigCommand implements CommandHandler {
       target = await this.groupService.findByWhatsappId(chatJid);
       if (!target) return;
     } else {
-      const lookup = findGroup(args.groupQuery, await this.groupService.findAll());
+      const lookup = findGroup(
+        args.groupQuery,
+        await this.groupService.findAll(),
+      );
       if (!lookup.ok) {
         await sendMessageToGroup(
           chatJid,
@@ -61,7 +64,10 @@ export class GroupConfigCommand implements CommandHandler {
 
     const targetHandler = handlers.find((h) => h.command === args.command);
     if (!targetHandler) {
-      await sendMessageToGroup(chatJid, `⚠️ No existe el comando ${args.command}.`);
+      await sendMessageToGroup(
+        chatJid,
+        `⚠️ No existe el comando ${args.command}.`,
+      );
       return;
     }
 
@@ -87,10 +93,14 @@ export class GroupConfigCommand implements CommandHandler {
 
     // Toggling alone keeps the access level set earlier.
     const previous = target.commandOverrides?.[args.command];
-    await this.groupService.setCommandOverride(target.whatsappId, args.command, {
-      enabled: args.action === "enable",
-      requiresAdmin: args.requiresAdmin ?? previous?.requiresAdmin,
-    });
+    await this.groupService.setCommandOverride(
+      target.whatsappId,
+      args.command,
+      {
+        enabled: args.action === "enable",
+        requiresAdmin: args.requiresAdmin ?? previous?.requiresAdmin,
+      },
+    );
 
     const requiresAdmin = args.requiresAdmin ?? previous?.requiresAdmin;
     const access =

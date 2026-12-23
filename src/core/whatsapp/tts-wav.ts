@@ -30,7 +30,14 @@ export async function synthesizeSpeechWav(text: string): Promise<{
   await new Promise<void>((resolve, reject) => {
     const child = spawn(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        scriptPath,
+      ],
       { stdio: ["ignore", "ignore", "pipe"] },
     );
     let stderr = "";

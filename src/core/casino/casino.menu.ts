@@ -21,6 +21,7 @@ export function buildCasinoGamesMenu(): string {
       menuCommand("/roulette rules", "Ruleta"),
       menuCommand("/coinflip rules", "Coinflip"),
       menuCommand("/blackjack rules", "Blackjack"),
+      menuCommand("/race help", "Carreras de caballos"),
     ],
     [
       menuHeading("Apuestas"),
@@ -28,6 +29,7 @@ export function buildCasinoGamesMenu(): string {
       menuCommand("/sb <bet> <amount>", "apostar en Sic Bo"),
       menuCommand("/r <bet> <amount>", "apostar en ruleta"),
       menuCommand("/bj <amount>", "entrar a blackjack"),
+      menuCommand("/race", "iniciar o consultar una carrera"),
     ],
     [
       menuHeading("Dinero"),
@@ -40,10 +42,7 @@ export function buildCasinoGamesMenu(): string {
       "Si ganas *3* o más veces seguidas, el casino puede quitarte *1–30%* del saldo.",
       "Tusi (`/drug 2`) te protege de esa venganza durante 2 min.",
     ],
-    menuFooter(
-      "Más ayuda: `/help casino`",
-      "Volver: `/help`",
-    ),
+    menuFooter("Más ayuda: `/help casino`", "Volver: `/help`"),
   ]);
 }
 
@@ -55,10 +54,7 @@ export function buildCoinflipHelp(): string {
       menuHeading("Comandos"),
       menuCommand("/cf head|tail <amount>", "ejemplo: `/cf head 10`"),
     ],
-    [
-      menuHeading("Reglas"),
-      "Moneda justa. Elige *head* o *tail*.",
-    ],
+    [menuHeading("Reglas"), "Moneda justa. Elige *head* o *tail*."],
     [
       menuHeading("Pagos"),
       "Si aciertas, paga *1:1* (vuelve la apuesta y la ganancia).",

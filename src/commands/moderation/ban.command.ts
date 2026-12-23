@@ -1,6 +1,6 @@
 import type { proto } from "baileys";
 import { whatsappClient } from "../../core/whatsapp/client";
-import { identityResolver } from "../../core/whatsapp/identity";
+import { toParticipantIds } from "../../core/whatsapp/identity";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { UserService } from "../../database/services/UserService/user.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
@@ -61,7 +61,7 @@ export class BanCommand implements CommandHandler {
     targetJid: string,
   ): Promise<boolean> {
     try {
-      const ids = await identityResolver.toParticipantIds(groupJid, [targetJid]);
+      const ids = await toParticipantIds(groupJid, [targetJid]);
       await whatsappClient
         .getSocket()
         .groupParticipantsUpdate(groupJid, ids, "remove");

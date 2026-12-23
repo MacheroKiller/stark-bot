@@ -26,7 +26,9 @@ describe("Semaphore", () => {
 
   test("releases the slot when a task throws", async () => {
     const sem = new Semaphore(1);
-    await expect(sem.run(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    await expect(
+      sem.run(async () => Promise.reject(new Error("x"))),
+    ).rejects.toThrow("x");
     expect(await sem.run(async () => "ok")).toBe("ok");
   });
 

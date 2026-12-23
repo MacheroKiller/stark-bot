@@ -18,10 +18,12 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Dockerized**: `Dockerfile` + `docker-compose.yml` for containerized deployment.
 - **Unit tests** with Bun's built-in test runner, covering the database service layer, command dispatch, and shared utilities.
 - **Admin role management**: group admins are synced automatically on join and kept up to date in real time, powering admin-only commands.
+- **Group name sync**: stored group names follow WhatsApp renames — live (`groups.update`), on every connect (renames made while offline) and whenever `/groups` runs.
 - **Self-documenting commands**: `/help` dynamically lists available commands, factoring in global and per-group configuration, and scoped to what the requesting user (member, admin, or owner) can actually run.
 - **Moderation helpers**: `/mute` deletes every new message from a user, `/mimic` echoes a user's text with all vowels turned into "i", and `/invoke` rings a member with a real WhatsApp voice call (the bot speaks a line when they answer).
 - **Group economy** (per group, opt-in with `/casino enable`): a wallet per user, `/payday` daily cash, a welcome bonus of $ 1.000 when someone joins an approved group, and **daily message-ranking rewards** paid automatically at 00:05 (America/Bogota) — 1st $ 1.000, 2nd $ 700, 3rd $ 500, down to the 10th place.
 - **Casino**: Sic Bo, Roulette and Blackjack tables (timed rounds, animated GIF results, WhatsApp buttons for blackjack) plus an always-on Coinflip; a rare "machine malfunction" pays x3, and long winning streaks can trigger the casino's "revenge" stealing part of the winnings. A global casino bank tracks the house result per game.
+- **Horse races** (`/race`): multiplayer group races with fixed estimated odds, virtual stakes, animated racing and podium, persistent payouts and statistics. See [Horse races](#horse-races).
 - **Player system (RPG)**: HP that regenerates by the next day after a knockout, `/attack` with swords (a knockout steals the victim's money), healing liquors, timed drug buffs, and luxuries that can't be stolen — all bought in `/shop`.
 - **Fishing** (available without the casino): rods 1–6, loot tables with XP and levels, an anvil with Luck of the Sea / Lure enchanted books (apply any level directly, or combine two equal books into the next level), an inventory, and player-to-player trades or gifts driven by buttons (`/trade @user`).
 - **Stickers**: `/sticker` turns images or videos (with sound) into stickers, and **Quote Stickers** (`/q`) turn any replied message into a WhatsApp-bubble sticker — see [Quote Stickers](#quote-stickers).
@@ -36,13 +38,14 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/find [@mention]`                                                            | Shows a user's message count and ranking position in the group. Defaults to the sender if no one is mentioned.                                                                                                           |
 | `/findtop <position>`                                                         | Shows whoever holds a given ranking position — e.g. `/findtop 1` returns the top sender.                                                                                                                                 |
 | `/help`                                                                       | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role.                                                                                                            |
+| `/race [bet\|status\|horses\|mybet\|cancel\|history\|stats\|help]` | Multiplayer horse races with virtual group wallets (casino must be enabled). |
 | `/job`                                                                        | Shows a list of places to look for job opportunities.                                                                                                                                                                    |
 | `/top`                                                                        | Shows the top message senders in the current group. **Admin-only.**                                                                                                                                                      |
 | `/reset` | Resets the message counter (`totalMessagesSent`) for every user in the group. **Admin-only.** The admin gets a DM with ✅ Confirmar / ❌ Cancelar buttons (or `/reset confirm` / `/reset cancel` in the group, within 2 minutes). |
 | `/ban [@mention]`                                                             | Removes a user from the group. **Admin-only** — requires the bot itself to be a group admin.                                                                                                                             |
 | `/purge` | Removes every user with fewer than 5 messages sent, as an inactivity cleanup. **Admin-only.** The admin gets a DM with the count and ✅ Confirmar / ❌ Cancelar buttons (or `/purge confirm` / `/purge cancel` in the group, within 2 minutes); blocked for a cooldown period after a recent `/reset`. |
 | `/setmessages @mention <n>`                                                   | Manually sets a user's message counter — useful to shield someone from `/purge`. **Admin-only.**                                                                                                                         |
-| `/groups [number\|name]` | Lists every group the bot knows (numbered, with status, bot on/off and whether the bot is still in it), or shows one group's status and configuration. **Owner-only, private chat only.** |
+| `/groups [number\|name\|pag n]` | Lists every group the bot knows (numbered, with status, bot on/off and whether the bot is still in it), 5 per page with ⬅️ Anterior / Siguiente ➡️ buttons (`/groups pag 2`), or shows one group's status and configuration. Stored group names are refreshed from WhatsApp on every call. **Owner-only, private chat only.** |
 | `/approve [number\|name]` / `/reject [number\|name]` | Approves or rejects a pending group. The group can be given by its `/groups` number, its name (accents/case ignored, a unique fragment is enough) or its JID; with no argument, lists the pending groups. **Owner-only.** |
 | `/groupconfig [group] /command <enable\|disable> [admin\|public]` | Configures a command's availability and admin requirement for one group. The group is a `/groups` number, name or JID, and can be omitted when run inside that group. Toggling alone keeps the access level set before. **Owner-only.** |
 | `/enable bot` / `/disable bot` | Master switch for the group. While disabled the bot ignores the group completely — no commands, no message counting, no moderation, rewards or summaries — except `/enable bot`. Both post a notice in the group and DM the owners. **Admins + owner, locked**, and exempt from `/groupconfig` and `/globaldisable`. |
@@ -58,7 +61,7 @@ A button runs a command, exactly as if the user had typed it, so every permissio
 - `cmd:<command>` runs in the chat where it is pressed (`commandButton`).
 - `gcmd:<groupJid> <command>` runs in that group even when pressed in a private chat (`groupCommandButton`) — used by the `/reset` and `/purge` confirmations sent to the admin's DM. The bot reacts ✅ to the press in the DM.
 
-Where they appear: `/help` (one button per section), the pending-group DM to owners (Aprobar / Rechazar / Ver detalle), `/approve` and `/reject` with no argument (one button per pending group), `/groups` (one per group; under a group's detail: approve/reject, bot on/off, casino on/off), and the `/reset` / `/purge` confirmations. If buttons can't be sent the bot falls back to plain text with the commands. The casino keeps its own `bj:` buttons for blackjack.
+Where they appear: `/help` (one button per section), the pending-group DM to owners (Aprobar / Rechazar / Ver detalle), `/approve` and `/reject` with no argument (one button per pending group), `/groups` (one per group on the page plus Anterior / Siguiente; under a group's detail: approve/reject, bot on/off, casino on/off), and the `/reset` / `/purge` confirmations. If buttons can't be sent the bot falls back to plain text with the commands. The casino keeps its own `bj:` buttons for blackjack.
 
 ### Group approval workflow
 
@@ -67,7 +70,7 @@ Every group starts in a `pending` state the moment the bot is added to it — it
 1. The bot is added to a group → the group is created as `pending`, and every configured OWNER gets a DM with the group's number (as in `/groups`), name and participant count, plus ✅ Aprobar / 🚫 Rechazar / 🔎 Ver detalle buttons.
 2. An owner runs `/approve <number|name>` or `/reject <number|name>` from their own DM with the bot (`/approve` alone lists the pending groups).
 3. On approval, the group is marked `approved` and gets a welcome message + `/help`. On rejection, it's marked `rejected` and stays silent from then on.
-4. If the bot is removed from the group (kicked, it leaves, or the group is deleted), everything stored for that group is deleted — the group record, its users, wallets, weekly-summary config, logged messages and reports — and the owners get a DM. Adding the bot back registers the group as `pending` again. The shared casino bank is not touched. Removals that happen while the bot is offline are not detected.
+4. If the bot is removed from the group (kicked, it leaves, or the group is deleted), everything stored for that group is deleted — the group record, its users, wallets, weekly-summary config, logged messages and reports, and horse race history — and the owners get a DM. Adding the bot back registers the group as `pending` again. The shared casino bank is not touched. Removals that happen while the bot is offline are not detected.
 
 ### Admin role management
 
@@ -139,18 +142,96 @@ const png = await renderQuotePng(
 
 Known limitations: a few emoji ZWJ sequences (e.g. ❤️‍🔥, 🏳️‍🌈) are drawn as their component emojis because of how Skia shapes them; CJK/Arabic text needs a system font that covers it (picked up automatically if installed, e.g. Noto Sans CJK); right-to-left text is not mirrored.
 
+### Horse races
+
+An approved group with `/casino enable` can run one race at a time. Members play exclusively with virtual coins from their existing group wallet. The currency has no real-money value or conversion. Everything works using ordinary text commands with the bot's `/` prefix. `/r` is already used for roulette.
+
+| Command | Description |
+| --- | --- |
+| `/race` | Start a race or show the active one, including its odds and deadline. |
+| `/race bet 3 100` | Back horse #3 for 100 coins. Repeat with a different horse or amount to replace the current bet. |
+| `/race status` | Show the stage, time left, number of bettors and total stakes. |
+| `/race horses` | Show each horse's four traits, estimated winning probability and multiplier. |
+| `/race mybet` | Show your bet and potential total payout. |
+| `/race cancel` | Cancel your bet and recover its full stake while betting remains open. |
+| `/race history` | Show the group's latest five completed races. |
+| `/race stats` | Show your wins, losses, favorite horse, prizes, best win streak and recent results in that group. |
+| `/race help` | Show all available actions. |
+
+Each race closes automatically after 60 seconds, even if the initiator has left. By default there are six horses, one active bet per player, a 10–1,000 coin stake range and a 30-second cooldown between consecutive races. When the race finishes, the bot posts the animated classification and paid prizes. A race without bets can still finish as a normal exhibition.
+
+#### Probability and virtual payouts
+
+The field is generated independently of the bettors. Traits (speed, stamina, acceleration and consistency) affect the baseline speed, acceleration limit, late-race fatigue and random bursts. The engine integrates position and speed at 0.25-second steps over 240 m, records all snapshots, and interpolates finish times for classification. Per-race random form and segment-level variation allow all horses to win and change leads. Separate randomly generated seeds govern field/odds generation and the actual race. The actual simulation seed is saved before betting opens.
+
+Public probabilities use 2,048 simulations of the generated field, with one-count smoothing. The fixed multiplier is based on `0.90 / (p + 2 × sampling standard error)`, rounded down to one decimal and constrained to x1.1–x8. The sample allowance and payout cap help keep the expected virtual return below the stake. This is an estimate, and individual races remain random. The multiplier **includes the original stake**. A winning 100-coin bet at x2.3 gets 230 coins in total, including 130 coins of profit. Fractional coins are rounded down. There are no loss-recovery bonuses, streak-based intervention or player-dependent outcomes in this game.
+
+#### Persistence and recovery
+
+- The command uses the usual global/group authorization and casino gate. `src/core/casino/race/` contains the independent simulation, state machine and messages. `src/core/schedulers/race.scheduler.ts` polls MongoDB at startup and every two seconds. Each group is processed independently.
+- The lifecycle is `CREATED → BETTING → LOCKED → RUNNING → SETTLING → COMPLETED`. Before a result exists, a disabled casino/bot, removed group or race overdue by an hour can lead to `CANCELLED` and a full refund. Once a result exists, the scheduler finishes settlement with that result, including after a restart. Administrative casino resets finish or cancel outstanding races before resetting the group's economy.
+- `horse_races` stores the active race, fixed odds, seed, rules, participants, snapshots and ordered finish. A partial unique index enforces one active race per group. `horse_race_receipts` deduplicates mutation message IDs across races. Both completed records and receipts expire after 90 days (TTL indexes). Group removal also erases race records; active stakes are reconciled before wallets are removed.
+- `MongoRaceStore` operates on classic standalone MongoDB. Before moving coins, it persists one immutable pending operation in the race document. A revision check and the active-group unique index serialize competing writes. The existing `WalletService` and `CasinoBankService` apply each balance change and its ordered idempotency marker atomically within the same document using journaled writes. The wallet debit checks available funds in that write. A crash between documents leaves a recoverable pending operation, and the next scheduler tick completes it without repeating applied effects. During recovery, balances can reflect an operation before the race display catches up. The race blocks other mutations until recovery finishes.
+- Bet changes debit or refund only the difference, and update the bank's `games.race.net` ledger. Settlement persists the payout plan and marks the race completed only after all effects finish. Ordered markers are kept per group lifetime, rather than an ever-growing list of individual operations. JID normalization moves outstanding wagers with the same journal. If both aliases had open bets, the canonical one is kept and the other is refunded; wallet merges also have a recoverable transfer marker. A receipt recorded before a crash that occurred before the pending operation was written can consume that message without charging any coins; the player can submit a new command.
+- The persisted result is the sole input to rewards, classification and rendering. Final delivery has a persistent lease and retry state. If multimedia fails, the group gets the same textual classification and rewards. When the socket is offline, final delivery waits for reconnection. Failed sends are retried every 30 seconds, up to 24 attempts, without paying again. WhatsApp has no transactional send acknowledgement shared with MongoDB, so a crash immediately after a send can repeat the announcement. The recorded wallet effects remain idempotent.
+- Statistics are derived from the retained completed races, scoped to the requesting group; cancelled bets and races do not count. The shared bank's existing administrative reset also applies to its racing ledger.
+
+#### Configuration and deployment
+
+The settings live in [`race.config.ts`](src/core/casino/race/race.config.ts). No new environment flags or libraries are required. Change the values in the module and restart the bot.
+
+| Setting | Default |
+| --- | --- |
+| `enabled`, `horseCount` | `true`, 6 (supports 4–6) |
+| `bettingMs`, `cooldownMs` | 60,000 / 30,000 |
+| `minBet`, `maxBet`, `maxBettors` | 10 / 1,000 / 256 |
+| `minMultiplier`, `maxMultiplier`, `targetReturn` | 1.1 / 8 / 0.90 |
+| `probabilitySamples`, `distance`, `stepSeconds` | 2,048 / 240 m / 0.25 s |
+| `pollMs`, `abandonMs`, `maxConcurrentJobs` | 2,000 / 3,600,000 / 8 |
+| `historyDays`, `historyLimit` | 90 / 5 |
+| `media.width`, `media.height`, `media.fps`, `media.durationSeconds` | 960 × 540 / 16 FPS / 12 s |
+| `media.podiumSeconds`, `media.crf`, `media.format` | 2 / 23 / `mp4-gif` (or `mp4-video`) |
+| `media.maxConcurrent`, `media.timeoutMs`, `media.maxBytes` | 2 / 45,000 / 8 MiB |
+
+**A classic standalone MongoDB instance is supported for `/race`.** Use the existing `DB_URI` (for example, `mongodb://localhost:27017`) and `DB_NAME`. The race operation journal uses single-document atomic writes with MongoDB journaling enabled, so a replica set is unnecessary. The normal `bun install --frozen-lockfile`, `bun run start` and Docker image work unchanged. The startup process creates race indexes automatically.
+
+Original 2D horses and track are drawn with the existing `@napi-rs/canvas` and bundled DejaVu fonts in a separate Bun child process. FFmpeg (`ffmpeg-static`, already used by the casino) encodes the frames to muted H.264 MP4 with `yuv420p` and `faststart`. Baileys sends this with `gifPlayback` for WhatsApp's GIF-style animation, which provides better compression than a traditional animated GIF. The renderer limits workers, time and output size, removes all temporary files on completion/failure and sweeps abandoned temporary directories after 24 hours. Odds calibration also runs off the main bot thread.
+
+#### Preview and tests
+
+```bash
+bun run race:preview                  # artifacts/race-preview/race.mp4 and sample PNGs
+bun run race:preview /tmp/race-demo    # alternate output directory
+bun test src/core/casino/race          # pure engine, 98,000+ simulated races, lifecycle and command integration
+bunx tsc --noEmit
+bun test
+```
+
+The normal test suite runs without a database, network or WhatsApp. For an additional real database integration check, start an isolated local standalone instance (e.g. MongoDB 7):
+
+```bash
+mkdir -p /tmp/stark-race-db
+mongod --dbpath /tmp/stark-race-db --bind_ip localhost --port 27018
+# In another terminal:
+RACE_TEST_MONGODB_URI='mongodb://localhost:27018' bun run race:integration
+```
+
+The optional script creates a randomly named disposable database, checks simultaneous starts/bets, interrupted writes, JID migration, settlement retries, group purge and notification fallback with fictitious users, then drops that database. It never uses the configured production database. Preview artifacts are ignored by Git.
+
 ## Architecture
 
 ```
 src/
 ├── main.ts                        # Entry point
 ├── bootstrap.ts                   # App wiring: DB, command config seeding, WhatsApp client, schedulers
+├── application.container.ts      # Service and adapter bindings
+├── framework/                     # Constructor injection, tokens, service/command decorators
 ├── commands/
 │   ├── command.interface.ts       # CommandHandler contract (requiresAdmin, requiresOwner, requiresCasino, locked)
 │   ├── commands.enum.ts           # Command string constants
-│   ├── command.registry.ts        # List of active command handlers (aliases are separate instances)
+│   ├── command.registry.ts        # Decorated command classes and legacy handler instances
 │   ├── handle-command.ts          # Parses incoming text, applies config/role gates, dispatches
-│   ├── casino/                    # /casino, /cf, /sb, /r, /bj and their rules commands
+│   ├── casino/                    # /casino, /cf, /sb, /r, /bj, /race and their rules commands
 │   ├── config/                    # /groupconfig, /globaldisable, /globalenable, /setmessage, /setsummaryprompt
 │   ├── economy/                   # /balance, /pay, /payday, /shop
 │   ├── games/                     # /fish, /anvil, /inventory, /trade
@@ -158,12 +239,12 @@ src/
 │   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug, /player,
 │                                  # /ia, /invoke, /sticker, /quote and /q
 ├── core/
-│   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack: rules, payouts, machines, GIF/SVG renders
+│   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack, horse races: rules, payouts, machines, media
 │   ├── games/fishing/             # Rods, loot, XP, anvil pricing, cooldowns
 │   ├── player/                    # HP/regen, attack, catalogs (weapons, potions, drugs, luxuries), rank rewards
 │   ├── menus/                     # /help and shop/player menus
 │   ├── quote/                     # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
-│   ├── schedulers/                # Daily rank rewards, weekly AI summary (node-cron)
+│   ├── schedulers/                # Daily rank rewards, weekly AI summary, persistent horse race polling
 │   ├── summary/                   # LLM providers (Gemini / OpenAI / OpenAI-compatible) and summary service
 │   └── whatsapp/
 │       ├── client.ts              # Baileys socket lifecycle (connect/reconnect)
@@ -184,6 +265,37 @@ src/
     ├── pendingConfirmationStore.ts  # In-memory, TTL'd state for /purge, /reset, /trade and /sticker (expired entries are swept on every write)
     └── logger.ts                    # Leveled, namespaced logger
 ```
+
+### Constructor injection and command decorators
+
+New services can use the small framework in `src/framework/`. Class decorators declare constructor dependencies explicitly and the application container creates one lazy instance of each registered dependency. Use a `Token<T>` when a dependency is an interface or a function. This works with standard TypeScript decorators in Bun and does not require reflection metadata or an external DI library.
+
+```ts
+@Service()
+class GreetingService {
+  greet(): string {
+    return "Hola";
+  }
+}
+
+@Command({ command: "/greet", description: "Say hello" }, GreetingService, TEXT_SENDER)
+class GreetingCommand extends BaseCommand {
+  constructor(
+    private readonly greetings: GreetingService,
+    private readonly send: TextSender,
+  ) {
+    super();
+  }
+
+  override async execute(_message: string, group: string): Promise<void> {
+    await this.send(group, this.greetings.greet());
+  }
+}
+```
+
+Add the command class to `command.registry.ts`, the command string to `commands.enum.ts`, and its help entry. `resolveCommands` combines decorated classes with existing command instances and rejects duplicate names. `@Command` supports the existing `requiresAdmin`, `requiresOwner`, `requiresCasino` and `locked` metadata, interpreted by `HandleCommand`.
+
+Use `application.container.ts` to bind concrete services and interface tokens. For example, `RACE_STORE` resolves to `MongoRaceStore`, and commands, the race scheduler and cleanup all use the same `RaceService` instance. WhatsApp callbacks are bound at the transport edge in `whatsapp.bindings.ts`. Business modules receive dependencies through constructors. They can be instantiated directly with fake dependencies in tests. Existing command handlers remain compatible and can be migrated progressively when they are touched.
 
 ## Prerequisites
 
@@ -256,24 +368,32 @@ This builds and starts the bot container (MongoDB is not included: point `DB_URI
 docker compose logs -f
 ```
 
-## Running tests
+## Code quality and tests
 
 ```bash
+bun run lint          # ESLint
+bun run lint:fix      # apply safe ESLint fixes
+bun run format        # Prettier for TypeScript source and tooling config
+bun run format:check  # verify formatting
+bun run typecheck     # TypeScript
 bun test
 ```
+
+ESLint enforces TypeScript correctness rules and type-only imports. Prettier handles formatting. `src/framework/` and the race module also reject explicit `any`, while legacy integrations and test doubles can be migrated incrementally.
 
 Tests are colocated with the code they cover (e.g. `user.service.ts` next to `user.service.test.ts`). Current coverage:
 
 - Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
+- Horse races (simulation, probability calibration, rendering snapshots, atomic effects, concurrent players/groups and interrupted-write recovery)
 - Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
 - Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/player`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/bj`
 - Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
 The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.
 
-CI runs on every push via GitHub Actions: `bun test` plus a `tsc --noEmit` type-check, so a red badge above means either a failing test or a type error, not deployment status.
+CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun test suite on pushes and pull requests to `main`.
 
 ## Roadmap
 

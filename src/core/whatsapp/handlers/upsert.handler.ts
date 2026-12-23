@@ -1,9 +1,11 @@
-import { type GroupMetadata, type WASocket } from "baileys";
+import { applicationContainer } from "../../../application.container";
+import { RaceIdentityService } from "../../../database/services/RaceService/race.identity";
+import type { GroupMetadata, WASocket } from "baileys";
 import { HandleCommand } from "../../../commands/handle-command";
 import type { Group } from "../../../database/interfaces/group.interface";
 import { GroupService } from "../../../database/services/GroupService/group.service";
 import { WalletService } from "../../../database/services/WalletService/wallet.service";
-import { isGroupJid, removeLidSuffix } from "../../../shared/utils/jid/jid";
+import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { participantJid } from "../../../shared/utils/jid/identity-map";
 import logger from "../../../shared/utils/logger/logger";
 import { UserService } from "../../../database/services/UserService/user.service";
@@ -17,7 +19,8 @@ import { MessageHistoryService } from "../../../database/services/MessageHistory
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { stopGroupActivity } from "../../../commands/config/botToggle.command";
 import { GroupCleanupService } from "../../../database/services/GroupCleanupService/group-cleanup.service";
-import { identityResolver } from "../identity";
+import { rekeyWhatsappIdentity } from "../../../database/services/UserService/user-identity";
+import { IdentityResolver } from "../identity";
 import { includesSelf } from "../self-jid";
 import { processIncomingMessage } from "./upsert/process-one";
 import type { UpsertServices } from "./upsert/types";
@@ -30,13 +33,28 @@ const JOIN_CASH_BONUS = 1_000;
  * Handles commands, gratitude messages, and auto-replies.
  */
 export function MessageUpsertEvents(sock: WASocket) {
-  const groupService = new GroupService();
-  const handleCommand = new HandleCommand();
-  const userService = new UserService();
-  const walletService = new WalletService();
-  const groupSummaryConfigService = new GroupSummaryConfigService();
-  const groupCleanupService = new GroupCleanupService();
-  const messageHistoryService = new MessageHistoryService();
+  const groupService = applicationContainer.resolve(GroupService);
+  const handleCommand = applicationContainer.resolve(HandleCommand);
+  const userService = applicationContainer.resolve(UserService);
+  const walletService = applicationContainer.resolve(WalletService);
+  const groupSummaryConfigService = applicationContainer.resolve(
+    GroupSummaryConfigService,
+  );
+  const groupCleanupService = applicationContainer.resolve(GroupCleanupService);
+  const messageHistoryService = applicationContainer.resolve(
+    MessageHistoryService,
+  );
+  const raceIdentityService = applicationContainer.resolve(RaceIdentityService);
+
+  const identity = new IdentityResolver({
+    pnForLid: (lid) => sock.signalRepository.lidMapping.getPNForLID(lid),
+    groupParticipants: async (groupJid) =>
+      (await sock.groupMetadata(groupJid)).participants ?? [],
+    rekey: (groupJid, from, to) =>
+      rekeyWhatsappIdentity(groupJid, from, to, (group, alias, phone) =>
+        raceIdentityService.rekeyWallet(group, alias, phone),
+      ),
+  });
 
   const services: UpsertServices = {
     groupService,
@@ -44,6 +62,7 @@ export function MessageUpsertEvents(sock: WASocket) {
     userService,
     groupSummaryConfigService,
     messageHistoryService,
+    identity,
   };
 
   sock.ev.on("messages.upsert", async ({ messages }) => {
@@ -103,6 +122,22 @@ export function MessageUpsertEvents(sock: WASocket) {
     }
   }
 
+  // Subject changes while online; offline ones are caught on connect.
+  sock.ev.on("groups.update", async (updates) => {
+    for (const update of updates) {
+      try {
+        const subject = update.subject?.trim();
+        if (!update.id || !subject) continue;
+        if (!isGroupAllowedInCurrentEnv(update.id)) continue;
+        if (await groupService.setName(update.id, subject)) {
+          logger.info(`Grupo renombrado: ${update.id}`);
+        }
+      } catch (error) {
+        logger.error("Error procesando groups.update", { error });
+      }
+    }
+  });
+
   sock.ev.on("groups.upsert", async (groups) => {
     for (const groupInfo of groups) {
       try {
@@ -134,7 +169,7 @@ export function MessageUpsertEvents(sock: WASocket) {
         }
 
         // Same ids as when these people write: in LID groups `id` is a LID.
-        const idUserList = await identityResolver.resolveParticipants(
+        const idUserList = await identity.resolveParticipants(
           participants,
           groupJid,
         );

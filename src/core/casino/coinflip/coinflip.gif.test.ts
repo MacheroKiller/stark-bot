@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  landingFlipDegrees,
-  spinFramePose,
-} from "./coinflip.gif";
+import { landingFlipDegrees, spinFramePose } from "./coinflip.gif";
 import { visibleSideAtAngle } from "./coinflip.svg";
 
 describe("landingFlipDegrees", () => {

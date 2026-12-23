@@ -10,7 +10,7 @@ const OPTION_ALIASES: Record<string, (o: QuoteCommandOptions) => void> = {
   anonymous: (o) => (o.anonymous = true),
   anon: (o) => (o.anonymous = true),
   anonimo: (o) => (o.anonymous = true),
-  "anónimo": (o) => (o.anonymous = true),
+  anónimo: (o) => (o.anonymous = true),
   image: (o) => (o.output = "image"),
   img: (o) => (o.output = "image"),
   png: (o) => (o.output = "image"),
@@ -24,8 +24,7 @@ const OPTION_ALIASES: Record<string, (o: QuoteCommandOptions) => void> = {
 export const QUOTE_OPTION_WORDS = Object.keys(OPTION_ALIASES);
 
 export type ParsedQuoteOptions =
-  | { ok: true; options: QuoteCommandOptions }
-  | { ok: false; invalid: string[] };
+  { ok: true; options: QuoteCommandOptions } | { ok: false; invalid: string[] };
 
 export function defaultQuoteOptions(): QuoteCommandOptions {
   return {

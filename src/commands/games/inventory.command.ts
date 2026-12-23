@@ -22,7 +22,8 @@ export class InventoryCommand implements CommandHandler {
     userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!(await requireGroup(groupSender, "`/inventory` — tus ítems de pesca"))) return;
+    if (!(await requireGroup(groupSender, "`/inventory` — tus ítems de pesca")))
+      return;
 
     const player = await this.userService.findOrCreatePlayer(
       groupSender,

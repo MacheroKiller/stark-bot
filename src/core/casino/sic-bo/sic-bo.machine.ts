@@ -23,12 +23,8 @@ import {
 } from "../casino-revenge";
 import { rollSicBoDice, sumDice } from "./dice";
 import { sicBoBetBook, type SicBoBet } from "./sic-bo.bets";
-import { type SicBoDice } from "./sic-bo.evaluate";
-import {
-  getSicBoOdds,
-  payoutAmount,
-  profitAmount,
-} from "./sic-bo.payouts";
+import type { SicBoDice } from "./sic-bo.evaluate";
+import { getSicBoOdds, payoutAmount, profitAmount } from "./sic-bo.payouts";
 import { renderSicBoPng } from "./sic-bo.render";
 
 const BETTING_MS = 30_000;

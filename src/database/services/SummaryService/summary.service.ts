@@ -95,7 +95,7 @@ export class SummaryService {
           const status = (error as { status?: unknown })?.status;
           logger.warn(
             `[SummaryService] Intento ${attempt} falló (status=${status}) para ${input.groupName}. ` +
-            `Reintentando en ${Math.round(delayMs / 1000)}s…`,
+              `Reintentando en ${Math.round(delayMs / 1000)}s…`,
           );
         },
       },
@@ -117,7 +117,7 @@ export class SummaryService {
 
     const usable =
       template.includes("{{CURRENT_DATE}}") &&
-        template.includes("{{WEEKLY_HISTORY}}")
+      template.includes("{{WEEKLY_HISTORY}}")
         ? template
         : DEFAULT_PROMPT_TEMPLATE;
 

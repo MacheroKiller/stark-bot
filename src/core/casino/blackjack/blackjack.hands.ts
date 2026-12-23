@@ -11,8 +11,7 @@ export interface BlackjackHand {
 }
 
 export type PlaceHandResult =
-  | { ok: true; hand: BlackjackHand }
-  | { ok: false; reason: "already_bet" };
+  { ok: true; hand: BlackjackHand } | { ok: false; reason: "already_bet" };
 
 /** In-memory blackjack hands for the current group round. */
 export class BlackjackHandBook {

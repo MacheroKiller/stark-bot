@@ -33,7 +33,9 @@ const groupUsernameCache = new TtlCache<string, Map<string, string>>({
 });
 const groupUsernameInFlight = new Map<string, Promise<Map<string, string>>>();
 
-async function loadGroupUsernames(groupJid: string): Promise<Map<string, string>> {
+async function loadGroupUsernames(
+  groupJid: string,
+): Promise<Map<string, string>> {
   const cached = groupUsernameCache.get(groupJid);
   if (cached) return cached;
   const pending = groupUsernameInFlight.get(groupJid);
@@ -45,7 +47,10 @@ async function loadGroupUsernames(groupJid: string): Promise<Map<string, string>
       const metadata = await Promise.race([
         whatsappClient.getSocket().groupMetadata(groupJid),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Timed out")), QUOTE_CONFIG.avatarDownloadTimeoutMs),
+          setTimeout(
+            () => reject(new Error("Timed out")),
+            QUOTE_CONFIG.avatarDownloadTimeoutMs,
+          ),
         ),
       ]);
       for (const p of metadata.participants ?? []) {
@@ -77,10 +82,15 @@ function getAvatarService(): AvatarService {
 
 async function downloadQuotedImage(stub: WAMessage): Promise<Buffer> {
   const sock = whatsappClient.getSocket();
-  const buffer = await downloadMediaMessage(stub, "buffer", {}, {
-    logger: sock.logger,
-    reuploadRequest: sock.updateMediaMessage,
-  });
+  const buffer = await downloadMediaMessage(
+    stub,
+    "buffer",
+    {},
+    {
+      logger: sock.logger,
+      reuploadRequest: sock.updateMediaMessage,
+    },
+  );
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error("Empty image");
   }
@@ -110,7 +120,8 @@ export function defaultQuoteServiceDeps(): QuoteServiceDeps {
     },
     render: renderQuotePng,
     toSticker: quotePngToStickerWebp,
-    sendSticker: (chatJid, webp, quoted) => sendStickerToGroup(chatJid, webp, quoted),
+    sendSticker: (chatJid, webp, quoted) =>
+      sendStickerToGroup(chatJid, webp, quoted),
     sendImage: (chatJid, png, quoted) =>
       sendImageToGroup(chatJid, png, undefined, undefined, {
         quoted,

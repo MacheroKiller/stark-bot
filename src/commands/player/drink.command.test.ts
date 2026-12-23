@@ -39,7 +39,10 @@ describe("DrinkCommand", () => {
   });
 
   test("no gasta bebida si HP está full", async () => {
-    findOrCreatePlayer.mockResolvedValue({ hp: 100, inventory: { potions: [] } });
+    findOrCreatePlayer.mockResolvedValue({
+      hp: 100,
+      inventory: { potions: [] },
+    });
     const command = new DrinkCommand(fakeUsers);
     await command.execute("/drink 1", GROUP, SENDER);
 
@@ -53,7 +56,10 @@ describe("DrinkCommand", () => {
   });
 
   test("sin poción en bolsa", async () => {
-    findOrCreatePlayer.mockResolvedValue({ hp: 50, inventory: { potions: [] } });
+    findOrCreatePlayer.mockResolvedValue({
+      hp: 50,
+      inventory: { potions: [] },
+    });
     consumePotion.mockResolvedValue(null);
     const command = new DrinkCommand(fakeUsers);
     await command.execute("/drink 1", GROUP, SENDER);
@@ -68,7 +74,10 @@ describe("DrinkCommand", () => {
   });
 
   test("bebe y cura", async () => {
-    findOrCreatePlayer.mockResolvedValue({ hp: 50, inventory: { potions: [] } });
+    findOrCreatePlayer.mockResolvedValue({
+      hp: 50,
+      inventory: { potions: [] },
+    });
     consumePotion.mockResolvedValue({ hp: 50 });
     healHp.mockResolvedValue({ hp: 55 });
 

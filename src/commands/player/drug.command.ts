@@ -64,12 +64,7 @@ export class DrugCommand implements CommandHandler {
       return;
     }
 
-    drugBuffs.activate(
-      groupSender,
-      userSender,
-      drug.effect,
-      drug.durationMs,
-    );
+    drugBuffs.activate(groupSender, userSender, drug.effect, drug.durationMs);
 
     await sendMessageToGroup(
       groupSender,

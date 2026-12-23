@@ -4,7 +4,11 @@ import { syncGroupAdmins, type AdminSyncDeps } from "./admin-sync";
 
 function group(
   id: string,
-  participants: { id: string; phoneNumber?: string; admin?: "admin" | "superadmin" | null }[],
+  participants: {
+    id: string;
+    phoneNumber?: string;
+    admin?: "admin" | "superadmin" | null;
+  }[],
 ): GroupMetadata {
   return { id, subject: id, participants } as unknown as GroupMetadata;
 }

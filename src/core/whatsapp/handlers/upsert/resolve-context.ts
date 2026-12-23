@@ -11,7 +11,9 @@ import {
 } from "../../../../shared/utils/jid/jid";
 import { learnIdentity } from "../../../../shared/utils/jid/identity-map";
 import { pressedCommandFromMessage } from "../../buttons";
-import { identityResolver } from "../../identity";
+import type { IdentityResolver } from "../../identity";
+
+export type SenderIdentity = Pick<IdentityResolver, "resolveInGroup">;
 
 export type ResolvedMessage = {
   msg: WAMessage;
@@ -27,6 +29,7 @@ export async function resolveMessageContext(
   msg: WAMessage,
   handleCommand: HandleCommand,
   userService: UserService,
+  identity: SenderIdentity,
 ): Promise<ResolvedMessage | null> {
   const pressed = pressedCommandFromMessage(msg);
 
@@ -60,7 +63,7 @@ export async function resolveMessageContext(
     }
   }
 
-  await stabilizeSenderIdentity(msg, context);
+  await stabilizeSenderIdentity(msg, context, identity);
 
   return {
     msg,
@@ -81,6 +84,7 @@ export async function resolveMessageContext(
 async function stabilizeSenderIdentity(
   msg: WAMessage,
   context: ContextMessageDTO,
+  identity: SenderIdentity,
 ): Promise<void> {
   const primary =
     msg.key?.participant ||
@@ -90,9 +94,6 @@ async function stabilizeSenderIdentity(
   const alt = messageSenderAlt(msg);
   learnIdentity(primary, alt);
 
-  context.senderJid = await identityResolver.resolveInGroup(
-    primary,
-    context.groupJid,
-  );
-  if (alt) await identityResolver.resolveInGroup(alt, context.groupJid);
+  context.senderJid = await identity.resolveInGroup(primary, context.groupJid);
+  if (alt) await identity.resolveInGroup(alt, context.groupJid);
 }

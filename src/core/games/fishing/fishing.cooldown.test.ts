@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  FISHING_COOLDOWN_MS,
-  FishingCooldown,
-} from "./fishing.cooldown";
+import { FISHING_COOLDOWN_MS, FishingCooldown } from "./fishing.cooldown";
 
 describe("FishingCooldown", () => {
   test("allows first cast then blocks until cooldown", () => {

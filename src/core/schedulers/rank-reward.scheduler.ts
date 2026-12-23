@@ -94,11 +94,7 @@ export class RankRewardScheduler {
         if (amount <= 0) continue;
 
         try {
-          await this.walletService.credit(
-            groupJid,
-            user.whatsappId,
-            amount,
-          );
+          await this.walletService.credit(groupJid, user.whatsappId, amount);
           lines.push({
             whatsappId: user.whatsappId,
             position,

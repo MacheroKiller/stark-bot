@@ -23,7 +23,10 @@ export class QuoteCommand implements CommandHandler {
 
   constructor(
     private readonly run: typeof createAndSendQuote = createAndSendQuote,
-    private readonly sendText: (chatJid: string, text: string) => Promise<void> = sendQuoteText,
+    private readonly sendText: (
+      chatJid: string,
+      text: string,
+    ) => Promise<void> = sendQuoteText,
   ) {}
 
   async execute(

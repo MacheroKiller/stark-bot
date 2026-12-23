@@ -1,6 +1,6 @@
 /**
  * Enchanted books for fishing rods (applied on the anvil).
- * Levels I–II come from fishing treasure, III only from combining two II.
+ * They come from fishing treasure or from combining two equal books.
  * Not sold in the shop.
  */
 
@@ -76,7 +76,9 @@ export function getEnchantBook(
   kind: EnchantKind,
   level: 1 | 2 | 3,
 ): EnchantBook | undefined {
-  return ENCHANT_BOOKS.find((book) => book.kind === kind && book.level === level);
+  return ENCHANT_BOOKS.find(
+    (book) => book.kind === kind && book.level === level,
+  );
 }
 
 /** Identical books consumed by one anvil combination. */
@@ -95,7 +97,9 @@ export function bookCombination(
   level: number,
 ): BookCombination | null {
   const from = ENCHANT_BOOKS.find((b) => b.kind === kind && b.level === level);
-  const to = ENCHANT_BOOKS.find((b) => b.kind === kind && b.level === level + 1);
+  const to = ENCHANT_BOOKS.find(
+    (b) => b.kind === kind && b.level === level + 1,
+  );
   return from && to ? { from, to, xpCost: from.xpCost } : null;
 }
 

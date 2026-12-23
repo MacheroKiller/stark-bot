@@ -1,5 +1,4 @@
 import type { proto } from "baileys";
-import { rekeyWhatsappIdentity } from "../../database/services/UserService/user-identity";
 import { TtlCache } from "../../shared/utils/cache/ttl-cache";
 import {
   canonicalUserJid,
@@ -20,22 +19,9 @@ const METADATA_RETRY_MS = 5 * 60_000;
 export interface IdentityDeps {
   pnForLid: (lid: string) => Promise<string | null | undefined>;
   groupParticipants: (groupJid: string) => Promise<ParticipantIds[]>;
+  /** Moves stored data; must go through the race journal for wallets. */
   rekey: (groupJid: string, from: string, to: string) => Promise<void>;
 }
-
-// Lazy: the client imports the message handlers, which import this module.
-async function socket() {
-  const { whatsappClient } = await import("./client");
-  return whatsappClient.getSocket();
-}
-
-const defaultDeps: IdentityDeps = {
-  pnForLid: async (lid) =>
-    (await socket()).signalRepository.lidMapping.getPNForLID(lid),
-  groupParticipants: async (groupJid) =>
-    (await (await socket()).groupMetadata(groupJid)).participants ?? [],
-  rekey: rekeyWhatsappIdentity,
-};
 
 /**
  * Turns whatever id WhatsApp sent (LID or phone, with or without device) into
@@ -48,7 +34,7 @@ export class IdentityResolver {
     maxEntries: 500,
   });
 
-  constructor(private readonly deps: IdentityDeps = defaultDeps) {}
+  constructor(private readonly deps: IdentityDeps) {}
 
   /** Canonical id: phone JID when it can be found, else the LID. */
   async resolve(
@@ -148,28 +134,6 @@ export class IdentityResolver {
     };
   }
 
-  /**
-   * The ids WhatsApp itself uses for these members right now (LIDs in LID
-   * groups), for calls such as `groupParticipantsUpdate`.
-   */
-  async toParticipantIds(groupJid: string, jids: string[]): Promise<string[]> {
-    try {
-      const byCanonical = new Map(
-        (await this.deps.groupParticipants(groupJid)).map((p) => [
-          participantJid(p),
-          p.id,
-        ]),
-      );
-      return jids.map((jid) => byCanonical.get(canonicalUserJid(jid)) ?? jid);
-    } catch (error) {
-      logger.warn("[identity] Group metadata lookup failed", {
-        groupJid,
-        error,
-      });
-      return jids;
-    }
-  }
-
   private async moveData(
     groupJid: string,
     from: string,
@@ -184,4 +148,29 @@ export class IdentityResolver {
   }
 }
 
-export const identityResolver = new IdentityResolver();
+// Lazy: the client imports the message handlers, which import this module.
+async function liveParticipants(groupJid: string): Promise<ParticipantIds[]> {
+  const { whatsappClient } = await import("./client");
+  const metadata = await whatsappClient.getSocket().groupMetadata(groupJid);
+  return metadata.participants ?? [];
+}
+
+/**
+ * The ids WhatsApp itself uses for these members right now (LIDs in LID
+ * groups), for calls such as `groupParticipantsUpdate`.
+ */
+export async function toParticipantIds(
+  groupJid: string,
+  jids: string[],
+  groupParticipants: IdentityDeps["groupParticipants"] = liveParticipants,
+): Promise<string[]> {
+  try {
+    const byCanonical = new Map(
+      (await groupParticipants(groupJid)).map((p) => [participantJid(p), p.id]),
+    );
+    return jids.map((jid) => byCanonical.get(canonicalUserJid(jid)) ?? jid);
+  } catch (error) {
+    logger.warn("[identity] Group metadata lookup failed", { groupJid, error });
+    return jids;
+  }
+}

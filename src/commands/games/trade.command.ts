@@ -153,8 +153,9 @@ export class TradeCommand implements CommandHandler {
         if (!parsed) return null;
         return { ...parsed, offer: entry.data };
       })
-      .filter((row): row is { from: string; to: string; offer: TradeOffer } =>
-        row !== null,
+      .filter(
+        (row): row is { from: string; to: string; offer: TradeOffer } =>
+          row !== null,
       );
   }
 
@@ -196,7 +197,8 @@ export class TradeCommand implements CommandHandler {
       .filter((row) => row.to === userJid)
       .slice(0, MAX_QUICK_REPLIES - 1);
     await this.askWithButtons(groupJid, lines.join("\n"), [...partners], {
-      body: incoming.length > 0 ? "¿Qué ofertas aceptás?" : "Tus ofertas de trade",
+      body:
+        incoming.length > 0 ? "¿Qué ofertas aceptás?" : "Tus ofertas de trade",
       buttons: [
         ...incoming.map(({ offer }) =>
           commandButton(`✅ ${label(offer)}`, `/trade accept ${offer.id}`),
@@ -344,17 +346,19 @@ export class TradeCommand implements CommandHandler {
 
     const question = `🎒 @${removeLidSuffix(draft.from)}, ¿qué le das a @${removeLidSuffix(draft.to)}?`;
     await this.askWithButtons(groupJid, question, [draft.from, draft.to], {
-      body: shown
-        .map((s) => `*${s.index}.* ${s.name} · x${s.qty}`)
-        .join("\n"),
+      body: shown.map((s) => `*${s.index}.* ${s.name} · x${s.qty}`).join("\n"),
       footer: pages > 1 ? `Página ${page} de ${pages}` : undefined,
       buttons: [
         // Number first: long names are cut and would look the same.
         ...shown.map((s) =>
           commandButton(`${s.index}. ${s.name}`, `${run} ${s.index}`),
         ),
-        ...(page > 1 ? [commandButton("⬅️ Anterior", `${run} p${page - 1}`)] : []),
-        ...(page < pages ? [commandButton("➡️ Más", `${run} p${page + 1}`)] : []),
+        ...(page > 1
+          ? [commandButton("⬅️ Anterior", `${run} p${page - 1}`)]
+          : []),
+        ...(page < pages
+          ? [commandButton("➡️ Más", `${run} p${page + 1}`)]
+          : []),
       ],
     });
   }
@@ -403,7 +407,10 @@ export class TradeCommand implements CommandHandler {
       return false;
     }
     if (!Number.isInteger(qty) || qty < 1) {
-      await sendMessageToGroup(groupJid, "La cantidad tiene que ser un entero ≥ 1.");
+      await sendMessageToGroup(
+        groupJid,
+        "La cantidad tiene que ser un entero ≥ 1.",
+      );
       return false;
     }
 
@@ -423,7 +430,11 @@ export class TradeCommand implements CommandHandler {
     }
 
     const offer: TradeOffer = { id: newId(), lootId: loot.id, qty, index };
-    setPendingConfirmation(tradeKey(groupJid, userJid, toJid), offer, TRADE_TTL_MS);
+    setPendingConfirmation(
+      tradeKey(groupJid, userJid, toJid),
+      offer,
+      TRADE_TTL_MS,
+    );
 
     // Answering an offer renews it, so both sides expire together and nobody
     // ends up giving their item for one that has just expired.
@@ -445,7 +456,12 @@ export class TradeCommand implements CommandHandler {
         commandButton("✅ Aceptar", `/trade accept ${offer.id}`),
         ...(theirs
           ? []
-          : [commandButton("🔁 Dar algo a cambio", `/trade counter ${offer.id}`)]),
+          : [
+              commandButton(
+                "🔁 Dar algo a cambio",
+                `/trade counter ${offer.id}`,
+              ),
+            ]),
         commandButton("❌ Rechazar", `/trade cancel ${offer.id}`),
       ],
     });
@@ -458,7 +474,9 @@ export class TradeCommand implements CommandHandler {
     userJid: string,
     offerId: string | undefined,
   ): Promise<{ from: string; to: string; offer: TradeOffer } | null> {
-    const row = this.offersInGroup(groupJid).find((r) => r.offer.id === offerId);
+    const row = this.offersInGroup(groupJid).find(
+      (r) => r.offer.id === offerId,
+    );
     if (row?.to === userJid) return row;
     await sendMessageToGroup(
       groupJid,
@@ -627,7 +645,12 @@ export class TradeCommand implements CommandHandler {
       );
       return;
     }
-    await this.userService.addFishLoot(groupJid, userJid, offer.lootId, offer.qty);
+    await this.userService.addFishLoot(
+      groupJid,
+      userJid,
+      offer.lootId,
+      offer.qty,
+    );
   }
 }
 

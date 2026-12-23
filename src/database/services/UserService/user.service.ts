@@ -1,7 +1,5 @@
-import type {
-  InventoryItem,
-  User,
-} from "../../interfaces/user.interface";
+import { Service } from "../../../framework/container";
+import type { InventoryItem, User } from "../../interfaces/user.interface";
 import {
   DEFAULT_PLAYER_HP,
   DEFAULT_ROD_ENCHANTMENTS,
@@ -47,6 +45,7 @@ function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
  * - Manage administrator status.
  * - Ensure player fields (hp / inventory) exist.
  */
+@Service()
 export class UserService {
   /**
    * Finds a user by WhatsApp and group identifiers.
@@ -109,10 +108,8 @@ export class UserService {
     const needsHand = !user.inventory || !Array.isArray(user.inventory.hand);
     const needsPotions =
       !user.inventory || !Array.isArray(user.inventory.potions);
-    const needsDrugs =
-      !user.inventory || !Array.isArray(user.inventory.drugs);
-    const needsFish =
-      !user.inventory || !Array.isArray(user.inventory.fish);
+    const needsDrugs = !user.inventory || !Array.isArray(user.inventory.drugs);
+    const needsFish = !user.inventory || !Array.isArray(user.inventory.fish);
     const needsEnchantBooks =
       !user.inventory || !Array.isArray(user.inventory.enchantBooks);
     const needsFishingRod =

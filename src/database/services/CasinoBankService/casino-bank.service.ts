@@ -1,3 +1,6 @@
+import { Service } from "../../../framework/container";
+import { RACE_WRITE } from "../../interfaces/race-effect.interface";
+import type { RaceEffectKey } from "../../../core/casino/race/race.types";
 import type {
   CasinoBank,
   CasinoGameId,
@@ -14,7 +17,11 @@ const EMPTY_GAME_LEDGERS = {
 } as const;
 
 function assertPositiveAmount(amount: number, label = "amount"): void {
-  if (!Number.isFinite(amount) || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (
+    !Number.isFinite(amount) ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  ) {
     throw new Error(`Invalid ${label}: ${amount}`);
   }
 }
@@ -24,6 +31,7 @@ function assertPositiveAmount(amount: number, label = "amount"): void {
  * Credits/debits update both `balance` and the per-game `net`.
  * Balance is allowed to go negative.
  */
+@Service()
 export class CasinoBankService {
   async getOrCreate(): Promise<CasinoBank> {
     const now = new Date();
@@ -38,7 +46,10 @@ export class CasinoBankService {
         },
         $set: { updatedAt: now },
       },
-      { upsert: true, returnDocument: "after" },
+      {
+        upsert: true,
+        returnDocument: "after",
+      },
     );
 
     if (!bank) {
@@ -141,6 +152,28 @@ export class CasinoBankService {
     }
 
     return bank;
+  }
+
+  /** Single-document idempotent race ledger update. The group watermark survives bank resets. */
+  async applyRaceEffect(key: RaceEffectKey, amount: number): Promise<void> {
+    if (!Number.isSafeInteger(amount))
+      throw new Error("Invalid race bank effect");
+    await this.getOrCreate();
+    const path = `raceEffects.${key.scope}`;
+    await getCasinoBankCollection().updateOne(
+      {
+        _id: CASINO_BANK_ID,
+        $or: [
+          { [path]: { $exists: false } },
+          { [path]: { $lt: key.sequence } },
+        ],
+      },
+      {
+        $inc: { balance: amount, "games.race.net": amount },
+        $set: { [path]: key.sequence, updatedAt: new Date() },
+      },
+      RACE_WRITE,
+    );
   }
 
   /** Player stake (or other intake) attributed to a game. */

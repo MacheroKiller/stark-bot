@@ -1,4 +1,8 @@
-import { getInteractiveResponse, type NativeFlowButton, type proto } from "baileys";
+import {
+  getInteractiveResponse,
+  type NativeFlowButton,
+  type proto,
+} from "baileys";
 import { isGroupJid } from "../../shared/utils/jid/jid";
 
 /**
@@ -25,7 +29,9 @@ const GROUP_COMMAND_PREFIX = "gcmd:";
 
 export type ButtonCheck = { ok: true } | { ok: false; reason: string };
 
-export function validateButtons(buttons: readonly NativeFlowButton[]): ButtonCheck {
+export function validateButtons(
+  buttons: readonly NativeFlowButton[],
+): ButtonCheck {
   if (buttons.length === 0) return { ok: false, reason: "no buttons" };
 
   const kinds = buttons.map((b) => ("type" in b ? b.type : b.name));
@@ -33,13 +39,22 @@ export function validateButtons(buttons: readonly NativeFlowButton[]): ButtonChe
   const ctas = kinds.filter((k) => k.startsWith("cta_")).length;
 
   if (quickReplies > 0 && ctas > 0) {
-    return { ok: false, reason: "quick replies and call-to-action buttons can't be mixed" };
+    return {
+      ok: false,
+      reason: "quick replies and call-to-action buttons can't be mixed",
+    };
   }
   if (quickReplies > MAX_QUICK_REPLIES) {
-    return { ok: false, reason: `more than ${MAX_QUICK_REPLIES} quick replies` };
+    return {
+      ok: false,
+      reason: `more than ${MAX_QUICK_REPLIES} quick replies`,
+    };
   }
   if (ctas > MAX_CTA_BUTTONS) {
-    return { ok: false, reason: `more than ${MAX_CTA_BUTTONS} call-to-action buttons` };
+    return {
+      ok: false,
+      reason: `more than ${MAX_CTA_BUTTONS} call-to-action buttons`,
+    };
   }
   return { ok: true };
 }
@@ -53,7 +68,11 @@ export function buttonLabel(text: string): string {
 
 /** Quick reply that runs `command` in the chat where it is pressed. */
 export function commandButton(text: string, command: string): NativeFlowButton {
-  return { type: "quick_reply", id: `${COMMAND_PREFIX}${command}`, text: buttonLabel(text) };
+  return {
+    type: "quick_reply",
+    id: `${COMMAND_PREFIX}${command}`,
+    text: buttonLabel(text),
+  };
 }
 
 /** Quick reply that runs `command` in `groupJid`, wherever it is pressed. */
@@ -83,7 +102,9 @@ export interface PressedCommand {
 }
 
 /** Decodes a `cmd:` / `gcmd:` button id. Other ids (e.g. `bj:hit`) → null. */
-export function parseCommandButtonId(id: string | undefined): PressedCommand | null {
+export function parseCommandButtonId(
+  id: string | undefined,
+): PressedCommand | null {
   if (!id) return null;
 
   if (id.startsWith(COMMAND_PREFIX)) {
@@ -111,7 +132,9 @@ export function pressedCommandFromMessage(
 }
 
 /** Plain-text version of command buttons, for when buttons can't be sent. */
-export function buttonsFallbackText(buttons: readonly NativeFlowButton[]): string {
+export function buttonsFallbackText(
+  buttons: readonly NativeFlowButton[],
+): string {
   const lines = buttons.flatMap((button) => {
     if (!("type" in button) || button.type !== "quick_reply") return [];
     const pressed = parseCommandButtonId(button.id);

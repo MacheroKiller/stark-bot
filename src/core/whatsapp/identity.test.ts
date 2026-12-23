@@ -6,7 +6,11 @@ import {
   learnIdentity,
   type ParticipantIds,
 } from "../../shared/utils/jid/identity-map";
-import { IdentityResolver, type IdentityDeps } from "./identity";
+import {
+  IdentityResolver,
+  toParticipantIds,
+  type IdentityDeps,
+} from "./identity";
 
 const GROUP = "120363000000000001@g.us";
 const LID = "222222222222222@lid";
@@ -87,9 +91,9 @@ describe("IdentityResolver", () => {
       mentionMsg(PN, LID),
       GROUP,
     );
-    expect(
-      result.message?.extendedTextMessage?.contextInfo?.participant,
-    ).toBe(LID);
+    expect(result.message?.extendedTextMessage?.contextInfo?.participant).toBe(
+      LID,
+    );
     expect(canonicalUserJid(LID)).toBe(PN);
   });
 
@@ -112,11 +116,12 @@ describe("IdentityResolver", () => {
   });
 
   test("translates back to the ids WhatsApp uses in the group", async () => {
-    const { resolver } = setup({
-      groupParticipants: async () => [{ id: LID, phoneNumber: PN }],
-    });
     expect(
-      await resolver.toParticipantIds(GROUP, [PN, "573000000009@s.whatsapp.net"]),
+      await toParticipantIds(
+        GROUP,
+        [PN, "573000000009@s.whatsapp.net"],
+        async () => [{ id: LID, phoneNumber: PN }],
+      ),
     ).toEqual([LID, "573000000009@s.whatsapp.net"]);
   });
 });

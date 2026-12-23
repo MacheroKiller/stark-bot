@@ -9,7 +9,6 @@ import { handleBlackjackButtonPress } from "../../../../commands/casino/bj.butto
 import { mimicMessage } from "../../../../shared/utils/text/mimic-message";
 import logger from "../../../../shared/utils/logger/logger";
 import { reactToMessage, sendMessageToGroup } from "../../send-message";
-import { identityResolver } from "../../identity";
 import { rememberMessage } from "../../message-cache";
 import { applyMessageGates } from "./gates";
 import { resolveMessageContext } from "./resolve-context";
@@ -27,6 +26,7 @@ export async function processIncomingMessage(
     waMsg,
     services.handleCommand,
     services.userService,
+    services.identity,
   );
   if (!resolved) return;
 
@@ -104,7 +104,7 @@ export async function processIncomingMessage(
   }
 
   if (isCommand) {
-    const commandMsg = await identityResolver.withCanonicalMentions(
+    const commandMsg = await services.identity.withCanonicalMentions(
       waMsg,
       context.groupJid,
     );

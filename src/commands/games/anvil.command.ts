@@ -49,9 +49,7 @@ const USAGE = [
 ].join("\n");
 
 function bookQty(player: User, bookId: string): number {
-  return (
-    player.inventory.enchantBooks?.find((s) => s.id === bookId)?.qty ?? 0
-  );
+  return player.inventory.enchantBooks?.find((s) => s.id === bookId)?.qty ?? 0;
 }
 
 function rodLevel(player: User, kind: EnchantKind): EnchantLevel {
@@ -68,9 +66,7 @@ function kindSection(player: User, kind: EnchantKind): string[] {
     if (qty === 0) continue;
     lines.push(`  📖 ${enchantLevelLabel(book.level)} ×${qty}`);
     if (book.level > current) {
-      lines.push(
-        `  → \`/anvil ${kind} ${book.level}\` · *${book.xpCost} XP*`,
-      );
+      lines.push(`  → \`/anvil ${kind} ${book.level}\` · *${book.xpCost} XP*`);
     }
     const recipe = bookCombination(kind, book.level);
     if (recipe && qty >= BOOKS_PER_COMBINE) {
@@ -185,7 +181,7 @@ export class AnvilCommand implements CommandHandler {
     if (bookQty(player, book.id) < 1) {
       const source =
         book.level === 3
-          ? "Se consigue combinando dos libros II: "
+          ? "Se consigue pescando (tesoro) o combinando dos libros II: "
           : "Se consigue pescando (tesoro) o con ";
       return `📖 ${who} no tiene *${book.name}*.\n${source}\`/anvil combine\`.`;
     }

@@ -1,9 +1,15 @@
 import type { GroupMetadata } from "baileys";
 import { GroupService } from "../../database/services/GroupService/group.service";
-import { mergeGroupIdentities } from "../../database/services/UserService/user-identity";
+import {
+  mergeGroupIdentities,
+  type WalletRekey,
+} from "../../database/services/UserService/user-identity";
 import { UserService } from "../../database/services/UserService/user.service";
 import { isGroupAllowedInCurrentEnv } from "../../shared/utils/env/env";
-import { aliasOfJid, participantJid } from "../../shared/utils/jid/identity-map";
+import {
+  aliasOfJid,
+  participantJid,
+} from "../../shared/utils/jid/identity-map";
 import { isLidJid } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
 
@@ -52,7 +58,9 @@ export async function syncGroupAdmins(
         whatsappId: participantJid(p),
         isAdmin: p.admin != null, // "admin" | "superadmin" | null/undefined
       }));
-      const adminIds = updates.filter((u) => u.isAdmin).map((u) => u.whatsappId);
+      const adminIds = updates
+        .filter((u) => u.isAdmin)
+        .map((u) => u.whatsappId);
 
       const pairs = updates.flatMap(({ whatsappId }) => {
         const lid = aliasOfJid(whatsappId);
@@ -74,6 +82,7 @@ export async function syncGroupAdmins(
 /** Builds the production dependencies from a socket-like group fetcher. */
 export function defaultAdminSyncDeps(
   fetchGroups: AdminSyncDeps["fetchGroups"],
+  walletRekey: WalletRekey,
 ): AdminSyncDeps {
   const groupService = new GroupService();
   return {
@@ -82,6 +91,7 @@ export function defaultAdminSyncDeps(
       (await groupService.findByWhatsappId(jid)) != null,
     isAllowed: isGroupAllowedInCurrentEnv,
     userService: new UserService(),
-    mergeIdentities: mergeGroupIdentities,
+    mergeIdentities: (groupJid, pairs) =>
+      mergeGroupIdentities(groupJid, pairs, walletRekey),
   };
 }

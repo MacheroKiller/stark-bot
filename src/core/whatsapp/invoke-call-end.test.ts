@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  classifyInvokeCallEnd,
-  invokeCallEndText,
-} from "./invoke-call-end";
+import { classifyInvokeCallEnd, invokeCallEndText } from "./invoke-call-end";
 
 describe("classifyInvokeCallEnd", () => {
   test("rechazo mientras suena", () => {

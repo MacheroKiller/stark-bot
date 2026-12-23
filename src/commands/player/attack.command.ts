@@ -6,10 +6,7 @@ import {
   type HitOutcome,
 } from "../../core/player/attack.engine";
 import { attackCooldown } from "../../core/player/attack.cooldown";
-import {
-  applyGainMultiplier,
-  drugBuffs,
-} from "../../core/player/drug-buffs";
+import { applyGainMultiplier, drugBuffs } from "../../core/player/drug-buffs";
 import { formatHpHearts } from "./hp.command";
 import {
   getWeaponById,
@@ -61,10 +58,7 @@ export class AttackCommand implements CommandHandler {
     }
 
     if (targetJid === userSender) {
-      await sendMessageToGroup(
-        groupSender,
-        "No puedes atacarte a ti mismo.",
-      );
+      await sendMessageToGroup(groupSender, "No puedes atacarte a ti mismo.");
       return;
     }
 
@@ -195,19 +189,10 @@ export class AttackCommand implements CommandHandler {
       );
 
       if (knockedOut) {
-        await this.appendFullSteal(
-          lines,
-          groupSender,
-          userSender,
-          targetJid,
-        );
+        await this.appendFullSteal(lines, groupSender, userSender, targetJid);
       }
 
-      lines.push(
-        "",
-        `${attackerTag}`,
-        formatHpHearts(damaged.hp),
-      );
+      lines.push("", `${attackerTag}`, formatHpHearts(damaged.hp));
       if (knockedOut) {
         lines.push(
           `💀 ${attackerTag} quedó sin vida. Se regenera hasta el siguiente día.`,
@@ -233,12 +218,7 @@ export class AttackCommand implements CommandHandler {
     const knockedOut = Boolean(damaged && damaged.hp <= 0 && victim.hp > 0);
 
     if (knockedOut) {
-      await this.appendFullSteal(
-        lines,
-        groupSender,
-        targetJid,
-        userSender,
-      );
+      await this.appendFullSteal(lines, groupSender, targetJid, userSender);
     } else if (outcome.stoleMoney && outcome.stealAmount > 0) {
       const debited = await this.walletService.debit(
         groupSender,
@@ -290,7 +270,10 @@ export class AttackCommand implements CommandHandler {
     fromJid: string,
     toJid: string,
   ): Promise<void> {
-    const stolen = await this.walletService.takeAllBalance(groupSender, fromJid);
+    const stolen = await this.walletService.takeAllBalance(
+      groupSender,
+      fromJid,
+    );
     if (stolen <= 0) {
       lines.push("💰 Quedó sin vida y no tenía dinero para robar.");
       return;

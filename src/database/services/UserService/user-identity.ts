@@ -17,9 +17,12 @@ function mergeStacks(
   return out;
 }
 
-function mergeInventory(into: UserInventory, from: UserInventory): UserInventory {
+function mergeInventory(
+  into: UserInventory,
+  from: UserInventory,
+): UserInventory {
   return {
-    hand: into.hand?.length ? into.hand : from.hand ?? [],
+    hand: into.hand?.length ? into.hand : (from.hand ?? []),
     potions: mergeStacks(into.potions, from.potions),
     drugs: mergeStacks(into.drugs, from.drugs),
     fish: mergeStacks(into.fish, from.fish),
@@ -27,6 +30,13 @@ function mergeInventory(into: UserInventory, from: UserInventory): UserInventory
     fishingRod: into.fishingRod ?? from.fishingRod ?? null,
   };
 }
+
+/** Moves a wallet; production passes the one that respects active races. */
+export type WalletRekey = (
+  groupWhatsappId: string,
+  from: string,
+  to: string,
+) => Promise<void>;
 
 /**
  * Moves a player's persisted identity from `fromJid` → `toJid` inside a group
@@ -37,6 +47,7 @@ export async function rekeyWhatsappIdentity(
   groupWhatsappId: string,
   fromJid: string,
   toJid: string,
+  walletRekey: WalletRekey = rekeyWallet,
 ): Promise<void> {
   const from = normalizeUserJid(fromJid);
   const to = normalizeUserJid(toJid);
@@ -48,7 +59,7 @@ export async function rekeyWhatsappIdentity(
   const previous = inFlight.get(key) ?? Promise.resolve();
   const run = previous
     .catch(() => {})
-    .then(() => rekeyLocked(groupWhatsappId, from, to));
+    .then(() => rekeyLocked(groupWhatsappId, from, to, walletRekey));
   inFlight.set(key, run);
   try {
     await run;
@@ -63,6 +74,7 @@ const inFlight = new Map<string, Promise<void>>();
 export async function mergeGroupIdentities(
   groupWhatsappId: string,
   pairs: readonly { lid: string; phone: string }[],
+  walletRekey: WalletRekey,
 ): Promise<void> {
   if (pairs.length === 0) return;
   const filter = {
@@ -81,7 +93,8 @@ export async function mergeGroupIdentities(
     ...(group?.mimickedJids ?? []),
   ]);
   for (const { lid, phone } of pairs) {
-    if (stored.has(lid)) await rekeyWhatsappIdentity(groupWhatsappId, lid, phone);
+    if (stored.has(lid))
+      await rekeyWhatsappIdentity(groupWhatsappId, lid, phone, walletRekey);
   }
 }
 
@@ -89,21 +102,19 @@ async function rekeyLocked(
   groupWhatsappId: string,
   from: string,
   to: string,
+  walletRekey: WalletRekey,
 ): Promise<void> {
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
   if (!fromUser) {
-    await rekeyWallet(groupWhatsappId, from, to);
+    await walletRekey(groupWhatsappId, from, to);
     await rekeyModerationLists(groupWhatsappId, from, to);
     return;
   }
 
   const toUser = await users.findOne({ groupWhatsappId, whatsappId: to });
   if (!toUser) {
-    await users.updateOne(
-      { _id: fromUser._id },
-      { $set: { whatsappId: to } },
-    );
+    await users.updateOne({ _id: fromUser._id }, { $set: { whatsappId: to } });
   } else {
     const merged = mergePlayer(toUser, fromUser);
     await users.updateOne(
@@ -125,7 +136,7 @@ async function rekeyLocked(
     await users.deleteOne({ _id: fromUser._id });
   }
 
-  await rekeyWallet(groupWhatsappId, from, to);
+  await walletRekey(groupWhatsappId, from, to);
   await rekeyModerationLists(groupWhatsappId, from, to);
   logger.info("[identity] Rekeyed user JID in group", {
     groupWhatsappId,
@@ -169,10 +180,16 @@ function mergePlayer(keep: User, donor: User): User {
       lure: Math.max(keepLure, donorLure) as 0 | 1 | 2 | 3,
     },
     ownedWeaponIds: [
-      ...new Set([...(keep.ownedWeaponIds ?? []), ...(donor.ownedWeaponIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedWeaponIds ?? []),
+        ...(donor.ownedWeaponIds ?? []),
+      ]),
     ],
     ownedLuxuryIds: [
-      ...new Set([...(keep.ownedLuxuryIds ?? []), ...(donor.ownedLuxuryIds ?? [])]),
+      ...new Set([
+        ...(keep.ownedLuxuryIds ?? []),
+        ...(donor.ownedLuxuryIds ?? []),
+      ]),
     ],
     hp: Math.max(keep.hp ?? 0, donor.hp ?? 0),
     totalMessagesSent: Math.max(
@@ -182,13 +199,16 @@ function mergePlayer(keep: User, donor: User): User {
   };
 }
 
-async function rekeyWallet(
+export async function rekeyWallet(
   groupWhatsappId: string,
   from: string,
   to: string,
 ): Promise<void> {
   const wallets = getWalletCollection();
-  const fromWallet = await wallets.findOne({ groupWhatsappId, whatsappId: from });
+  const fromWallet = await wallets.findOne({
+    groupWhatsappId,
+    whatsappId: from,
+  });
   if (!fromWallet) return;
 
   const toWallet = await wallets.findOne({ groupWhatsappId, whatsappId: to });

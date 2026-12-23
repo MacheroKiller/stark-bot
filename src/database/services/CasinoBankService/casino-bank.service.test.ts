@@ -8,9 +8,8 @@ mock.module("../../models/casino-bank.model", () => ({
   }),
 }));
 
-const { CasinoBankService, CASINO_BANK_ID } = await import(
-  "./casino-bank.service"
-);
+const { CasinoBankService, CASINO_BANK_ID } =
+  await import("./casino-bank.service");
 
 const emptyBank = {
   _id: CASINO_BANK_ID,
@@ -56,7 +55,11 @@ describe("CasinoBankService.getOrCreate", () => {
     const legacyBank = {
       _id: CASINO_BANK_ID,
       balance: 10,
-      games: { sicBo: { net: 10 }, coinflip: { net: 0 }, blackjack: { net: 0 } },
+      games: {
+        sicBo: { net: 10 },
+        coinflip: { net: 0 },
+        blackjack: { net: 0 },
+      },
     };
     const migrated = {
       ...legacyBank,
@@ -127,18 +130,16 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
   });
 
   test("credit increments balance and sicBo net", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce(emptyBank)
-      .mockResolvedValueOnce({
-        ...emptyBank,
-        balance: 50,
-        games: {
-          sicBo: { net: 50 },
-          roulette: { net: 0 },
-          coinflip: { net: 0 },
-          blackjack: { net: 0 },
-        },
-      });
+    findOneAndUpdate.mockResolvedValueOnce(emptyBank).mockResolvedValueOnce({
+      ...emptyBank,
+      balance: 50,
+      games: {
+        sicBo: { net: 50 },
+        roulette: { net: 0 },
+        coinflip: { net: 0 },
+        blackjack: { net: 0 },
+      },
+    });
 
     const service = new CasinoBankService();
     const bank = await service.creditFromGame("sicBo", 50);
@@ -154,18 +155,16 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
   });
 
   test("credit increments balance and roulette net", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce(emptyBank)
-      .mockResolvedValueOnce({
-        ...emptyBank,
-        balance: 25,
-        games: {
-          sicBo: { net: 0 },
-          roulette: { net: 25 },
-          coinflip: { net: 0 },
-          blackjack: { net: 0 },
-        },
-      });
+    findOneAndUpdate.mockResolvedValueOnce(emptyBank).mockResolvedValueOnce({
+      ...emptyBank,
+      balance: 25,
+      games: {
+        sicBo: { net: 0 },
+        roulette: { net: 25 },
+        coinflip: { net: 0 },
+        blackjack: { net: 0 },
+      },
+    });
 
     const service = new CasinoBankService();
     const bank = await service.creditFromGame("roulette", 25);
@@ -181,18 +180,16 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
   });
 
   test("credit increments balance and coinflip net", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce(emptyBank)
-      .mockResolvedValueOnce({
-        ...emptyBank,
-        balance: 15,
-        games: {
-          sicBo: { net: 0 },
-          roulette: { net: 0 },
-          coinflip: { net: 15 },
-          blackjack: { net: 0 },
-        },
-      });
+    findOneAndUpdate.mockResolvedValueOnce(emptyBank).mockResolvedValueOnce({
+      ...emptyBank,
+      balance: 15,
+      games: {
+        sicBo: { net: 0 },
+        roulette: { net: 0 },
+        coinflip: { net: 15 },
+        blackjack: { net: 0 },
+      },
+    });
 
     const service = new CasinoBankService();
     const bank = await service.creditFromGame("coinflip", 15);
@@ -208,18 +205,16 @@ describe("CasinoBankService.creditFromGame / debitForGame", () => {
   });
 
   test("debit allows negative balance", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce(emptyBank)
-      .mockResolvedValueOnce({
-        ...emptyBank,
-        balance: -100,
-        games: {
-          sicBo: { net: -100 },
-          roulette: { net: 0 },
-          coinflip: { net: 0 },
-          blackjack: { net: 0 },
-        },
-      });
+    findOneAndUpdate.mockResolvedValueOnce(emptyBank).mockResolvedValueOnce({
+      ...emptyBank,
+      balance: -100,
+      games: {
+        sicBo: { net: -100 },
+        roulette: { net: 0 },
+        coinflip: { net: 0 },
+        blackjack: { net: 0 },
+      },
+    });
 
     const service = new CasinoBankService();
     const bank = await service.debitForGame("sicBo", 100);

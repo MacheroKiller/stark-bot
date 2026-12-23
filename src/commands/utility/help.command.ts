@@ -45,8 +45,7 @@ export class HelpCommand implements CommandHandler {
 
     const globalConfigs = await this.globalCommandConfigService.findAll();
     const handlers =
-      this.commandHandlers ??
-      (await import("../command.registry")).handlers;
+      this.commandHandlers ?? (await import("../command.registry")).handlers;
     const { hiddenCommands, commandStatus } = collectCommandVisibility({
       isOwner: requesterIsOwner,
       group,

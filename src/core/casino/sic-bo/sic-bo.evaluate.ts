@@ -42,9 +42,7 @@ export function didBetWin(bet: SicBoBet, dice: SicBoDice): boolean {
 
     case "triple":
       return (
-        bet.value != null &&
-        isTriple(dice) &&
-        countFace(dice, bet.value) === 3
+        bet.value != null && isTriple(dice) && countFace(dice, bet.value) === 3
       );
 
     default:

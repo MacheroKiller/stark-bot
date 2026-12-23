@@ -1,10 +1,6 @@
 /** Normalize a bottle prompt for dedupe (lowercase, collapse space). */
 export function questionKey(text: string): string {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 /** True when `text` was already asked in this session. */

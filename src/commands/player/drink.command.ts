@@ -1,7 +1,5 @@
 import type { proto } from "baileys";
-import {
-  DEFAULT_PLAYER_HP,
-} from "../../database/interfaces/user.interface";
+import { DEFAULT_PLAYER_HP } from "../../database/interfaces/user.interface";
 import {
   formatPotionHeal,
   getPotionById,

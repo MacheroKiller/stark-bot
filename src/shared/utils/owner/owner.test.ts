@@ -75,3 +75,38 @@ describe("isOwner", () => {
     expect(isOwner("573001111111@s.whatsapp.net")).toBe(false);
   });
 });
+
+describe("isOwner con LID y alias", () => {
+  beforeEach(() => {
+    clearIdentityMap();
+    process.env.OWNER_WHATSAPP_IDS = "100000000000001@lid";
+  });
+
+  afterEach(() => {
+    clearIdentityMap();
+    process.env.OWNER_WHATSAPP_IDS = ORIGINAL_ENV;
+  });
+
+  test("ignora el sufijo de dispositivo y mayúsculas", () => {
+    expect(isOwner("100000000000001:7@LID")).toBe(true);
+  });
+
+  test("el número no es owner hasta verlo junto al LID configurado", () => {
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(false);
+
+    learnIdentity("100000000000001@lid", "573001111111@s.whatsapp.net");
+
+    expect(isOwner("573001111111@s.whatsapp.net")).toBe(true);
+  });
+
+  test("no recuerda alias de quien no es owner", () => {
+    learnIdentity("100000000000009@lid", "573009999999@s.whatsapp.net");
+
+    expect(isOwner("573009999999@s.whatsapp.net")).toBe(false);
+    expect(isOwner("100000000000009@lid")).toBe(false);
+  });
+
+  test("string vacío nunca es owner", () => {
+    expect(isOwner("")).toBe(false);
+  });
+});

@@ -8,8 +8,13 @@ import { rouletteMachine } from "../../core/casino/roulette";
 import { sicBoMachine } from "../../core/casino/sic-bo";
 import { attackCooldown } from "../../core/player/attack.cooldown";
 import { drugBuffs } from "../../core/player/drug-buffs";
-import { whatsappClient } from "../../core/whatsapp/client";
-import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import { RaceService } from "../../core/casino/race/race.service";
+import {
+  TEXT_SENDER,
+  WHATSAPP_SOCKET,
+  type TextSender,
+  type SocketProvider,
+} from "../../core/whatsapp/whatsapp.tokens";
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
@@ -17,7 +22,7 @@ import { WalletService } from "../../database/services/WalletService/wallet.serv
 import { participantJid } from "../../shared/utils/jid/identity-map";
 import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
-import type { CommandHandler } from "../command.interface";
+import { BaseCommand, Command } from "../../framework/command";
 import { requireGroup } from "../shared/require-group";
 
 /** House capital injected on every `/casino enable` (full bank reset). */
@@ -33,26 +38,41 @@ const USAGE = [
   "Más ayuda: `/help casino`",
 ].join("\n");
 
-export class CasinoCommand implements CommandHandler {
-  command = Commands.CASINO;
-  description = "Casino: /casino rules para ver los juegos";
-  // Admins + owner by default (HandleCommand); configurable per group with
-  // /groupconfig (enable|disable, requiresAdmin|public).
-  requiresAdmin = true;
-  locked: boolean | undefined = false;
+@Command(
+  {
+    command: Commands.CASINO,
+    description: "Casino: /casino rules para ver los juegos",
+    requiresAdmin: true,
+    locked: false,
+  },
+  RaceService,
+  GroupService,
+  UserService,
+  CasinoBankService,
+  WalletService,
+  TEXT_SENDER,
+  WHATSAPP_SOCKET,
+)
+export class CasinoCommand extends BaseCommand {
+  constructor(
+    private readonly raceService: Pick<RaceService, "closeGroup">,
+    private readonly groupService: GroupService,
+    private readonly userService: UserService,
+    private readonly casinoBankService: CasinoBankService,
+    private readonly walletService: WalletService,
+    private readonly send: TextSender,
+    private readonly getSocket: SocketProvider,
+  ) {
+    super();
+  }
 
-  private readonly groupService = new GroupService();
-  private readonly userService = new UserService();
-  private readonly casinoBankService = new CasinoBankService();
-  private readonly walletService = new WalletService();
-
-  async execute(
+  override async execute(
     message: string,
     groupSender: string,
     _userSender: string,
     _msgObj?: proto.IWebMessageInfo,
   ): Promise<void> {
-    if (!(await requireGroup(groupSender, USAGE))) return;
+    if (!(await requireGroup(groupSender, USAGE, this.send))) return;
 
     const parts = message
       .trim()
@@ -61,7 +81,7 @@ export class CasinoCommand implements CommandHandler {
       .map((p) => p.toLowerCase());
 
     if (parts.length === 1 && parts[0] === "rules") {
-      await sendMessageToGroup(groupSender, buildCasinoGamesMenu());
+      await this.send(groupSender, buildCasinoGamesMenu());
       return;
     }
 
@@ -106,12 +126,12 @@ export class CasinoCommand implements CommandHandler {
       return;
     }
 
-    await sendMessageToGroup(groupSender, USAGE);
+    await this.send(groupSender, USAGE);
   }
 
   private async handleBalance(groupJid: string): Promise<void> {
     const bank = await this.casinoBankService.getOrCreate();
-    await sendMessageToGroup(
+    await this.send(
       groupJid,
       [
         "🏦 *Casino balance*",
@@ -120,6 +140,7 @@ export class CasinoCommand implements CommandHandler {
         `🎡 *Roulette:* ${formatCopCurrency(bank.games.roulette.net)}`,
         `🪙 *Coinflip:* ${formatCopCurrency(bank.games.coinflip?.net ?? 0)}`,
         `🃏 *Blackjack:* ${formatCopCurrency(bank.games.blackjack?.net ?? 0)}`,
+        `🏇 *Carreras:* ${formatCopCurrency(bank.games.race?.net ?? 0)}`,
       ].join("\n"),
     );
   }
@@ -130,15 +151,12 @@ export class CasinoCommand implements CommandHandler {
   ): Promise<void> {
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
-      await sendMessageToGroup(
-        groupJid,
-        "This group is not registered with the bot.",
-      );
+      await this.send(groupJid, "This group is not registered with the bot.");
       return;
     }
 
     if (group.casinoEnabled === enabled) {
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         `Casino is already ${enabled ? "enabled" : "disabled"} in this group.`,
       );
@@ -148,7 +166,7 @@ export class CasinoCommand implements CommandHandler {
     if (enabled) {
       await this.seedCasinoEconomy(groupJid);
       await this.groupService.setCasinoEnabled(groupJid, true);
-      await sendMessageToGroup(groupJid, "🎰 Casino activado.");
+      await this.send(groupJid, "🎰 Casino activado.");
       return;
     }
 
@@ -156,7 +174,8 @@ export class CasinoCommand implements CommandHandler {
     sicBoMachine.stop(groupJid);
     rouletteMachine.stop(groupJid);
     blackjackMachine.stop(groupJid);
-    await sendMessageToGroup(groupJid, "Casino disabled in this group.");
+    await this.raceService.closeGroup(groupJid);
+    await this.send(groupJid, "Casino disabled in this group.");
   }
 
   /**
@@ -164,6 +183,7 @@ export class CasinoCommand implements CommandHandler {
    * Intentionally silent aside from the single enable reply.
    */
   private async seedCasinoEconomy(groupJid: string): Promise<void> {
+    await this.raceService.closeGroup(groupJid);
     await this.casinoBankService.resetWithCapital(CASINO_ENABLE_BANK);
     await this.userService.resetGroupPlayers(groupJid);
     await this.walletService.resetGroupWallets(
@@ -176,7 +196,7 @@ export class CasinoCommand implements CommandHandler {
     coinflipCooldown.clearGroup(groupJid);
 
     try {
-      const meta = await whatsappClient.getSocket().groupMetadata(groupJid);
+      const meta = await this.getSocket().groupMetadata(groupJid);
       const participantIds = (meta.participants ?? [])
         .filter((p) => Boolean(p.id))
         .map(participantJid);
@@ -197,15 +217,12 @@ export class CasinoCommand implements CommandHandler {
   ): Promise<void> {
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
-      await sendMessageToGroup(
-        groupJid,
-        "This group is not registered with the bot.",
-      );
+      await this.send(groupJid, "This group is not registered with the bot.");
       return;
     }
 
     if (!this.groupService.isCasinoEnabled(group)) {
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
@@ -214,7 +231,7 @@ export class CasinoCommand implements CommandHandler {
 
     if (enabled) {
       const started = sicBoMachine.start(groupJid);
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         started
           ? "🎲 Sic Bo machine started (30s betting · 10s lock after No more bets)."
@@ -224,7 +241,7 @@ export class CasinoCommand implements CommandHandler {
     }
 
     const stopped = sicBoMachine.stop(groupJid);
-    await sendMessageToGroup(
+    await this.send(
       groupJid,
       stopped ? "Sic Bo machine stopped." : "Sic Bo machine is not running.",
     );
@@ -236,15 +253,12 @@ export class CasinoCommand implements CommandHandler {
   ): Promise<void> {
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
-      await sendMessageToGroup(
-        groupJid,
-        "This group is not registered with the bot.",
-      );
+      await this.send(groupJid, "This group is not registered with the bot.");
       return;
     }
 
     if (!this.groupService.isCasinoEnabled(group)) {
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
@@ -253,7 +267,7 @@ export class CasinoCommand implements CommandHandler {
 
     if (enabled) {
       const started = blackjackMachine.start(groupJid);
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         started
           ? "🃏 Mesa de blackjack abierta. Entra con `/bj <amount>`."
@@ -263,7 +277,7 @@ export class CasinoCommand implements CommandHandler {
     }
 
     const stopped = blackjackMachine.stop(groupJid);
-    await sendMessageToGroup(
+    await this.send(
       groupJid,
       stopped
         ? "Mesa de blackjack cerrada."
@@ -277,15 +291,12 @@ export class CasinoCommand implements CommandHandler {
   ): Promise<void> {
     const group = await this.groupService.findByWhatsappId(groupJid);
     if (!group) {
-      await sendMessageToGroup(
-        groupJid,
-        "This group is not registered with the bot.",
-      );
+      await this.send(groupJid, "This group is not registered with the bot.");
       return;
     }
 
     if (!this.groupService.isCasinoEnabled(group)) {
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         "Casino is not enabled in this group. Ask an admin to run /casino enable.",
       );
@@ -294,7 +305,7 @@ export class CasinoCommand implements CommandHandler {
 
     if (enabled) {
       const started = rouletteMachine.start(groupJid);
-      await sendMessageToGroup(
+      await this.send(
         groupJid,
         started
           ? "🎡 Roulette machine started (30s betting · 10s lock after No more bets)."
@@ -304,7 +315,7 @@ export class CasinoCommand implements CommandHandler {
     }
 
     const stopped = rouletteMachine.stop(groupJid);
-    await sendMessageToGroup(
+    await this.send(
       groupJid,
       stopped
         ? "Roulette machine stopped."

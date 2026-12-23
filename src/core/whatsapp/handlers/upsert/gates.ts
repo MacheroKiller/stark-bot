@@ -4,6 +4,7 @@ import type { HandleCommand } from "../../../../commands/handle-command";
 import { isBotEnableCommand } from "../../../../commands/config/botToggle.command";
 import { isGroupAllowedInCurrentEnv } from "../../../../shared/utils/env/env";
 import { isOwner } from "../../../../shared/utils/owner/owner";
+import { isGroupJid } from "../../../../shared/utils/jid/jid";
 import logger from "../../../../shared/utils/logger/logger";
 import {
   deleteMessageInGroup,
@@ -12,9 +13,7 @@ import {
 } from "../../send-message";
 import type { ResolvedMessage } from "./resolve-context";
 
-export type GateResult =
-  | { kind: "continue"; group: Group }
-  | { kind: "stop" };
+export type GateResult = { kind: "continue"; group: Group } | { kind: "stop" };
 
 /**
  * Env allowlist, owner DM commands, group approval, bot toggle, and mute.
@@ -52,7 +51,10 @@ export async function applyMessageGates(
 
   const group = await groupService.findByWhatsappId(context.groupJid);
   if (!group) {
-    logger.warn(`Grupo no registrado: ${context.groupJid}`);
+    // Private chats are never registered groups: ignore them quietly.
+    if (isGroupJid(context.groupJid)) {
+      logger.warn(`Grupo no registrado: ${context.groupJid}`);
+    }
     return { kind: "stop" };
   }
 
@@ -73,12 +75,12 @@ export async function applyMessageGates(
     return { kind: "stop" };
   }
 
-  if (isFromGroup && groupService.isMuted(group, context.senderJid) && msg.key) {
-    await deleteMessageInGroup(
-      context.groupJid,
-      msg.key,
-      context.senderJid,
-    );
+  if (
+    isFromGroup &&
+    groupService.isMuted(group, context.senderJid) &&
+    msg.key
+  ) {
+    await deleteMessageInGroup(context.groupJid, msg.key, context.senderJid);
     return { kind: "stop" };
   }
 

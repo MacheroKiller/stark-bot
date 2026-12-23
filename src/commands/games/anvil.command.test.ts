@@ -148,10 +148,34 @@ describe("AnvilCommand", () => {
   });
 
   test.each([
-    ["un solo libro", [{ id: "book-lure-1", qty: 1 }], 500, "/anvil combine lure 1", "necesita *2*"],
-    ["sin XP", [{ id: "book-lure-1", qty: 2 }], 19, "/anvil combine lure 1", "XP"],
-    ["nivel máximo", [{ id: "book-lure-3", qty: 2 }], 500, "/anvil combinar lure 3", "máximo"],
-    ["sin nivel", [{ id: "book-lure-1", qty: 2 }], 500, "/anvil combine lure", "Uso"],
+    [
+      "un solo libro",
+      [{ id: "book-lure-1", qty: 1 }],
+      500,
+      "/anvil combine lure 1",
+      "necesita *2*",
+    ],
+    [
+      "sin XP",
+      [{ id: "book-lure-1", qty: 2 }],
+      19,
+      "/anvil combine lure 1",
+      "XP",
+    ],
+    [
+      "nivel máximo",
+      [{ id: "book-lure-3", qty: 2 }],
+      500,
+      "/anvil combinar lure 3",
+      "máximo",
+    ],
+    [
+      "sin nivel",
+      [{ id: "book-lure-1", qty: 2 }],
+      500,
+      "/anvil combine lure",
+      "Uso",
+    ],
   ])("no combina: %s", async (_name, books, xp, message, expected) => {
     setPlayer({ books, xp });
     expect(await run(message)).toContain(expected);

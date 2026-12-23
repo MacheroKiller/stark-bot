@@ -1,12 +1,5 @@
 export type SicBoBetType =
-  | "total"
-  | "small"
-  | "big"
-  | "odd"
-  | "even"
-  | "single"
-  | "double"
-  | "triple";
+  "total" | "small" | "big" | "odd" | "even" | "single" | "double" | "triple";
 
 export interface SicBoBet {
   userJid: string;
@@ -19,8 +12,7 @@ export interface SicBoBet {
 }
 
 export type PlaceBetResult =
-  | { ok: true; bet: SicBoBet }
-  | { ok: false; reason: "already_bet" };
+  { ok: true; bet: SicBoBet } | { ok: false; reason: "already_bet" };
 
 /**
  * In-memory Sic Bo round book.

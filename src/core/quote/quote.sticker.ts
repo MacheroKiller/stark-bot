@@ -33,4 +33,3 @@ export async function quotePngToStickerWebp(png: Buffer): Promise<Buffer> {
   if (fallback.length <= QUOTE_CONFIG.stickerMaxBytes) return fallback;
   throw new Error(`Quote sticker too large (${last?.length ?? 0} bytes)`);
 }
-

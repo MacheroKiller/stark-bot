@@ -59,10 +59,7 @@ describe("resolveBlackjackOutcome", () => {
 
   test("la mesa con blackjack gana contra 20", () => {
     expect(
-      resolveBlackjackOutcome(
-        [card("10"), card("Q")],
-        [card("A"), card("J")],
-      ),
+      resolveBlackjackOutcome([card("10"), card("Q")], [card("A"), card("J")]),
     ).toBe("lose");
   });
 
