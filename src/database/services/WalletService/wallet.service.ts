@@ -91,7 +91,7 @@ export class WalletService {
   }
 
   /**
-   * Sets absolute balance (upsert). Used by `/casino enable` seeding.
+   * Sets absolute balance (upsert).
    * Allows 0; rejects negatives / non-integers.
    */
   async setBalance(

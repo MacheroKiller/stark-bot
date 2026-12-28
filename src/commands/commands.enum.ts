@@ -46,6 +46,7 @@ export enum Commands {
   ANVIL = "/anvil",
   INVENTORY = "/inventory",
   TRADE = "/trade",
+  GIVE = "/give",
   BOTTLE = "/bottle",
   ENABLE = "/enable",
   DISABLE = "/disable",

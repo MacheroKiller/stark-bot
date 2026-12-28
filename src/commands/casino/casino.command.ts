@@ -1,34 +1,16 @@
 import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
-import { blackjackMachine } from "../../core/casino/blackjack";
-import { casinoWinStreak } from "../../core/casino/casino-revenge";
-import { coinflipCooldown } from "../../core/casino/coinflip";
-import { rouletteMachine } from "../../core/casino/roulette";
-import { sicBoMachine } from "../../core/casino/sic-bo";
-import { attackCooldown } from "../../core/player/attack.cooldown";
-import { drugBuffs } from "../../core/player/drug-buffs";
 import { RaceService } from "../../core/casino/race/race.service";
 import {
   TEXT_SENDER,
-  WHATSAPP_SOCKET,
   type TextSender,
-  type SocketProvider,
 } from "../../core/whatsapp/whatsapp.tokens";
 import { CasinoBankService } from "../../database/services/CasinoBankService/casino-bank.service";
 import { GroupService } from "../../database/services/GroupService/group.service";
-import { UserService } from "../../database/services/UserService/user.service";
-import { WalletService } from "../../database/services/WalletService/wallet.service";
-import { participantJid } from "../../shared/utils/jid/identity-map";
-import logger from "../../shared/utils/logger/logger";
 import { Commands } from "../commands.enum";
 import { BaseCommand, Command } from "../../framework/command";
 import { requireGroup } from "../shared/require-group";
-
-/** House capital injected on every `/casino enable` (full bank reset). */
-const CASINO_ENABLE_BANK = 100_000_000;
-/** Starting cash for every current group participant on enable. */
-const CASINO_ENABLE_PLAYER_CASH = 1_000;
 
 const USAGE = [
   "*Casino*",
@@ -47,21 +29,15 @@ const USAGE = [
   },
   RaceService,
   GroupService,
-  UserService,
   CasinoBankService,
-  WalletService,
   TEXT_SENDER,
-  WHATSAPP_SOCKET,
 )
 export class CasinoCommand extends BaseCommand {
   constructor(
     private readonly raceService: Pick<RaceService, "closeGroup">,
     private readonly groupService: GroupService,
-    private readonly userService: UserService,
     private readonly casinoBankService: CasinoBankService,
-    private readonly walletService: WalletService,
     private readonly send: TextSender,
-    private readonly getSocket: SocketProvider,
   ) {
     super();
   }
@@ -164,51 +140,23 @@ export class CasinoCommand extends BaseCommand {
     }
 
     if (enabled) {
-      await this.seedCasinoEconomy(groupJid);
       await this.groupService.setCasinoEnabled(groupJid, true);
       await this.send(groupJid, "🎰 Casino activado.");
       return;
     }
 
     await this.groupService.setCasinoEnabled(groupJid, false);
+    const [{ sicBoMachine }, { rouletteMachine }, { blackjackMachine }] =
+      await Promise.all([
+        import("../../core/casino/sic-bo"),
+        import("../../core/casino/roulette"),
+        import("../../core/casino/blackjack"),
+      ]);
     sicBoMachine.stop(groupJid);
     rouletteMachine.stop(groupJid);
     blackjackMachine.stop(groupJid);
     await this.raceService.closeGroup(groupJid);
     await this.send(groupJid, "Casino disabled in this group.");
-  }
-
-  /**
-   * Reset bank, wallets, inventory, weapons, luxuries, HP and timed effects.
-   * Intentionally silent aside from the single enable reply.
-   */
-  private async seedCasinoEconomy(groupJid: string): Promise<void> {
-    await this.raceService.closeGroup(groupJid);
-    await this.casinoBankService.resetWithCapital(CASINO_ENABLE_BANK);
-    await this.userService.resetGroupPlayers(groupJid);
-    await this.walletService.resetGroupWallets(
-      groupJid,
-      CASINO_ENABLE_PLAYER_CASH,
-    );
-    drugBuffs.clearGroup(groupJid);
-    casinoWinStreak.clearGroup(groupJid);
-    attackCooldown.clearGroup(groupJid);
-    coinflipCooldown.clearGroup(groupJid);
-
-    try {
-      const meta = await this.getSocket().groupMetadata(groupJid);
-      const participantIds = (meta.participants ?? [])
-        .filter((p) => Boolean(p.id))
-        .map(participantJid);
-
-      await this.walletService.setBalancesForUsers(
-        groupJid,
-        participantIds,
-        CASINO_ENABLE_PLAYER_CASH,
-      );
-    } catch (error) {
-      logger.error("Casino enable wallet seed failed", { groupJid, error });
-    }
   }
 
   private async handleSicBoToggle(
@@ -228,6 +176,8 @@ export class CasinoCommand extends BaseCommand {
       );
       return;
     }
+
+    const { sicBoMachine } = await import("../../core/casino/sic-bo");
 
     if (enabled) {
       const started = sicBoMachine.start(groupJid);
@@ -264,6 +214,8 @@ export class CasinoCommand extends BaseCommand {
       );
       return;
     }
+
+    const { blackjackMachine } = await import("../../core/casino/blackjack");
 
     if (enabled) {
       const started = blackjackMachine.start(groupJid);
@@ -302,6 +254,8 @@ export class CasinoCommand extends BaseCommand {
       );
       return;
     }
+
+    const { rouletteMachine } = await import("../../core/casino/roulette");
 
     if (enabled) {
       const started = rouletteMachine.start(groupJid);

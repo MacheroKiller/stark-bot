@@ -977,3 +977,52 @@ describe("UserService enchant books", () => {
     expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("UserService.setFishingRodWithEnchants", () => {
+  beforeEach(() => {
+    findOneAndUpdate.mockReset();
+  });
+
+  test("equipa la caña y guarda luck/lure en la misma escritura", async () => {
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        hp: 100,
+        inventory: {
+          hand: [],
+          potions: [],
+          drugs: [],
+          fish: [],
+          enchantBooks: [],
+          fishingRod: null,
+        },
+        ownedWeaponIds: [],
+        ownedLuxuryIds: [],
+        hasAnvil: false,
+        rodEnchantments: { luckOfTheSea: 0, lure: 0 },
+        fishingXp: 0,
+      })
+      .mockResolvedValueOnce({
+        inventory: {
+          fishingRod: { id: "rod-netherite", name: "Caña de netherite" },
+        },
+        rodEnchantments: { luckOfTheSea: 3, lure: 2 },
+      });
+
+    await new UserService().setFishingRodWithEnchants(
+      "grupo-A",
+      "111",
+      { id: "rod-netherite", name: "Caña de netherite" },
+      { luckOfTheSea: 3, lure: 2 },
+    );
+
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $set: {
+        "inventory.fishingRod": {
+          id: "rod-netherite",
+          name: "Caña de netherite",
+        },
+        rodEnchantments: { luckOfTheSea: 3, lure: 2 },
+      },
+    });
+  });
+});

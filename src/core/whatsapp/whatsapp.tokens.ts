@@ -1,7 +1,11 @@
 import type { WASocket } from "baileys";
 import { Token } from "../../framework/container";
 
-export type TextSender = (group: string, text: string) => Promise<unknown>;
+export type TextSender = (
+  group: string,
+  text: string,
+  mentions?: string[],
+) => Promise<unknown>;
 export type SocketProvider = () => WASocket;
 export type GifSender = (
   group: string,

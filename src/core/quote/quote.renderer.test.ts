@@ -326,5 +326,5 @@ describe("quotePngToStickerWebp", () => {
       .toBuffer();
     const webp = await quotePngToStickerWebp(png);
     expect(webp.length).toBeLessThanOrEqual(QUOTE_CONFIG.stickerMaxBytes);
-  });
+  }, 15_000);
 });

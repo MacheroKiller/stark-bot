@@ -125,7 +125,6 @@ export class CasinoBankService {
 
   /**
    * Full house reset: set balance to `amount` and zero all game nets.
-   * Used by `/casino enable` (set, not increment).
    */
   async resetWithCapital(amount: number): Promise<CasinoBank> {
     assertPositiveAmount(amount);
