@@ -1,10 +1,12 @@
-import { pickBodyPart, type BodyPart } from "./body-parts";
+import { pickBodyPart, roundHp, type BodyPart } from "./body-parts";
 import type { WeaponTier } from "./weapons.catalog";
 
 export type AttackOdds = {
   hitSuccess: number;
   moneySteal: number;
   hpDamage: number;
+  /** Scales body-part base damage: 1x on the first weapon, 10x on the last. */
+  damageMultiplier: number;
   /** Fraction of victim balance stolen on money success (0–1). */
   stealFraction: number;
 };
@@ -23,6 +25,7 @@ export function getAttackOddsForIndex(index: number): AttackOdds {
     hitSuccess: lerp(0.35, 0.8, t),
     moneySteal: lerp(0.3, 0.7, t),
     hpDamage: 1,
+    damageMultiplier: 10 ** t,
     stealFraction: lerp(0.02, 0.12, t),
   };
 }
@@ -92,6 +95,10 @@ function oddsFor(index: number | undefined, tier: WeaponTier): AttackOdds {
   return getAttackOdds(tier);
 }
 
+function scaledDamage(part: BodyPart, odds: AttackOdds): number {
+  return roundHp(part.damage * odds.damageMultiplier);
+}
+
 function resolveCounter(
   defenderTier: WeaponTier | null,
   defenderIndex: number | null | undefined,
@@ -110,7 +117,7 @@ function resolveCounter(
   return {
     happened: true,
     counterPart,
-    counterDamage: counterPart.damage,
+    counterDamage: scaledDamage(counterPart, counterOdds),
   };
 }
 
@@ -141,6 +148,6 @@ export function resolveAttack(input: ResolveAttackInput): HitOutcome {
     stealAmount: stoleMoney && stealAmount > 0 ? stealAmount : 0,
     dealtHp: true,
     hitPart,
-    hitDamage: hitPart.damage,
+    hitDamage: scaledDamage(hitPart, odds),
   };
 }

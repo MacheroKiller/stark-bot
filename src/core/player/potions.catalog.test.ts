@@ -12,9 +12,20 @@ describe("potions catalog", () => {
     expect(getPotionById("jugo-hit")?.heal).toBe(5);
   });
 
-  test("la más cara cuesta 7000", () => {
-    expect(Math.max(...POTIONS.map((p) => p.price))).toBe(7_000);
-    expect(getPotionById("jugo-hit")?.price).toBe(150);
+  test("la más cara cuesta 50000", () => {
+    expect(Math.max(...POTIONS.map((p) => p.price))).toBe(50_000);
+    expect(getPotionById("jugo-hit")?.price).toBe(3_500);
+  });
+
+  test("cada bebida más fuerte cuesta menos por HP", () => {
+    for (let i = 1; i < POTIONS.length; i++) {
+      const weaker = POTIONS[i - 1]!;
+      const stronger = POTIONS[i]!;
+      expect(stronger.heal).toBeGreaterThan(weaker.heal);
+      expect(stronger.price / stronger.heal).toBeLessThan(
+        weaker.price / weaker.heal,
+      );
+    }
   });
 
   test("getPotionByIndex es 1-based", () => {

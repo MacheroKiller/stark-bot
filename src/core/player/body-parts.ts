@@ -1,6 +1,7 @@
 /**
  * Body-part hit table for combat.
- * Max damage per hit = 1 heart (10 HP). Min = finger (0.1).
+ * Base damage per hit, from finger (0.1) to heart (10 HP).
+ * The attack engine scales it by the weapon's catalog position.
  */
 
 import type { WeaponTier } from "./weapons.catalog";
