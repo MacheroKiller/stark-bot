@@ -23,7 +23,7 @@ const USAGE = [
   "`/fish` — lanzar la caña equipada",
   "",
   "Comprá caña: `/shop buy fish rod <1-6>`",
-  "Cooldown: *1 min 15 s*",
+  "Cooldown: *45 s*",
 ].join("\n");
 
 export class FishCommand implements CommandHandler {

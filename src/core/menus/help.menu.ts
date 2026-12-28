@@ -331,7 +331,7 @@ const SECTIONS: HelpSection[] = [
           {
             source: "/fish",
             command: "/fish",
-            description: "lanzar la caña (cooldown 1 min 15 s)",
+            description: "lanzar la caña (cooldown 45 s)",
           },
           {
             source: "/anvil",
