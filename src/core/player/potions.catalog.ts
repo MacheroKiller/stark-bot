@@ -13,40 +13,41 @@ export interface Potion {
   description: string;
 }
 
+/** Ordered weakest to strongest; cost per HP drops with each step. */
 export const POTIONS: readonly Potion[] = [
   {
     id: "jugo-hit",
     name: "Jugo Hit",
     heal: 5,
-    price: 150,
+    price: 3_500,
     description: "Un trago rápido. Recupera medio corazón.",
   },
   {
     id: "ron-medellin",
     name: "Ron Medellín",
     heal: 10,
-    price: 400,
+    price: 6_500,
     description: "Endulza el golpe. Recupera un corazón.",
   },
   {
     id: "aguardiente-antioqueno",
     name: "Aguardiente Antioqueño",
     heal: 25,
-    price: 1_200,
+    price: 15_000,
     description: "Pega fuerte. Recupera dos corazones y medio.",
   },
   {
     id: "whisky-buchanans",
     name: "Whisky Buchanan's",
     heal: 50,
-    price: 3_000,
+    price: 27_500,
     description: "Dosis de lujo. Recupera cinco corazones.",
   },
   {
     id: "smirnoff-tamarindo",
     name: "Smirnoff de tamarindo",
     heal: 100,
-    price: 7_000,
+    price: 50_000,
     description: "La más cara. Recupera la vida completa.",
   },
 ] as const;

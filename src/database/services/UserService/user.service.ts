@@ -1,5 +1,9 @@
 import { Service } from "../../../framework/container";
-import type { InventoryItem, User } from "../../interfaces/user.interface";
+import type {
+  InventoryItem,
+  RodEnchantments,
+  User,
+} from "../../interfaces/user.interface";
 import {
   DEFAULT_PLAYER_HP,
   DEFAULT_ROD_ENCHANTMENTS,
@@ -727,6 +731,22 @@ export class UserService {
       groupWhatsappId,
       whatsappId,
       item,
+    );
+  }
+
+  /** Equips a rod and keeps the given enchantments (used by `/give`). */
+  async setFishingRodWithEnchants(
+    groupWhatsappId: string,
+    whatsappId: string,
+    item: InventoryItem,
+    enchants: RodEnchantments,
+  ): Promise<User> {
+    return userFishing.setFishingRodWithEnchants(
+      (group, user) => this.findOrCreatePlayer(group, user),
+      groupWhatsappId,
+      whatsappId,
+      item,
+      enchants,
     );
   }
 

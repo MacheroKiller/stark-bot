@@ -331,7 +331,7 @@ const SECTIONS: HelpSection[] = [
           {
             source: "/fish",
             command: "/fish",
-            description: "lanzar la caña (cooldown 1 min 15 s)",
+            description: "lanzar la caña (cooldown 45 s)",
           },
           {
             source: "/anvil",
@@ -497,7 +497,8 @@ const SECTIONS: HelpSection[] = [
           {
             source: "/casino",
             command: "/casino enable|disable",
-            description: "activar o apagar el casino del grupo",
+            description:
+              "activar o apagar el casino (no reinicia saldos ni pesca)",
           },
           {
             source: "/casino",
@@ -615,6 +616,31 @@ const SECTIONS: HelpSection[] = [
             source: "/pay",
             command: "/pay me <amount>",
             description: "acreditarte saldo",
+          },
+          {
+            source: "/give",
+            command: "/give @user xp <n>",
+            description: "dar XP de pesca",
+          },
+          {
+            source: "/give",
+            command: "/give @user fish <n> [qty]",
+            description: "dar un ítem del catálogo de pesca",
+          },
+          {
+            source: "/give",
+            command: "/give @user book luck|lure <1-3> [qty]",
+            description: "dar libros de encantamiento",
+          },
+          {
+            source: "/give",
+            command: "/give @user rod <1-6> [luck 0-3] [lure 0-3]",
+            description: "dar una caña, también ya encantada",
+          },
+          {
+            source: "/give",
+            command: "/give @user anvil",
+            description: "dar el yunque",
           },
         ],
       },

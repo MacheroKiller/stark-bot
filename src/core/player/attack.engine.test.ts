@@ -47,7 +47,7 @@ describe("computeStealAmount", () => {
 });
 
 describe("body parts", () => {
-  test("daño máximo es 10 (un corazón)", () => {
+  test("daño base máximo es 10 (un corazón)", () => {
     expect(Math.max(...BODY_PARTS.map((p) => p.damage))).toBe(10);
   });
 
@@ -62,6 +62,68 @@ describe("body parts", () => {
   test("pickBodyPart usa el rng", () => {
     const part = pickBodyPart(() => 0, 1);
     expect(part.id).toBeTruthy();
+  });
+});
+
+describe("damage scaling", () => {
+  function sequence(...values: number[]) {
+    let i = 0;
+    return () => values[i++] ?? 0;
+  }
+
+  function hit(attackerIndex: number, partRoll: number) {
+    const outcome = resolveAttack({
+      attackerTier: 10,
+      attackerIndex,
+      victimBalance: 0,
+      defenderTier: null,
+      rng: sequence(0, 0.99, partRoll),
+    });
+    if (outcome.kind !== "hit") throw new Error("expected a hit");
+    return outcome;
+  }
+
+  test("cada arma siguiente pega más", () => {
+    expect(getAttackOddsForIndex(0).damageMultiplier).toBe(1);
+    expect(getAttackOddsForIndex(99).damageMultiplier).toBe(10);
+    for (let i = 1; i < 100; i++) {
+      expect(getAttackOddsForIndex(i).damageMultiplier).toBeGreaterThan(
+        getAttackOddsForIndex(i - 1).damageMultiplier,
+      );
+    }
+  });
+
+  test("la última arma hace one shot solo al corazón", () => {
+    const seen = new Set<string>();
+    for (let step = 0; step < 1000; step++) {
+      const outcome = hit(99, step / 1000);
+      const part = outcome.hitPart!.id;
+      seen.add(part);
+      if (part === "heart") expect(outcome.hitDamage).toBe(100);
+      else expect(outcome.hitDamage).toBeLessThan(100);
+    }
+    expect(seen.size).toBe(BODY_PARTS.length);
+  });
+
+  test("la penúltima arma no llega a 100", () => {
+    const outcome = hit(98, 0);
+    expect(outcome.hitPart?.id).toBe("heart");
+    expect(outcome.hitDamage).toBe(97.7);
+  });
+
+  test("el contraataque usa la escala del defensor", () => {
+    const outcome = resolveAttack({
+      attackerTier: 1,
+      attackerIndex: 0,
+      victimBalance: 0,
+      defenderTier: 10,
+      defenderIndex: 99,
+      rng: sequence(0.99, 0, 0),
+    });
+    if (outcome.kind !== "miss" || !outcome.counter.happened) {
+      throw new Error("expected a counterattack");
+    }
+    expect(outcome.counter.counterDamage).toBe(100);
   });
 });
 

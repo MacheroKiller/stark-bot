@@ -18,6 +18,7 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
   Commands.GLOBALENABLE,
   Commands.CASINO,
   Commands.PAY,
+  Commands.GIVE,
   Commands.IA,
   Commands.INVOKE,
   Commands.ENABLE,

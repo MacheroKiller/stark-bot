@@ -1,4 +1,8 @@
-import type { InventoryItem, User } from "../../interfaces/user.interface";
+import type {
+  InventoryItem,
+  RodEnchantments,
+  User,
+} from "../../interfaces/user.interface";
 import { DEFAULT_ROD_ENCHANTMENTS } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
 import { addToStacks, removeFromStacks } from "./inventory-stacks";
@@ -30,6 +34,38 @@ export async function setFishingRod(
   if (!user) {
     throw new Error(
       `Failed to setFishingRod for ${whatsappId} in ${groupWhatsappId}`,
+    );
+  }
+  return user;
+}
+
+/** Equips a rod and writes its enchantments in the same update. */
+export async function setFishingRodWithEnchants(
+  ensurePlayer: EnsurePlayer,
+  groupWhatsappId: string,
+  whatsappId: string,
+  item: InventoryItem,
+  enchants: RodEnchantments,
+): Promise<User> {
+  await ensurePlayer(groupWhatsappId, whatsappId);
+
+  const user = await getUserCollection().findOneAndUpdate(
+    { whatsappId, groupWhatsappId },
+    {
+      $set: {
+        "inventory.fishingRod": item,
+        rodEnchantments: {
+          luckOfTheSea: enchants.luckOfTheSea,
+          lure: enchants.lure,
+        },
+      },
+    },
+    { returnDocument: "after" },
+  );
+
+  if (!user) {
+    throw new Error(
+      `Failed to setFishingRodWithEnchants for ${whatsappId} in ${groupWhatsappId}`,
     );
   }
   return user;

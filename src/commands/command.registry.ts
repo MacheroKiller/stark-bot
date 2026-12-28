@@ -38,6 +38,7 @@ import { UnmuteCommand } from "./moderation/unmute.command";
 import { AnvilCommand } from "./games/anvil.command";
 import { BottleCommand } from "./games/bottle.command";
 import { FishCommand } from "./games/fish.command";
+import { GiveCommand } from "./games/give.command";
 import { InventoryCommand } from "./games/inventory.command";
 import { TradeCommand } from "./games/trade.command";
 import { QAliasCommand, QuoteCommand } from "./media/quote.command";
@@ -107,6 +108,7 @@ export const handlers = resolveCommands(applicationContainer, [
   new AnvilCommand(),
   new InventoryCommand(),
   new TradeCommand(),
+  GiveCommand,
   new BottleCommand(),
   new EnableBotCommand(),
   new DisableBotCommand(),

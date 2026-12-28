@@ -104,7 +104,7 @@ describe("ShopCommand", () => {
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(message).toContain("Jugo Hit");
     expect(message).toContain("Smirnoff de tamarindo");
-    expect(message).toContain("$ 7.000");
+    expect(message).toContain("$ 50.000");
   });
 
   test("/shop buy drink compra licor", async () => {
@@ -113,7 +113,7 @@ describe("ShopCommand", () => {
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy drink 1", GROUP, SENDER);
 
-    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 150);
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 3_500);
     expect(addPotion).toHaveBeenCalledWith(GROUP, SENDER, "jugo-hit", 1);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
@@ -127,7 +127,7 @@ describe("ShopCommand", () => {
     const command = new ShopCommand(fakeWallet, fakeUsers);
     await command.execute("/shop buy drink 5", GROUP, SENDER);
 
-    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 7_000);
+    expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 50_000);
     expect(addPotion).not.toHaveBeenCalled();
   });
 
