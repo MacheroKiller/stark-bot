@@ -48,7 +48,6 @@ const fakeHandlers = [
   {
     command: "/shop",
     description: "shop",
-    requiresCasino: true,
     execute: shopExecute,
   },
   {
@@ -430,26 +429,7 @@ describe("HandleCommand.handle — requiresCasino", () => {
     );
   });
 
-  test("permite /shop fish aunque el casino esté apagado", async () => {
-    findByWhatsappId.mockResolvedValue({
-      whatsappId: context.groupJid,
-      name: "Grupo",
-      status: "approved",
-      casinoEnabled: false,
-    });
-
-    const handleCommand = createHandleCommand();
-    await handleCommand.handle("/shop fish", context, fakeMsgObj);
-
-    expect(shopExecute).toHaveBeenCalledWith(
-      "/shop fish",
-      context.groupJid,
-      context.senderJid,
-      fakeMsgObj,
-    );
-  });
-
-  test("sigue bloqueando /shop drink si el casino está apagado", async () => {
+  test("permite /shop aunque el casino esté apagado", async () => {
     findByWhatsappId.mockResolvedValue({
       whatsappId: context.groupJid,
       name: "Grupo",
@@ -460,7 +440,46 @@ describe("HandleCommand.handle — requiresCasino", () => {
     const handleCommand = createHandleCommand();
     await handleCommand.handle("/shop drink", context, fakeMsgObj);
 
+    expect(shopExecute).toHaveBeenCalledWith(
+      "/shop drink",
+      context.groupJid,
+      context.senderJid,
+      fakeMsgObj,
+    );
+  });
+
+  test("bloquea las drogas de /shop si el casino está apagado", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: false,
+    });
+
+    const handleCommand = createHandleCommand();
+    for (const message of [
+      "/shop drug",
+      "/shop  drugs",
+      "/shop buy drug 1",
+      "/shop BUY  drugs 2",
+    ]) {
+      await handleCommand.handle(message, context, fakeMsgObj);
+    }
+
     expect(shopExecute).not.toHaveBeenCalled();
+  });
+
+  test("permite las drogas de /shop si el casino está activo", async () => {
+    findByWhatsappId.mockResolvedValue({
+      whatsappId: context.groupJid,
+      name: "Grupo",
+      status: "approved",
+      casinoEnabled: true,
+    });
+
+    await createHandleCommand().handle("/shop buy drug 1", context, fakeMsgObj);
+
+    expect(shopExecute).toHaveBeenCalled();
   });
 
   test("ejecuta /fish aunque el casino esté apagado", async () => {

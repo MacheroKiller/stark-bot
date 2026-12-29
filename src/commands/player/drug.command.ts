@@ -21,8 +21,8 @@ const USAGE = [
 
 export class DrugCommand implements CommandHandler {
   command = Commands.DRUG;
-  description = "Usar un buff de droga con duración desde tu bolsa";
   requiresCasino = true;
+  description = "Usar un buff de droga con duración desde tu bolsa";
 
   constructor(private readonly userService: UserService = new UserService()) {}
 

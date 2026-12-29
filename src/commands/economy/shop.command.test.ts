@@ -86,7 +86,10 @@ describe("ShopCommand", () => {
   });
 
   test("/shop muestra menú con bebidas, drogas, espadas, lujos y pesca", async () => {
-    const command = new ShopCommand();
+    const command = new ShopCommand(fakeWallet, fakeUsers, [], {
+      findByWhatsappId: async () => null,
+      isCasinoEnabled: () => true,
+    });
     await command.execute("/shop", GROUP, SENDER);
 
     expect(sendMessageToGroup).toHaveBeenCalledWith(
@@ -95,6 +98,18 @@ describe("ShopCommand", () => {
         /Tienda[\s\S]*\/shop drink[\s\S]*\/shop drug[\s\S]*\/shop sword[\s\S]*\/shop luxury[\s\S]*\/shop fish/,
       ),
     );
+  });
+
+  test("/shop oculta las drogas con el casino apagado", async () => {
+    const command = new ShopCommand(fakeWallet, fakeUsers, [], {
+      findByWhatsappId: async () => null,
+      isCasinoEnabled: () => false,
+    });
+    await command.execute("/shop", GROUP, SENDER);
+
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("/shop drink");
+    expect(message).not.toContain("/shop drug");
   });
 
   test("/shop drink lista licores", async () => {

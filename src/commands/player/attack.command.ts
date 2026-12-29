@@ -33,7 +33,6 @@ const USAGE = [
 export class AttackCommand implements CommandHandler {
   command = Commands.ATTACK;
   description = "Attack a player with the sword in your hand";
-  requiresCasino = true;
 
   constructor(
     private readonly userService: UserService = new UserService(),

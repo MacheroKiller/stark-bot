@@ -28,17 +28,12 @@ const GLOBAL_DISABLE_EXEMPT: string[] = [
 /** The bot's master switch can never be turned off per group. */
 const GROUP_OVERRIDE_EXEMPT: string[] = [Commands.ENABLE, Commands.DISABLE];
 
-/** Fishing shop stays usable without /casino enable (fish is for all users). */
-function isFishingShopMessage(command: string, message: string): boolean {
+/** Drugs belong to the casino, so their shop entries need it too. */
+function isDrugShopMessage(command: string, message: string): boolean {
   if (command !== Commands.SHOP) return false;
-  const args = message.trim().slice(Commands.SHOP.length).trim().toLowerCase();
-  if (!args) return false;
-  return (
-    args === "fish" ||
-    args.startsWith("fish ") ||
-    args.startsWith("buy fish") ||
-    args.startsWith("sell fish")
-  );
+  const [action, category] = message.trim().toLowerCase().split(/\s+/).slice(1);
+  const target = action === "buy" ? category : action;
+  return target === "drug" || target === "drugs";
 }
 
 export interface ContextMessageDTO {
@@ -92,12 +87,10 @@ export class HandleCommand {
 
     const group = await this.groupService.findByWhatsappId(context.groupJid);
 
-    // Casino economy / games: ignore silently while /casino enable is off.
-    // Exception: /shop fish* (rods/anvil/sell) so fishing works for all users.
+    // Casino games and drugs: ignore silently while /casino enable is off.
     if (
-      handler.requiresCasino &&
-      !this.groupService.isCasinoEnabled(group) &&
-      !isFishingShopMessage(handler.command, message)
+      (handler.requiresCasino || isDrugShopMessage(handler.command, message)) &&
+      !this.groupService.isCasinoEnabled(group)
     ) {
       return;
     }

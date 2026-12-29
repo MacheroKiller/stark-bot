@@ -88,20 +88,30 @@ describe("help menus", () => {
     ).toBe(true);
   });
 
-  test("oculta player/casino/shop si el casino está apagado", () => {
+  test("oculta solo casino si el casino está apagado", () => {
     const casinoOff = { ...member, casinoEnabled: false };
-    expect(canViewHelpSection("player", casinoOff)).toBe(false);
+    expect(canViewHelpSection("player", casinoOff)).toBe(true);
     expect(canViewHelpSection("casino", casinoOff)).toBe(false);
-    expect(canViewHelpSection("shop", casinoOff)).toBe(false);
+    expect(canViewHelpSection("shop", casinoOff)).toBe(true);
     expect(canViewHelpSection("fish", casinoOff)).toBe(true);
     expect(canViewHelpSection("group", casinoOff)).toBe(true);
 
     const index = buildHelpIndex(casinoOff);
-    expect(index).not.toContain("/help player");
+    expect(index).toContain("/help player");
     expect(index).not.toContain("/help casino");
-    expect(index).not.toContain("/help shop");
+    expect(index).toContain("/help shop");
     expect(index).toContain("/help fish");
     expect(index).toContain("/help group");
+  });
+
+  test("oculta las drogas de la tienda si /drug está oculto", () => {
+    const text = buildHelpSection("shop", {
+      ...member,
+      casinoEnabled: false,
+      hiddenCommands: new Set(["/drug"]),
+    });
+    expect(text).toContain("/shop drink");
+    expect(text).not.toContain("/shop drug");
   });
 
   test("oculta comandos desactivados a quien no es owner", () => {
