@@ -10,7 +10,7 @@ import {
   TEXT_SENDER,
   type TextSender,
 } from "../../core/whatsapp/whatsapp.tokens";
-import { UserService } from "../../database/services/UserService/user.service";
+import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import { BaseCommand, Command } from "../../framework/command";
@@ -24,12 +24,12 @@ import { GIVE_USAGE, parseGiveCommand } from "./give.parse";
     requiresOwner: true,
     locked: true,
   },
-  UserService,
+  FishingService,
   TEXT_SENDER,
 )
 export class GiveCommand extends BaseCommand {
   constructor(
-    private readonly userService: UserService,
+    private readonly fishing: FishingService,
     private readonly send: TextSender,
   ) {
     super();
@@ -61,7 +61,7 @@ export class GiveCommand extends BaseCommand {
     const action = parsed.action;
 
     if (action.kind === "xp") {
-      const result = await this.userService.addFishingXp(
+      const result = await this.fishing.addFishingXp(
         groupJid,
         targetJid,
         action.amount,
@@ -81,14 +81,14 @@ export class GiveCommand extends BaseCommand {
         return;
       }
       if (isEnchantBookLootId(item.id)) {
-        await this.userService.addEnchantBook(
+        await this.fishing.addEnchantBook(
           groupJid,
           targetJid,
           item.id,
           action.qty,
         );
       } else {
-        await this.userService.addFishLoot(
+        await this.fishing.addFishLoot(
           groupJid,
           targetJid,
           item.id,
@@ -109,7 +109,7 @@ export class GiveCommand extends BaseCommand {
         await this.send(groupJid, GIVE_USAGE);
         return;
       }
-      await this.userService.addEnchantBook(
+      await this.fishing.addEnchantBook(
         groupJid,
         targetJid,
         book.id,
@@ -129,7 +129,7 @@ export class GiveCommand extends BaseCommand {
         await this.send(groupJid, "⚠️ La caña va del *1* al *6*.");
         return;
       }
-      await this.userService.setFishingRodWithEnchants(
+      await this.fishing.setFishingRodWithEnchants(
         groupJid,
         targetJid,
         { id: rod.id, name: rod.name },
@@ -147,7 +147,7 @@ export class GiveCommand extends BaseCommand {
       return;
     }
 
-    await this.userService.setHasAnvil(groupJid, targetJid);
+    await this.fishing.setHasAnvil(groupJid, targetJid);
     await this.send(groupJid, `🔨 ${mention} recibió un *yunque*.`, [
       targetJid,
     ]);

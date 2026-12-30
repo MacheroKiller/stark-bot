@@ -14,7 +14,8 @@ import {
   DEFAULT_ROD_ENCHANTMENTS,
   type User,
 } from "../../database/interfaces/user.interface";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
+import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -98,7 +99,10 @@ function buildAnvilMenu(player: User): string {
 export class AnvilCommand implements CommandHandler {
   command = Commands.ANVIL;
   description = "Encantar la caña o combinar libros con XP (requiere yunque)";
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly fishing: FishingService = new FishingService(),
+  ) {}
 
   async execute(
     message: string,
@@ -108,7 +112,7 @@ export class AnvilCommand implements CommandHandler {
   ): Promise<void> {
     if (!(await requireGroup(groupSender, USAGE))) return;
 
-    const player = await this.userService.findOrCreatePlayer(
+    const player = await this.players.findOrCreatePlayer(
       groupSender,
       userSender,
     );
@@ -187,7 +191,7 @@ export class AnvilCommand implements CommandHandler {
     }
     if (xp < book.xpCost) return missingXp(who, book.xpCost, xp);
 
-    const updated = await this.userService.applyEnchantBook(
+    const updated = await this.fishing.applyEnchantBook(
       groupJid,
       userJid,
       book,
@@ -221,11 +225,12 @@ export class AnvilCommand implements CommandHandler {
     const xp = player.fishingXp ?? 0;
     if (xp < xpCost) return missingXp(who, xpCost, xp);
 
-    const updated = await this.userService.combineEnchantBooks(
-      groupJid,
-      userJid,
-      { fromId: from.id, qty: BOOKS_PER_COMBINE, toId: to.id, xpCost },
-    );
+    const updated = await this.fishing.combineEnchantBooks(groupJid, userJid, {
+      fromId: from.id,
+      qty: BOOKS_PER_COMBINE,
+      toId: to.id,
+      xpCost,
+    });
     if (!updated) return changedMeanwhile(who);
 
     return [

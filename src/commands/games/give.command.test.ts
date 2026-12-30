@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { FISHING_LOOT, getLootByIndex } from "../../core/games/fishing";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { FishingService } from "../../database/services/FishingService/fishing.service";
 import { GIVE_USAGE } from "./give.parse";
 import { GiveCommand } from "./give.command";
 
@@ -15,13 +15,13 @@ const addEnchantBook = mock();
 const setFishingRodWithEnchants = mock();
 const setHasAnvil = mock();
 
-const fakeUsers = {
+const fakeFishing = {
   addFishingXp,
   addFishLoot,
   addEnchantBook,
   setFishingRodWithEnchants,
   setHasAnvil,
-} as unknown as UserService;
+} as unknown as FishingService;
 
 function mentionMsg(jid = TARGET) {
   return {
@@ -30,7 +30,7 @@ function mentionMsg(jid = TARGET) {
 }
 
 async function run(message: string, mentioned = true) {
-  await new GiveCommand(fakeUsers, send).execute(
+  await new GiveCommand(fakeFishing, send).execute(
     message,
     GROUP,
     OWNER,
@@ -102,7 +102,7 @@ describe("GiveCommand", () => {
   });
 
   test("da el yunque y acepta me", async () => {
-    await new GiveCommand(fakeUsers, send).execute(
+    await new GiveCommand(fakeFishing, send).execute(
       "/give me anvil",
       GROUP,
       OWNER,

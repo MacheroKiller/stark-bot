@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
 
 const sendMessageToGroup = mock();
 const findOrCreatePlayer = mock();
@@ -26,8 +26,8 @@ describe("InventoryCommand", () => {
         enchantBooks: [],
       },
     });
-    const users = { findOrCreatePlayer } as unknown as UserService;
-    await new InventoryCommand(users).execute("/inventory", GROUP, SENDER);
+    const players = { findOrCreatePlayer } as unknown as PlayerService;
+    await new InventoryCommand(players).execute("/inventory", GROUP, SENDER);
 
     const text = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(text).toContain("1. Bacalao crudo · x4 ·");

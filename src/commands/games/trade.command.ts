@@ -13,7 +13,8 @@ import {
 } from "../../core/whatsapp/send-buttons";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import type { User } from "../../database/interfaces/user.interface";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
+import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import {
   clearPendingConfirmation,
@@ -88,7 +89,8 @@ export class TradeCommand implements CommandHandler {
   description = "Intercambiar botín de pesca con otro jugador";
 
   constructor(
-    private readonly userService: UserService = new UserService(),
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly fishing: FishingService = new FishingService(),
     private readonly buttons: typeof sendButtons = sendButtons,
   ) {}
 
@@ -299,7 +301,7 @@ export class TradeCommand implements CommandHandler {
     }
 
     setPendingConfirmation(key, draft, TRADE_TTL_MS);
-    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    const player = await this.players.findOrCreatePlayer(groupJid, userJid);
     const stacks = ownedFishingStacks(
       player.inventory.fish ?? [],
       player.inventory.enchantBooks ?? [],
@@ -414,7 +416,7 @@ export class TradeCommand implements CommandHandler {
       return false;
     }
 
-    const player = await this.userService.findOrCreatePlayer(groupJid, userJid);
+    const player = await this.players.findOrCreatePlayer(groupJid, userJid);
     const have = ownedLootQty(
       player.inventory.fish ?? [],
       player.inventory.enchantBooks ?? [],
@@ -616,14 +618,14 @@ export class TradeCommand implements CommandHandler {
     offer: TradeOffer,
   ): Promise<User | null> {
     if (isEnchantBookLootId(offer.lootId)) {
-      return this.userService.removeEnchantBook(
+      return this.fishing.removeEnchantBook(
         groupJid,
         userJid,
         offer.lootId,
         offer.qty,
       );
     }
-    return this.userService.removeFishLoot(
+    return this.fishing.removeFishLoot(
       groupJid,
       userJid,
       offer.lootId,
@@ -637,7 +639,7 @@ export class TradeCommand implements CommandHandler {
     offer: TradeOffer,
   ): Promise<void> {
     if (isEnchantBookLootId(offer.lootId)) {
-      await this.userService.addEnchantBook(
+      await this.fishing.addEnchantBook(
         groupJid,
         userJid,
         offer.lootId,
@@ -645,12 +647,7 @@ export class TradeCommand implements CommandHandler {
       );
       return;
     }
-    await this.userService.addFishLoot(
-      groupJid,
-      userJid,
-      offer.lootId,
-      offer.qty,
-    );
+    await this.fishing.addFishLoot(groupJid, userJid, offer.lootId, offer.qty);
   }
 }
 

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { FISHING_LOOT } from "../../core/games/fishing";
 import { parseCommandButtonId } from "../../core/whatsapp/buttons";
 import type { SendButtonsOptions } from "../../core/whatsapp/send-buttons";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
+import type { FishingService } from "../../database/services/FishingService/fishing.service";
 import {
   clearPendingConfirmation,
   listPendingConfirmations,
@@ -57,13 +58,13 @@ function player(fish: { id: string; qty: number }[]) {
 }
 
 describe("TradeCommand", () => {
-  const users = {
-    findOrCreatePlayer,
+  const players = { findOrCreatePlayer } as unknown as PlayerService;
+  const fishing = {
     removeFishLoot,
     addFishLoot,
     removeEnchantBook,
     addEnchantBook,
-  } as unknown as UserService;
+  } as unknown as FishingService;
 
   beforeEach(() => {
     sendMessageToGroup.mockReset();
@@ -80,7 +81,7 @@ describe("TradeCommand", () => {
 
   test("quien ofreció no puede aceptar su propia oferta", async () => {
     findOrCreatePlayer.mockResolvedValue(player([{ id: "raw-cod", qty: 5 }]));
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade accept", GROUP, A);
 
@@ -94,7 +95,7 @@ describe("TradeCommand", () => {
   test("el otro acepta sin dar nada a cambio", async () => {
     findOrCreatePlayer.mockResolvedValue(player([{ id: "raw-cod", qty: 5 }]));
     removeFishLoot.mockResolvedValue({});
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade accept", GROUP, B);
 
@@ -106,7 +107,7 @@ describe("TradeCommand", () => {
 
   test("un tercero no puede quedarse con la oferta", async () => {
     findOrCreatePlayer.mockResolvedValue(player([{ id: "raw-cod", qty: 5 }]));
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade accept", GROUP, "333@lid");
 
@@ -118,7 +119,7 @@ describe("TradeCommand", () => {
     findOrCreatePlayer.mockResolvedValue(player([{ id: "raw-cod", qty: 5 }]));
     removeFishLoot.mockResolvedValue({});
     addFishLoot.mockRejectedValueOnce(new Error("db")).mockResolvedValue({});
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade accept", GROUP, B);
 
@@ -135,7 +136,7 @@ describe("TradeCommand", () => {
     removeFishLoot.mockResolvedValue({});
     addFishLoot.mockResolvedValue({});
 
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade @a 2 1", GROUP, B, mention(A));
     await command.execute("/trade accept", GROUP, A);
@@ -148,7 +149,7 @@ describe("TradeCommand", () => {
 
   test("rechaza una cantidad que no tenés", async () => {
     findOrCreatePlayer.mockResolvedValue(player([{ id: "raw-cod", qty: 1 }]));
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 9", GROUP, A, mention(B));
 
     expect(sendMessageToGroup.mock.calls[0]![1]).toContain("No tenés");
@@ -167,7 +168,7 @@ describe("TradeCommand", () => {
     );
     addFishLoot.mockResolvedValue({});
 
-    const command = new TradeCommand(users, sendButtons);
+    const command = new TradeCommand(players, fishing, sendButtons);
     await command.execute("/trade @b 1 3", GROUP, A, mention(B));
     await command.execute("/trade @a 2 1", GROUP, B, mention(A));
     await command.execute("/trade accept", GROUP, A);
@@ -188,7 +189,7 @@ describe("TradeCommand", () => {
     });
 
     test("elegir ítem y cantidad, y el otro acepta", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b", GROUP, A, mention(B));
       expect(lastBody()).toContain("Bacalao crudo · x7");
       await command.execute(button("Bacalao"), GROUP, A);
@@ -201,7 +202,7 @@ describe("TradeCommand", () => {
     });
 
     test("dar algo a cambio: intercambia cuando acepta quien ofreció", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b 1 3", GROUP, A, mention(B));
       await command.execute(button("Dar algo"), GROUP, B);
       await command.execute(button("Salmón"), GROUP, B);
@@ -223,7 +224,7 @@ describe("TradeCommand", () => {
         order.push("botones");
         return true;
       });
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b", GROUP, A, mention(B));
       await command.execute(button("Bacalao"), GROUP, A);
       await command.execute(button("x1"), GROUP, A);
@@ -240,7 +241,7 @@ describe("TradeCommand", () => {
     });
 
     test("otra persona no puede usar los botones", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b", GROUP, A, mention(B));
       await command.execute(button("Bacalao"), GROUP, B);
       expect(lastText()).toContain("no son tuyos");
@@ -256,7 +257,7 @@ describe("TradeCommand", () => {
     });
 
     test("un botón viejo no acepta una oferta nueva", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b 1 3", GROUP, A, mention(B));
       const old = button("Aceptar");
       await command.execute("/trade @b 1 1", GROUP, A, mention(B));
@@ -267,7 +268,7 @@ describe("TradeCommand", () => {
     });
 
     test("tocar dos veces Aceptar entrega una sola vez", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b 1 3", GROUP, A, mention(B));
       const accept = button("Aceptar");
       await Promise.all([
@@ -278,7 +279,7 @@ describe("TradeCommand", () => {
     });
 
     test("rechazar un cambio borra las dos ofertas", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b 1 3", GROUP, A, mention(B));
       await command.execute("/trade @a 2 1", GROUP, B, mention(A));
       await command.execute(button("Rechazar"), GROUP, A);
@@ -286,7 +287,7 @@ describe("TradeCommand", () => {
     });
 
     test("/trade muestra las ofertas recibidas con su botón", async () => {
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b 1 3", GROUP, A, mention(B));
       await command.execute("/trade", GROUP, B);
       await command.execute(button("Bacalao"), GROUP, B);
@@ -297,7 +298,7 @@ describe("TradeCommand", () => {
       findOrCreatePlayer.mockResolvedValue(
         player(FISHING_LOOT.slice(0, 17).map(({ id }) => ({ id, qty: 1 }))),
       );
-      const command = new TradeCommand(users, sendButtons);
+      const command = new TradeCommand(players, fishing, sendButtons);
       await command.execute("/trade @b", GROUP, A, mention(B));
       await command.execute(button("Más"), GROUP, A);
       expect(lastBody()).toContain("*9.*");

@@ -4,7 +4,7 @@ import {
   ownedFishingStacks,
 } from "../../core/games/fishing";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -14,7 +14,7 @@ export class InventoryCommand implements CommandHandler {
   command = Commands.INVENTORY;
   description = "Ver ítems de pesca con número y cantidad";
 
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(private readonly players: PlayerService = new PlayerService()) {}
 
   async execute(
     _message: string,
@@ -25,7 +25,7 @@ export class InventoryCommand implements CommandHandler {
     if (!(await requireGroup(groupSender, "`/inventory` — tus ítems de pesca")))
       return;
 
-    const player = await this.userService.findOrCreatePlayer(
+    const player = await this.players.findOrCreatePlayer(
       groupSender,
       userSender,
     );

@@ -11,7 +11,8 @@ import {
 } from "../../core/games/fishing";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { DEFAULT_ROD_ENCHANTMENTS } from "../../database/interfaces/user.interface";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
+import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -30,7 +31,10 @@ export class FishCommand implements CommandHandler {
   command = Commands.FISH;
   description = "Pescar con la caña equipada";
 
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly fishing: FishingService = new FishingService(),
+  ) {}
 
   async execute(
     _message: string,
@@ -40,7 +44,7 @@ export class FishCommand implements CommandHandler {
   ): Promise<void> {
     if (!(await requireGroup(groupSender, USAGE))) return;
 
-    const player = await this.userService.findOrCreatePlayer(
+    const player = await this.players.findOrCreatePlayer(
       groupSender,
       userSender,
     );
@@ -84,7 +88,7 @@ export class FishCommand implements CommandHandler {
     };
     const result = rollFishingCatch(rod, enchants);
     const xpGain = rollFishingXp(result.kind);
-    const { total: xpTotal } = await this.userService.addFishingXp(
+    const { total: xpTotal } = await this.fishing.addFishingXp(
       groupSender,
       userSender,
       xpGain,
@@ -100,14 +104,14 @@ export class FishCommand implements CommandHandler {
     }
 
     if (isEnchantBookLootId(result.item.id)) {
-      await this.userService.addEnchantBook(
+      await this.fishing.addEnchantBook(
         groupSender,
         userSender,
         result.item.id,
         1,
       );
     } else {
-      await this.userService.addFishLoot(
+      await this.fishing.addFishLoot(
         groupSender,
         userSender,
         result.item.id,

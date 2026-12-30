@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
+import type { FishingService } from "../../database/services/FishingService/fishing.service";
 
 const sendMessageToGroup = mock();
 const findOrCreatePlayer = mock();
@@ -15,11 +16,11 @@ const { AnvilCommand } = await import("./anvil.command");
 const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 
-const fakeUsers = {
-  findOrCreatePlayer,
+const fakePlayers = { findOrCreatePlayer } as unknown as PlayerService;
+const fakeFishing = {
   applyEnchantBook,
   combineEnchantBooks,
-} as unknown as UserService;
+} as unknown as FishingService;
 
 type Stack = { id: string; qty: number };
 
@@ -44,7 +45,11 @@ function setPlayer(
 }
 
 async function run(message: string): Promise<string> {
-  await new AnvilCommand(fakeUsers).execute(message, GROUP, SENDER);
+  await new AnvilCommand(fakePlayers, fakeFishing).execute(
+    message,
+    GROUP,
+    SENDER,
+  );
   expect(sendMessageToGroup).toHaveBeenCalledTimes(1);
   return sendMessageToGroup.mock.calls[0]![1];
 }
