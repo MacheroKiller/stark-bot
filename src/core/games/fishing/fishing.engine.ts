@@ -79,7 +79,7 @@ export function categoryWeights(
 
 /**
  * Item weights within a category. Better rods make the megalodon more
- * likely, like treasure: its 1 % of fish is the gold rod's (×1.0) chance.
+ * likely, like treasure: its 0,5 % of fish is the gold rod's (×1.0) chance.
  */
 export function lootWeights(
   category: FishingLootCategory,

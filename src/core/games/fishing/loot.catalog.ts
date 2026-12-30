@@ -90,15 +90,15 @@ const EXTRA_FISH_ITEMS: readonly FishingLootItem[] = [
   },
 ];
 
-/** Always 1 % of the fish, however many species there are. */
+/** Always 0,5 % of the fish (gold rod), however many species there are. */
 const MEGALODON: FishingLootItem = {
   id: MEGALODON_ID,
   name: "MEGALODÓN",
   category: "fish",
   weight:
     [...FISH_ITEMS, ...EXTRA_FISH_ITEMS].reduce((sum, i) => sum + i.weight, 0) /
-    99,
-  sellPrice: 5_000,
+    199,
+  sellPrice: 20_000,
 };
 
 /** Junk category (approx MC weights). */
