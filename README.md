@@ -418,8 +418,6 @@ CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun 
 The bot moves old data to its new shape when it reads a player, so deploys need no manual step. One-off scripts can migrate everyone at once; they are idempotent and use the same `DB_URI` / `DB_NAME` as the bot:
 
 ```bash
-bun run migrate:fishing-profiles --dry-run  # count users that still keep fishing data on their own document
-bun run migrate:fishing-profiles            # move it to fishing_profiles
 bun run migrate:player-profiles --dry-run   # count users that still keep HP, bags, weapons or luxuries
 bun run migrate:player-profiles             # move them to player_profiles (idle members only get the fields removed)
 ```

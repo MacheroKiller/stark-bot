@@ -6,22 +6,13 @@ import {
   type RodEnchantments,
 } from "../../interfaces/fishing-profile.interface";
 import type { PotionStack } from "../../interfaces/player-profile.interface";
-import type { User } from "../../interfaces/user.interface";
 import { getFishingProfileCollection } from "../../models/fishing-profile.model";
-import { getUserCollection } from "../../models/user.model";
 import { insertProfileOnce } from "../profile-insert";
 import {
   addToStacks,
   removeFromStacks,
 } from "../PlayerService/inventory-stacks";
-import {
-  hasLegacyFishing,
-  LEGACY_FISHING_PROJECTION,
-  LEGACY_FISHING_UNSET,
-  type LegacyFishingFields,
-  mergeFishingProfiles,
-  newFishingProfile,
-} from "./fishing.profile";
+import { mergeFishingProfiles, newFishingProfile } from "./fishing.profile";
 
 /** Fishing bags kept as stacks in the profile. */
 type FishingBag = "fish" | "enchantBooks";
@@ -41,7 +32,6 @@ export type BookRecipe = {
 };
 
 export type FishingProfileCollectionProvider = () => Collection<FishingProfile>;
-export type LegacyUserCollectionProvider = () => Collection<User>;
 
 /** Moves a player's fishing profile from one identity to another. */
 export type FishingRekey = (
@@ -52,22 +42,20 @@ export type FishingRekey = (
 
 /**
  * Fishing state of a player (`fishing_profiles`): rod, enchantments, anvil,
- * catches, books and XP. Profiles still stored on the user document are
- * moved here the first time the player is read.
+ * catches, books and XP.
  */
 @Service()
 export class FishingService {
   constructor(
     private readonly profiles: FishingProfileCollectionProvider = getFishingProfileCollection,
-    private readonly users: LegacyUserCollectionProvider = getUserCollection,
   ) {}
 
-  /** The player's fishing profile, created (or migrated) on first use. */
+  /** The player's fishing profile, created on first use. */
   async getProfile(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<FishingProfile> {
-    const existing = await this.findOrMigrate(groupWhatsappId, whatsappId);
+    const existing = await this.find(groupWhatsappId, whatsappId);
     if (existing) return existing;
     return this.insertProfile(newFishingProfile(groupWhatsappId, whatsappId));
   }
@@ -263,18 +251,17 @@ export class FishingService {
 
   /**
    * Moves the profile of `from` to `to` (LID → phone JID). If both exist they
-   * are merged into `to`. Runs before the user documents are merged, so
-   * legacy fishing data on either user document is migrated first.
+   * are merged into `to`.
    */
   async rekeyProfile(
     groupWhatsappId: string,
     from: string,
     to: string,
   ): Promise<void> {
-    const donor = await this.findOrMigrate(groupWhatsappId, from);
+    const donor = await this.find(groupWhatsappId, from);
     if (!donor) return;
 
-    const keep = await this.findOrMigrate(groupWhatsappId, to);
+    const keep = await this.find(groupWhatsappId, to);
     if (!keep) {
       await this.profiles().updateOne(
         { _id: donor._id },
@@ -290,33 +277,11 @@ export class FishingService {
     await this.profiles().deleteOne({ _id: donor._id });
   }
 
-  /**
-   * The stored profile, or one migrated from the user document's legacy
-   * fields. `null` when the player has neither.
-   */
-  private async findOrMigrate(
+  private find(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<FishingProfile | null> {
-    const filter = { groupWhatsappId, whatsappId };
-    const existing = await this.profiles().findOne(filter);
-    if (existing) return existing;
-
-    const legacy = (await this.users().findOne(filter, {
-      projection: LEGACY_FISHING_PROJECTION,
-    })) as LegacyFishingFields | null;
-    if (!legacy) return null;
-
-    const profile = await this.insertProfile(
-      newFishingProfile(groupWhatsappId, whatsappId, legacy),
-    );
-    if (hasLegacyFishing(legacy)) {
-      await this.users().updateOne(
-        { _id: legacy._id },
-        { $unset: LEGACY_FISHING_UNSET },
-      );
-    }
-    return profile;
+    return this.profiles().findOne({ groupWhatsappId, whatsappId });
   }
 
   private insertProfile(profile: FishingProfile): Promise<FishingProfile> {
