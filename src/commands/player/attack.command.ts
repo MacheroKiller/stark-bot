@@ -7,6 +7,7 @@ import {
 } from "../../core/player/attack.engine";
 import { attackCooldown } from "../../core/player/attack.cooldown";
 import { applyGainMultiplier, drugBuffs } from "../../core/player/drug-buffs";
+import { canFight, combatReadyNote } from "../../core/player/hp-regen";
 import { formatHpHearts } from "./hp.command";
 import {
   getWeaponById,
@@ -90,11 +91,11 @@ export class AttackCommand implements CommandHandler {
       userSender,
     );
 
-    if (attacker.hp <= 0) {
+    if (!canFight(attacker)) {
       attackCooldown.release(groupSender, userSender);
       await sendMessageToGroup(
         groupSender,
-        `💀 @${removeLidSuffix(userSender)} está sin vida. Se regenera hasta el siguiente día.`,
+        `💀 @${removeLidSuffix(userSender)} está fuera de combate (${attacker.hp} HP).\n${combatReadyNote(attacker)}`,
         [userSender],
       );
       return;
@@ -119,11 +120,11 @@ export class AttackCommand implements CommandHandler {
       targetJid,
     );
 
-    if (victim.hp <= 0) {
+    if (!canFight(victim)) {
       attackCooldown.release(groupSender, userSender);
       await sendMessageToGroup(
         groupSender,
-        `💀 @${removeLidSuffix(targetJid)} está sin vida. Se regenera hasta el siguiente día.`,
+        `💀 @${removeLidSuffix(targetJid)} está fuera de combate y no puede ser atacado (${victim.hp} HP).\n${combatReadyNote(victim)}`,
         [userSender, targetJid],
       );
       return;
@@ -196,7 +197,7 @@ export class AttackCommand implements CommandHandler {
       lines.push("", `${attackerTag}`, formatHpHearts(damaged.hp));
       if (knockedOut) {
         lines.push(
-          `💀 ${attackerTag} quedó sin vida. Se regenera hasta el siguiente día.`,
+          `💀 ${attackerTag} quedó sin vida. ${combatReadyNote(damaged)}`,
         );
       }
 
@@ -251,7 +252,7 @@ export class AttackCommand implements CommandHandler {
       );
       if (knockedOut) {
         lines.push(
-          `💀 ${victimTag} quedó sin vida. Se regenera hasta el siguiente día.`,
+          `💀 ${victimTag} quedó sin vida. ${combatReadyNote(damaged)}`,
         );
       }
     } else {

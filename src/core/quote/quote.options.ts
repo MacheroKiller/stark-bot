@@ -17,8 +17,6 @@ const OPTION_ALIASES: Record<string, (o: QuoteCommandOptions) => void> = {
   imagen: (o) => (o.output = "image"),
   reply: (o) => (o.includeReply = true),
   respuesta: (o) => (o.includeReply = true),
-  help: (o) => (o.help = true),
-  ayuda: (o) => (o.help = true),
 };
 
 export const QUOTE_OPTION_WORDS = Object.keys(OPTION_ALIASES);
@@ -32,7 +30,6 @@ export function defaultQuoteOptions(): QuoteCommandOptions {
     anonymous: false,
     output: "sticker",
     includeReply: false,
-    help: false,
   };
 }
 
@@ -68,7 +65,6 @@ export const QUOTE_HELP_TEXT = [
   "`/q anonymous` — oculta nombre y foto del autor",
   "`/q image` — imagen PNG en vez de sticker",
   "`/q reply` — incluye el mensaje al que respondía",
-  "`/q help` — esta ayuda",
   "",
   "*Ejemplos:*",
   "`/q light image`",
@@ -82,7 +78,8 @@ export function invalidQuoteOptionsText(invalid: string[]): string {
   const list = invalid.map((w) => `\`${w}\``).join(", ");
   return [
     `⚠️ Opción no válida: ${list}.`,
-    "Opciones: `dark`, `light`, `anonymous`, `image`, `reply`, `help`.",
+    "Opciones: `dark`, `light`, `anonymous`, `image`, `reply`.",
+    "Más ayuda: `/help quote`",
     "Ejemplo: `/q light anonymous`",
   ].join("\n");
 }
@@ -90,7 +87,7 @@ export function invalidQuoteOptionsText(invalid: string[]): string {
 export const QUOTE_NO_REPLY_TEXT = [
   "↩️ Respondé al mensaje que querés citar con `/q`.",
   "Ejemplo: mantené presionado un mensaje → *Responder* → escribí `/q`.",
-  "Más opciones: `/q help`",
+  "Más opciones: `/help quote`",
 ].join("\n");
 
 export const QUOTE_EMPTY_TEXT =

@@ -24,7 +24,7 @@ const USAGE = [
   "`/bj stand` — quedarse",
   "Ejemplo: `/bj 100`",
   "",
-  "Más ayuda: `/blackjack rules`",
+  "Más ayuda: `/help blackjack`",
 ].join("\n");
 
 const REACT_OK = "✅";

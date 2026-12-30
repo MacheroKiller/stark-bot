@@ -50,6 +50,8 @@ assets/fonts/                    bundled fonts (see assets/fonts/README.md for l
 - **User-facing text is Spanish** (rioplatense "vos": *respondé*, *probá*);
   code, comments and README are English.
 - New commands extend `BaseCommand` and use `@Command({ command, description, ...permissions }, ...dependencies)` in `src/commands/<area>/`. Add the command string to `commands.enum.ts`, its class to `command.registry.ts`, and an entry to `core/menus/help.menu.ts`. The registry also supports legacy handler instances. Authorization is enforced centrally in `HandleCommand`.
+- Help has one entry point: `/help <section>` or `/help <topic>` (per-game rules live in `TOPICS` in `core/menus/help.menu.ts`). Commands don't get their own `help`/`rules` subcommand; their usage messages end with `Más ayuda: /help <topic>`.
+- Keep replies short: list items on one line (no per-item descriptions) and show only what the player can use now; split or page anything long (see `/groups` and `/shop sword`).
 - Use `@Service(...dependencies)` for constructor-injected services. Use typed `Token<T>` values for interfaces and functions. Bind concrete factories and values in `application.container.ts` or the relevant transport composition layer. Resolve dependencies at composition boundaries; keep service and command methods free of container lookups and dynamic service imports. Unit tests can instantiate classes directly with fakes.
 - Keep Baileys out of domain code: normalize WhatsApp data at the edge and
   inject dependencies (see `core/quote/quote.extractor.ts`, `QuoteServiceDeps`).

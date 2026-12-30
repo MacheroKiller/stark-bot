@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { NativeFlowButton } from "baileys";
 import {
+  plainButtonText,
   MAX_QUICK_REPLIES,
   buttonIdFromMessage,
   buttonLabel,
@@ -117,5 +118,19 @@ describe("reading presses", () => {
       buttonIdFromMessage({ key: {}, message: { conversation: "/help" } }),
     ).toBeUndefined();
     expect(pressedCommandFromMessage(null)).toBeNull();
+  });
+});
+
+describe("plainButtonText", () => {
+  test("quita las comillas invertidas del código en línea", () => {
+    expect(plainButtonText("`/help group` — ranking · `/q`")).toBe(
+      "/help group — ranking · /q",
+    );
+  });
+
+  test("deja intactos los bloques de código y las comillas sueltas", () => {
+    expect(plainButtonText("```\ncode\n```")).toBe("```\ncode\n```");
+    expect(plainButtonText("una ` sola")).toBe("una ` sola");
+    expect(plainButtonText("`a\nb`")).toBe("`a\nb`");
   });
 });

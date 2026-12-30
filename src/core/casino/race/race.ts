@@ -70,7 +70,7 @@ export function formatRaceStatus(
           "Consultá `/race mybet` o `/race horses`.",
         ]
       : []),
-    "Más ayuda: `/race help`",
+    "Más ayuda: `/help race`",
   ].join("\n");
 }
 

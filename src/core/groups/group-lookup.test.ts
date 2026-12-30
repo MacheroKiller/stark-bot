@@ -229,6 +229,7 @@ describe("buttons", () => {
     expect(ids(groups[2]!, 3)).toEqual(["cmd:/approve 3", "cmd:/groups"]);
     expect(ids({ ...groups[0]!, botEnabled: false }, 1)).toEqual([
       "gcmd:111@g.us /enable bot",
+      "cmd:/groupconfig 111@g.us",
       "cmd:/groups",
     ]);
   });

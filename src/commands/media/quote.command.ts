@@ -6,7 +6,6 @@ import {
 import {
   invalidQuoteOptionsText,
   parseQuoteOptions,
-  QUOTE_HELP_TEXT,
   QUOTE_NO_REPLY_TEXT,
 } from "../../core/quote/quote.options";
 import { getReplyContext } from "../../core/quote/quote.extractor";
@@ -15,7 +14,8 @@ import type { CommandHandler } from "../command.interface";
 
 /**
  * `/quote` — reply to a message to turn it into a WhatsApp-style sticker.
- * Options: dark | light | anonymous | image | reply | help (combinable).
+ * Options: dark | light | anonymous | image | reply (combinable).
+ * Help lives in `/help quote`.
  */
 export class QuoteCommand implements CommandHandler {
   command: string = Commands.QUOTE;
@@ -38,10 +38,6 @@ export class QuoteCommand implements CommandHandler {
     const parsed = parseQuoteOptions(message);
     if (!parsed.ok) {
       await this.sendText(groupSender, invalidQuoteOptionsText(parsed.invalid));
-      return;
-    }
-    if (parsed.options.help) {
-      await this.sendText(groupSender, QUOTE_HELP_TEXT);
       return;
     }
     if (!msgObj || !getReplyContext(msgObj)) {

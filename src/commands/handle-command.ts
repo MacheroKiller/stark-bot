@@ -8,25 +8,8 @@ import { UserService } from "../database/services/UserService/user.service";
 import { isOwner } from "../shared/utils/owner/owner";
 import { GroupService } from "../database/services/GroupService/group.service";
 import { Commands } from "./commands.enum";
+import { GLOBAL_DISABLE_EXEMPT, GROUP_OVERRIDE_EXEMPT } from "./command-access";
 import { GlobalCommandConfigService } from "../database/services/GlobalCommandConfigService/globalCommandConfig.service";
-
-const GLOBAL_DISABLE_EXEMPT: string[] = [
-  Commands.APPROVE,
-  Commands.REJECT,
-  Commands.GROUPCONFIG,
-  Commands.GLOBALDISABLE,
-  Commands.GLOBALENABLE,
-  Commands.CASINO,
-  Commands.PAY,
-  Commands.GIVE,
-  Commands.IA,
-  Commands.INVOKE,
-  Commands.ENABLE,
-  Commands.DISABLE,
-];
-
-/** The bot's master switch can never be turned off per group. */
-const GROUP_OVERRIDE_EXEMPT: string[] = [Commands.ENABLE, Commands.DISABLE];
 
 /** Drugs belong to the casino, so their shop entries need it too. */
 function isDrugShopMessage(command: string, message: string): boolean {

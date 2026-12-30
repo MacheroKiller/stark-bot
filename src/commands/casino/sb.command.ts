@@ -25,7 +25,7 @@ const USAGE = [
   "`/sb total <4-17> <amount>`",
   "Ejemplo: `/sb big 10`",
   "",
-  "Más ayuda: `/sic bo rules`",
+  "Más ayuda: `/help sicbo`",
 ].join("\n");
 
 const TOTAL_MIN = 4;

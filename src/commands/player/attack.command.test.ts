@@ -304,7 +304,7 @@ describe("AttackCommand", () => {
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(message).toContain("Robó todo el dinero: *$ 1.000*");
     expect(message).toContain("quedó sin vida");
-    expect(message).toContain("siguiente día");
+    expect(message).toContain("Vuelve a pelear con 30 HP");
   });
 
   test("no ataca a quien está sin vida", async () => {
@@ -330,9 +330,80 @@ describe("AttackCommand", () => {
     expect(release).toHaveBeenCalledWith(GROUP, ATTACKER);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
-      expect.stringContaining("está sin vida"),
+      expect.stringContaining("no puede ser atacado"),
       [ATTACKER, VICTIM],
     );
+  });
+
+  const regenerating = (hp: number) => ({
+    hp,
+    hpRegenUntil: new Date(Date.now() + 3_600_000),
+    hpRegenFrom: new Date(Date.now() - 3_600_000),
+    hpRegenStartHp: 0,
+  });
+
+  test("recuperándose con menos de 30 HP no puede atacar", async () => {
+    findOrCreatePlayer.mockResolvedValueOnce({
+      equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
+      ...regenerating(29),
+    });
+
+    await newCommand().execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(resolveAttack).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledWith(GROUP, ATTACKER);
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("fuera de combate");
+    expect(message).toContain("en ~");
+  });
+
+  test("recuperándose con menos de 30 HP no puede ser atacado", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
+        hp: 100,
+      })
+      .mockResolvedValueOnce({ equippedWeaponId: null, ...regenerating(12) });
+
+    await newCommand().execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(resolveAttack).not.toHaveBeenCalled();
+    expect(sendMessageToGroup.mock.calls[0]![1]).toContain(
+      "no puede ser atacado",
+    );
+  });
+
+  test("con 30 HP vuelve a pelear aunque siga regenerando", async () => {
+    findOrCreatePlayer
+      .mockResolvedValueOnce({
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
+        ...regenerating(30),
+      })
+      .mockResolvedValueOnce({ equippedWeaponId: null, ...regenerating(30) });
+    findOrCreate.mockResolvedValue({ balance: 500 });
+    resolveAttack.mockReturnValue({
+      kind: "miss",
+      counter: { happened: false, reason: "failed" },
+    });
+
+    await newCommand().execute(
+      "/attack @x",
+      GROUP,
+      ATTACKER,
+      msgWithMention(VICTIM),
+    );
+
+    expect(resolveAttack).toHaveBeenCalled();
   });
 
   test("contraataque que deja sin vida roba todo el dinero del atacante", async () => {

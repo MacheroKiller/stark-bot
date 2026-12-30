@@ -83,13 +83,13 @@ describe("loot catalog", () => {
 });
 
 describe("catálogo de pesca", () => {
-  test("el megalodón es el 1 % de los peces y vale 5.000", () => {
+  test("el megalodón es el 0,5 % de los peces y vale 20.000", () => {
     const fish = lootInCategory("fish");
     const total = fish.reduce((sum, item) => sum + item.weight, 0);
     const megalodon = getLootById(MEGALODON_ID)!;
     expect(megalodon.category).toBe("fish");
-    expect(megalodon.sellPrice).toBe(5_000);
-    expect(megalodon.weight / total).toBeCloseTo(0.01);
+    expect(megalodon.sellPrice).toBe(20_000);
+    expect(megalodon.weight / total).toBeCloseTo(0.005);
   });
 
   test("los libros III salen como tesoro y se guardan como libros", () => {

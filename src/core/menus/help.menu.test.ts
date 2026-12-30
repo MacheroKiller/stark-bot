@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   buildHelpIndex,
   buildHelpSection,
+  buildHelpTopic,
   canViewHelpSection,
   collectCommandVisibility,
   resolveHelpSection,
+  resolveHelpTopic,
   type HelpViewer,
 } from "./help.menu";
 
@@ -207,5 +209,53 @@ describe("help menus", () => {
 
     expect(visibility.hiddenCommands.has("/payday")).toBe(true);
     expect(visibility.hiddenCommands.has("/ping")).toBe(false);
+  });
+});
+
+describe("help topics", () => {
+  test("cada juego se abre con /help <tema> y sus alias", () => {
+    expect(resolveHelpTopic("roulette")).toBe("roulette");
+    expect(resolveHelpTopic("ruleta")).toBe("roulette");
+    expect(resolveHelpTopic("sic")).toBe("sicbo");
+    expect(resolveHelpTopic("bj")).toBe("blackjack");
+    expect(resolveHelpTopic("cf")).toBe("coinflip");
+    expect(resolveHelpTopic("race")).toBe("race");
+    expect(resolveHelpTopic("q")).toBe("quote");
+    expect(resolveHelpTopic("nada")).toBeNull();
+  });
+
+  test("los temas vuelven a /help, no a comandos viejos", () => {
+    for (const topic of [
+      "roulette",
+      "sicbo",
+      "coinflip",
+      "blackjack",
+      "race",
+    ]) {
+      const text = buildHelpTopic(topic, member)!;
+      expect(text).toContain("/help casino");
+      expect(text).not.toContain("rules");
+    }
+    expect(buildHelpTopic("quote", member)).toContain("/help group");
+  });
+
+  test("con el casino apagado los juegos no se muestran", () => {
+    const off = { ...member, casinoEnabled: false };
+    expect(buildHelpTopic("roulette", off)).toBeNull();
+    expect(buildHelpTopic("quote", off)).not.toBeNull();
+  });
+
+  test("un comando oculto oculta su tema", () => {
+    const hidden = { ...member, hiddenCommands: new Set(["/r"]) };
+    expect(buildHelpTopic("roulette", hidden)).toBeNull();
+  });
+
+  test("las secciones apuntan a /help <tema>", () => {
+    const casino = buildHelpSection("casino", member);
+    expect(casino).toContain("/help roulette");
+    expect(casino).toContain("/help race");
+    expect(casino).not.toContain("rules");
+    expect(buildHelpSection("group", member)).toContain("/help quote");
+    expect(buildHelpSection("player", member)).not.toContain("/player help");
   });
 });

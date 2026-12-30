@@ -120,6 +120,7 @@ describe("/groups", () => {
     expect(buttonMessages[0]!.ids).toEqual([
       "gcmd:111@g.us /disable bot",
       "gcmd:111@g.us /casino enable",
+      "cmd:/groupconfig 111@g.us",
       "cmd:/groups",
     ]);
   });

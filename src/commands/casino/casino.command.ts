@@ -1,6 +1,5 @@
 import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
-import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
 import { RaceService } from "../../core/casino/race/race.service";
 import { drugBuffs } from "../../core/player/drug-buffs";
 import {
@@ -16,15 +15,14 @@ import { requireGroup } from "../shared/require-group";
 const USAGE = [
   "*Casino*",
   "",
-  "`/casino rules` — índice de juegos",
-  "",
-  "Más ayuda: `/help casino`",
+  "Mesas y banco del casino: `/help admin`",
+  "Juegos: `/help casino`",
 ].join("\n");
 
 @Command(
   {
     command: Commands.CASINO,
-    description: "Casino: /casino rules para ver los juegos",
+    description: "Admin: mesas y banco del casino (/help admin)",
     requiresAdmin: true,
     locked: false,
   },
@@ -56,11 +54,6 @@ export class CasinoCommand extends BaseCommand {
       .split(/\s+/)
       .slice(1)
       .map((p) => p.toLowerCase());
-
-    if (parts.length === 1 && parts[0] === "rules") {
-      await this.send(groupSender, buildCasinoGamesMenu());
-      return;
-    }
 
     if (parts.length === 1 && parts[0] === "balance") {
       await this.handleBalance(groupSender);

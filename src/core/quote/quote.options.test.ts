@@ -27,7 +27,7 @@ describe("parseQuoteOptions", () => {
     expect(get("/q anonymous").anonymous).toBe(true);
     expect(get("/q image").output).toBe("image");
     expect(get("/q reply").includeReply).toBe(true);
-    expect(get("/q help").help).toBe(true);
+    expect(parseQuoteOptions("/q help").ok).toBe(false);
   });
 
   test("combined options in any order and case", () => {
@@ -39,7 +39,6 @@ describe("parseQuoteOptions", () => {
         anonymous: true,
         output: "image",
         includeReply: false,
-        help: false,
       },
     });
     const q = parseQuoteOptions("/quote dark reply");
@@ -72,14 +71,7 @@ describe("parseQuoteOptions", () => {
   });
 
   test("help text lists every option", () => {
-    for (const word of [
-      "dark",
-      "light",
-      "anonymous",
-      "image",
-      "reply",
-      "help",
-    ]) {
+    for (const word of ["dark", "light", "anonymous", "image", "reply"]) {
       expect(QUOTE_HELP_TEXT).toContain(word);
     }
   });

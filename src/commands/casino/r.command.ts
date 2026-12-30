@@ -26,7 +26,7 @@ const USAGE = [
   "`/r even|odd <amount>`",
   "Ejemplos: `/r 34 31 20 22 10` · `/r red 25` · `/r odd 10`",
   "",
-  "Más ayuda: `/roulette rules`",
+  "Más ayuda: `/help roulette`",
 ].join("\n");
 
 const REACT_OK = "✅";

@@ -5,11 +5,43 @@ import {
   getWeaponsByTier,
   ownsWeapon,
 } from "../../../core/player/weapons.catalog";
+import {
+  buildShopSwordMenu,
+  buildShopSwordTierList,
+} from "../../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../../core/whatsapp/send-message";
 import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex, parseSwordTier } from "./parse";
+
+/** `/shop sword [tier]`: the player's current tier, or an unlocked one. */
+export async function showSwordMenu(
+  { players }: Pick<ShopServices, "players">,
+  groupJid: string,
+  userJid: string,
+  rawTier: string | undefined,
+): Promise<void> {
+  const tier = rawTier === undefined ? null : parseSwordTier(rawTier);
+  if (rawTier !== undefined && !tier) {
+    await sendMessageToGroup(
+      groupJid,
+      "Nivel inválido. Usá `/shop sword` para ver tu nivel o `/shop sword <1-10>`.",
+    );
+    return;
+  }
+
+  const { ownedWeaponIds } = await players.findOrCreatePlayer(
+    groupJid,
+    userJid,
+  );
+  await sendMessageToGroup(
+    groupJid,
+    tier
+      ? buildShopSwordTierList(tier, ownedWeaponIds ?? [])
+      : buildShopSwordMenu(ownedWeaponIds ?? []),
+  );
+}
 
 export async function handleBuySword(
   walletService: WalletService,
@@ -81,6 +113,7 @@ export async function handleBuySword(
     groupJid,
     [
       `🛒 @${removeLidSuffix(userJid)} compró *${weapon.name}*`,
+      `_${weapon.description}_`,
       `💰 Precio: *${formatWeaponPrice(weapon.price)}*`,
       `✋ Ahora está en tu mano (reemplaza lo anterior).`,
       `Balance: *${formatCopCurrency(debited.balance)}*`,

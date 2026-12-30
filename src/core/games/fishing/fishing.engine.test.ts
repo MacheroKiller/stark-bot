@@ -71,12 +71,12 @@ describe("rollFishingCatch", () => {
 });
 
 describe("megalodón según la caña", () => {
-  test("oro mantiene el 1 % y las mejores cañas lo hacen más probable", () => {
+  test("oro mantiene el 0,5 % y las mejores cañas lo hacen más probable", () => {
     const chance = (id: string) => megalodonChance(getRodById(id)!);
-    expect(chance("rod-gold")).toBeCloseTo(0.01, 5);
+    expect(chance("rod-gold")).toBeCloseTo(0.005, 5);
     expect(chance("rod-wood")).toBeLessThan(chance("rod-gold"));
     expect(chance("rod-netherite")).toBeGreaterThan(chance("rod-gold"));
-    expect(chance("rod-netherite")).toBeCloseTo(0.0145, 3);
+    expect(chance("rod-netherite")).toBeCloseTo(0.0072, 4);
   });
 
   test("solo cambia el peso del megalodón", () => {

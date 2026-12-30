@@ -5,10 +5,10 @@ import {
   formatPotionPrice,
 } from "./potions.catalog";
 import {
+  LUXURY_SELL_RATE,
   formatLuxuryPrice,
   getLuxuriesByCategory,
   getLuxuryCategories,
-  luxurySellPrice,
   ownsLuxury,
   protectedLuxuryValue,
   type Luxury,
@@ -16,9 +16,14 @@ import {
 import {
   WEAPONS,
   formatWeaponPrice,
+  getHighestUnlockedTier,
   getWeaponsByTier,
+  ownsWeapon,
+  type Weapon,
   type WeaponTier,
 } from "./weapons.catalog";
+
+const MAX_WEAPON_TIER: WeaponTier = 10;
 import {
   ANVIL_PRICE,
   FISHING_RODS,
@@ -65,12 +70,10 @@ export function buildShopFishMenu(
 
   for (const [index, rod] of FISHING_RODS.entries()) {
     lines.push(
-      `*${index + 1}.* ${rod.name}`,
-      `   💰 *${formatRodPrice(rod.price)}*`,
-      `   _${rod.description}_`,
-      "",
+      `*${index + 1}.* ${rod.name} · *${formatRodPrice(rod.price)}* · _${rod.description}_`,
     );
   }
+  lines.push("");
 
   lines.push(
     menuHeading("Yunque"),
@@ -148,22 +151,17 @@ export function buildShopLuxuryCategoryMenu(
   const items = getLuxuriesByCategory(category, catalog);
   const lines = [
     menuTitle(`Lujos · ${category}`),
-    "_Uno de cada objeto. Varios de la misma clase sí._",
+    `_Uno de cada objeto. Varios de la misma clase sí. Al vender recuperás el ${Math.round(LUXURY_SELL_RATE * 100)} %._`,
     "",
   ];
 
   for (const [index, item] of items.entries()) {
     const owned = ownsLuxury(ownedIds, item.id);
-    const linesForItem = [
-      `*${index + 1}.* ${item.name}${owned ? " · ✅ tuyo" : ""}`,
-      `   💰 *${formatLuxuryPrice(item.price)}* · vender *${formatLuxuryPrice(luxurySellPrice(item.price))}*`,
-    ];
-    if (item.description) {
-      linesForItem.push(`   _${item.description}_`);
-    }
-    linesForItem.push("");
-    lines.push(...linesForItem);
+    lines.push(
+      `*${index + 1}.* ${item.name} · *${formatLuxuryPrice(item.price)}*${owned ? " ✅" : ""}`,
+    );
   }
+  lines.push("");
 
   lines.push(
     menuCommand(`/shop buy luxury ${category} <n>`, "comprar"),
@@ -222,15 +220,6 @@ export function buildShopDrugMenu(): string {
   return lines.join("\n");
 }
 
-function tierPriceRange(tier: WeaponTier): string {
-  const weapons = getWeaponsByTier(tier);
-  const prices = weapons.map((w) => w.price);
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  if (min === max) return formatWeaponPrice(min);
-  return `${formatWeaponPrice(min)} – ${formatWeaponPrice(max)}`;
-}
-
 const TIER_TITLES: Record<WeaponTier, string> = {
   1: "Basura absoluta (broma)",
   2: "Absurdas pero molestas",
@@ -244,50 +233,84 @@ const TIER_TITLES: Record<WeaponTier, string> = {
   10: "Cúspide absoluta",
 };
 
-export function buildShopSwordTiersMenu(): string {
-  const lines = [menuTitle("Espadas"), "", "Elige un nivel:"];
-
-  for (let tier = 1; tier <= 10; tier++) {
-    const t = tier as WeaponTier;
-    lines.push(
-      menuCommand(
-        `/shop sword ${t}`,
-        `*Nivel ${t}* · ${TIER_TITLES[t]} (${tierPriceRange(t)})`,
-      ),
-    );
-  }
-
-  lines.push("", "Volver: `/shop`");
-  return lines.join("\n");
+/** The most expensive weapon of the last tier: nothing beats it. */
+export function bestWeapon(): Weapon {
+  const top = getWeaponsByTier(MAX_WEAPON_TIER);
+  return top.reduce((best, w) => (w.price > best.price ? w : best), top[0]!);
 }
 
-export function buildShopSwordTierList(tier: WeaponTier): string {
-  const weapons = getWeaponsByTier(tier);
-  const lines = [
-    menuTitle(`Espadas · Nivel ${tier}`),
-    `_${TIER_TITLES[tier]}_`,
-    "",
-  ];
-
-  for (const [index, weapon] of weapons.entries()) {
-    lines.push(
-      `*${index + 1}.* ${weapon.name}`,
-      `   💰 *${formatWeaponPrice(weapon.price)}*`,
-      `   _${weapon.description}_`,
-      "",
-    );
+/**
+ * `/shop sword`: only the tier the player can buy next (one line per
+ * weapon), how to unlock the one after, or a closing line once they own
+ * the best sword.
+ */
+export function buildShopSwordMenu(ownedWeaponIds: readonly string[]): string {
+  const best = bestWeapon();
+  if (ownsWeapon(ownedWeaponIds, best.id)) {
+    return joinMenu([
+      menuTitle("Espadas"),
+      `🏆 Tenés la mejor espada del juego: *${best.name}*.`,
+      menuFooter("Volver: `/shop`"),
+    ]);
   }
 
-  lines.push(
-    "Puedes comprar cualquier arma de tu nivel o del siguiente desbloqueado.",
-    menuCommand(
-      `/shop buy sword ${tier} <n>`,
-      `comprar (n = 1–${weapons.length})`,
+  const tier = getHighestUnlockedTier(ownedWeaponIds);
+  const next =
+    tier < MAX_WEAPON_TIER
+      ? `🔓 Comprá una espada de nivel ${tier} para desbloquear el nivel ${tier + 1}.`
+      : `⭐ Último nivel. La mejor espada es *${best.name}*.`;
+  return swordTierMenu(tier, ownedWeaponIds, [
+    next,
+    ...(tier > 1 ? [`Niveles anteriores: ${previousTiers(tier)}`] : []),
+  ]);
+}
+
+/**
+ * `/shop sword <tier>`: an unlocked tier, or how to unlock it. Locked tiers
+ * are not listed.
+ */
+export function buildShopSwordTierList(
+  tier: WeaponTier,
+  ownedWeaponIds: readonly string[],
+): string {
+  const unlocked = getHighestUnlockedTier(ownedWeaponIds);
+  if (tier > unlocked) {
+    return [
+      `🔒 El nivel ${tier} está bloqueado.`,
+      `Comprá una espada de nivel ${unlocked} para desbloquear el nivel ${unlocked + 1}.`,
+      "Tu nivel: `/shop sword`",
+    ].join("\n");
+  }
+  return swordTierMenu(tier, ownedWeaponIds, ["Tu nivel: `/shop sword`"]);
+}
+
+function previousTiers(tier: WeaponTier): string {
+  return tier === 2 ? "`/shop sword 1`" : `\`/shop sword <1-${tier - 1}>\``;
+}
+
+function swordTierMenu(
+  tier: WeaponTier,
+  ownedWeaponIds: readonly string[],
+  notes: string[],
+): string {
+  const weapons = getWeaponsByTier(tier);
+  return joinMenu([
+    menuTitle(`Espadas · Nivel ${tier}`),
+    `_${TIER_TITLES[tier]}_`,
+    weapons.map(
+      (weapon, index) =>
+        `*${index + 1}.* ${weapon.name} · *${formatWeaponPrice(weapon.price)}*` +
+        (ownsWeapon(ownedWeaponIds, weapon.id) ? " ✅" : ""),
     ),
-    "Otros niveles: `/shop sword`",
-    "Volver: `/shop`",
-  );
-  return lines.join("\n");
+    [
+      menuCommand(
+        `/shop buy sword ${tier} <n>`,
+        `comprar (n = 1–${weapons.length})`,
+      ),
+      ...notes,
+    ],
+    menuFooter("Volver: `/shop`"),
+  ]);
 }
 
 /** Sanity helper for tests / future buy flow. */

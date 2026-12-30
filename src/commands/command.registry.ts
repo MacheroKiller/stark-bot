@@ -3,14 +3,10 @@ import { bindWhatsApp } from "../core/whatsapp/whatsapp.bindings";
 import { resolveCommands } from "../framework/command";
 import { CasinoCommand } from "./casino/casino.command";
 import { BjCommand } from "./casino/bj.command";
-import { BlackjackCommand } from "./casino/blackjack.command";
 import { CfCommand } from "./casino/cf.command";
-import { CoinflipCommand } from "./casino/coinflip.command";
 import { RaceCommand } from "./casino/race.command";
 import { RCommand } from "./casino/r.command";
-import { RouletteCommand } from "./casino/roulette.command";
 import { SbCommand } from "./casino/sb.command";
-import { SicCommand } from "./casino/sic.command";
 import {
   DisableBotCommand,
   EnableBotCommand,
@@ -81,13 +77,9 @@ export const handlers = resolveCommands(applicationContainer, [
   new SetMessagesCommand(),
   new SetSummaryPromptCommand(),
   CasinoCommand,
-  new SicCommand(),
   new SbCommand(),
-  new RouletteCommand(),
   new RCommand(),
-  new CoinflipCommand(),
   new CfCommand(),
-  new BlackjackCommand(),
   new BjCommand(),
   RaceCommand,
   new PayCommand(),
@@ -95,10 +87,10 @@ export const handlers = resolveCommands(applicationContainer, [
   new BalanceCommand(),
   new ShopCommand(),
   new HpCommand(),
+  PlayerCommand,
   new AttackCommand(),
   new DrinkCommand(),
   new DrugCommand(),
-  new PlayerCommand(),
   new IaCommand(),
   new InvokeCommand(),
   new StickerCommand(),

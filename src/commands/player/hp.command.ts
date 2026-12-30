@@ -1,6 +1,7 @@
 import type { proto } from "baileys";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { DEFAULT_PLAYER_HP } from "../../database/interfaces/player-profile.interface";
+import { canFight, combatReadyNote } from "../../core/player/hp-regen";
 import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
@@ -62,10 +63,13 @@ export class HpCommand implements CommandHandler {
       targetJid,
     );
 
-    const regenNote =
+    const regenerating =
       player.hpRegenUntil &&
       new Date(player.hpRegenUntil).getTime() > Date.now() &&
-      player.hp < DEFAULT_PLAYER_HP
+      player.hp < DEFAULT_PLAYER_HP;
+    const regenNote = !canFight(player)
+      ? `\n💀 Fuera de combate. ${combatReadyNote(player)}`
+      : regenerating
         ? "\nLa vida se regenera hasta el siguiente día."
         : "";
 

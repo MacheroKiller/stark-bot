@@ -1,49 +1,9 @@
-import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { GlobalCommandConfigService } from "../../database/services/GlobalCommandConfigService/globalCommandConfig.service";
-import { handlers } from "../command.registry";
 import { Commands } from "../commands.enum";
-import type { CommandHandler } from "../command.interface";
+import { GlobalToggleCommand } from "./globalCommand.toggle";
 
-export class GlobalEnableCommand implements CommandHandler {
+export class GlobalEnableCommand extends GlobalToggleCommand {
   command = Commands.GLOBALENABLE;
-  description = "Enables a command globally across all groups (OWNER)";
-  requiresOwner = true;
-
-  private readonly configService = new GlobalCommandConfigService();
-
-  // ---
-  // Command execution
-  // ---
-
-  async execute(message: string, groupSender: string): Promise<void> {
-    const [, targetCommand] = message.trim().split(/\s+/);
-
-    if (!targetCommand) {
-      await sendMessageToGroup(groupSender, "Usage: /globalenable <command>");
-      return;
-    }
-
-    // ---
-    // Command lookup and validation
-    // ---
-
-    const handler = handlers.find((h) => h.command === targetCommand);
-    if (!handler) {
-      await sendMessageToGroup(
-        groupSender,
-        `Unknown command: ${targetCommand}`,
-      );
-      return;
-    }
-
-    // ---
-    // Global command configuration
-    // ---
-
-    await this.configService.enable(handler.command);
-    await sendMessageToGroup(
-      groupSender,
-      `${handler.command} enabled globally.`,
-    );
-  }
+  description =
+    "Owner: prender un comando en todos los grupos (sin nada: menú)";
+  protected readonly enable = true;
 }

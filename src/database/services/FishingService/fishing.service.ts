@@ -55,7 +55,7 @@ export class FishingService {
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<FishingProfile> {
-    const existing = await this.find(groupWhatsappId, whatsappId);
+    const existing = await this.findProfile(groupWhatsappId, whatsappId);
     if (existing) return existing;
     return this.insertProfile(newFishingProfile(groupWhatsappId, whatsappId));
   }
@@ -258,10 +258,10 @@ export class FishingService {
     from: string,
     to: string,
   ): Promise<void> {
-    const donor = await this.find(groupWhatsappId, from);
+    const donor = await this.findProfile(groupWhatsappId, from);
     if (!donor) return;
 
-    const keep = await this.find(groupWhatsappId, to);
+    const keep = await this.findProfile(groupWhatsappId, to);
     if (!keep) {
       await this.profiles().updateOne(
         { _id: donor._id },
@@ -277,7 +277,8 @@ export class FishingService {
     await this.profiles().deleteOne({ _id: donor._id });
   }
 
-  private find(
+  /** The stored profile, without creating one; `null` if they never fished. */
+  findProfile(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<FishingProfile | null> {
