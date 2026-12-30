@@ -323,46 +323,6 @@ describe("UserService.getTopMessageSenders", () => {
   });
 });
 
-describe("UserService.resetGroupPlayers", () => {
-  beforeEach(() => {
-    updateMany.mockReset();
-  });
-
-  test("reinicia vida, inventario, espadas y lujos del grupo", async () => {
-    updateMany.mockResolvedValue({ modifiedCount: 2 });
-
-    const service = new UserService();
-    await service.resetGroupPlayers("grupo-A");
-
-    expect(updateMany).toHaveBeenCalledWith(
-      { groupWhatsappId: "grupo-A" },
-      {
-        $set: {
-          hp: 100,
-          inventory: {
-            hand: [],
-            potions: [],
-            drugs: [],
-            fish: [],
-            enchantBooks: [],
-            fishingRod: null,
-          },
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hasAnvil: false,
-          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-          fishingXp: 0,
-        },
-        $unset: {
-          hpRegenUntil: "",
-          hpRegenFrom: "",
-          hpRegenStartHp: "",
-        },
-      },
-    );
-  });
-});
-
 describe("UserService.findUser", () => {
   beforeEach(() => {
     findOne.mockReset();

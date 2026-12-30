@@ -15,7 +15,6 @@ export async function handleBuyDrug(
 ): Promise<void> {
   await buyStack({
     walletService,
-    userService,
     groupJid,
     userJid,
     rawIndex,

@@ -294,29 +294,6 @@ export async function addFishingXp(
   };
 }
 
-export async function spendFishingXp(
-  ensurePlayer: EnsurePlayer,
-  groupWhatsappId: string,
-  whatsappId: string,
-  amount: number,
-): Promise<User | null> {
-  if (!Number.isInteger(amount) || amount < 1) {
-    throw new Error("amount must be a positive integer");
-  }
-
-  await ensurePlayer(groupWhatsappId, whatsappId);
-
-  return getUserCollection().findOneAndUpdate(
-    {
-      whatsappId,
-      groupWhatsappId,
-      fishingXp: { $gte: amount },
-    },
-    { $inc: { fishingXp: -amount } },
-    { returnDocument: "after" },
-  );
-}
-
 export async function clearFishLoot(
   ensurePlayer: EnsurePlayer,
   groupWhatsappId: string,

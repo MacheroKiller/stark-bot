@@ -195,29 +195,6 @@ export class UserService {
     return userHp.materializeHp(patched);
   }
 
-  /** Restores HP, inventory, weapons and luxuries for every player in a group. */
-  async resetGroupPlayers(groupWhatsappId: string): Promise<void> {
-    await getUserCollection().updateMany(
-      { groupWhatsappId },
-      {
-        $set: {
-          hp: DEFAULT_PLAYER_HP,
-          inventory: emptyInventory(),
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hasAnvil: false,
-          rodEnchantments: { ...DEFAULT_ROD_ENCHANTMENTS },
-          fishingXp: 0,
-        },
-        $unset: {
-          hpRegenUntil: "",
-          hpRegenFrom: "",
-          hpRegenStartHp: "",
-        },
-      },
-    );
-  }
-
   /**
    * Retrieves the top five users with the highest message count
    * in a specific WhatsApp group.
@@ -871,23 +848,6 @@ export class UserService {
     amount: number,
   ): Promise<{ gained: number; total: number; user: User }> {
     return userFishing.addFishingXp(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      amount,
-    );
-  }
-
-  /**
-   * Spends fishing XP if the player has enough.
-   * @returns Updated user, or `null` if insufficient XP.
-   */
-  async spendFishingXp(
-    groupWhatsappId: string,
-    whatsappId: string,
-    amount: number,
-  ): Promise<User | null> {
-    return userFishing.spendFishingXp(
       (group, user) => this.findOrCreatePlayer(group, user),
       groupWhatsappId,
       whatsappId,
