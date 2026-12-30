@@ -100,8 +100,9 @@ export class AttackCommand implements CommandHandler {
       return;
     }
 
-    const handItem = attacker.inventory.hand[0];
-    const weapon = handItem ? getWeaponById(handItem.id) : undefined;
+    const weapon = attacker.equippedWeaponId
+      ? getWeaponById(attacker.equippedWeaponId)
+      : undefined;
 
     if (!weapon) {
       attackCooldown.release(groupSender, userSender);
@@ -127,9 +128,8 @@ export class AttackCommand implements CommandHandler {
       );
       return;
     }
-    const victimHand = victim.inventory.hand[0];
-    const defenderWeapon = victimHand
-      ? getWeaponById(victimHand.id)
+    const defenderWeapon = victim.equippedWeaponId
+      ? getWeaponById(victim.equippedWeaponId)
       : undefined;
     const defenderTier = defenderWeapon?.tier ?? null;
 

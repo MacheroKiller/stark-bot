@@ -75,10 +75,7 @@ export async function handleBuySword(
     return;
   }
 
-  await combat.setHandWeapon(groupJid, userJid, {
-    id: weapon.id,
-    name: weapon.name,
-  });
+  await combat.equipWeapon(groupJid, userJid, weapon.id);
 
   await sendMessageToGroup(
     groupJid,

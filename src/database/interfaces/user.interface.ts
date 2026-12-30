@@ -27,8 +27,6 @@ export const DEFAULT_ROD_ENCHANTMENTS: RodEnchantments = {
 
 /** Inventory slots currently supported for players. */
 export interface UserInventory {
-  /** Items currently in the player's hand. */
-  hand: InventoryItem[];
   /** Liquors / healing potions (not equipped in hand). */
   potions: PotionStack[];
   /** Timed-effect drugs (not equipped in hand). */
@@ -59,8 +57,13 @@ export interface User {
   hpRegenFrom?: Date | null;
   /** HP at the start of the current regen segment. */
   hpRegenStartHp?: number | null;
-  /** Player inventory. Starts with an empty hand and potion bag. */
+  /** Player inventory. Starts with empty bags and no rod. */
   inventory: UserInventory;
+  /**
+   * Catalog id of the weapon in the player's hand, or `null` for none.
+   * Name, tier and price come from the weapons catalog.
+   */
+  equippedWeaponId: string | null;
   /**
    * Weapon ids unlocked via progressive shop purchases (catalog order).
    * Empty means the player may only buy the first catalog weapon.

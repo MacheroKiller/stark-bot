@@ -153,7 +153,6 @@ describe("rekeyWhatsappIdentity", () => {
         _id: "from",
         whatsappId: LID,
         inventory: {
-          hand: [],
           potions: [],
           drugs: [],
           fish: [{ id: "cod", qty: 2 }],
@@ -173,7 +172,6 @@ describe("rekeyWhatsappIdentity", () => {
         _id: "to",
         whatsappId: PN,
         inventory: {
-          hand: [],
           potions: [],
           drugs: [],
           fish: [{ id: "salmon", qty: 1 }],
@@ -207,5 +205,30 @@ describe("rekeyWhatsappIdentity", () => {
     expect(setArg.fishingXp).toBe(10);
     expect(setArg.hasAnvil).toBe(true);
     expect(setArg.rodEnchantments).toEqual({ luckOfTheSea: 1, lure: 2 });
+  });
+
+  test("keeps the weapon of a legacy doc that still has inventory.hand", async () => {
+    const bags = { potions: [], drugs: [], fish: [], enchantBooks: [] };
+    userFindOne
+      .mockResolvedValueOnce({
+        _id: "from",
+        whatsappId: LID,
+        inventory: {
+          ...bags,
+          hand: [{ id: "w1", name: "Nombre viejo" }],
+          fishingRod: null,
+        },
+      })
+      .mockResolvedValueOnce({
+        _id: "to",
+        whatsappId: PN,
+        inventory: { ...bags, hand: [], fishingRod: null },
+      });
+
+    await rekeyWhatsappIdentity(GROUP, LID, PN);
+
+    const setArg = userUpdateOne.mock.calls[0]?.[1]?.$set;
+    expect(setArg.equippedWeaponId).toBe("w1");
+    expect(setArg.inventory).not.toHaveProperty("hand");
   });
 });

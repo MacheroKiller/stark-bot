@@ -71,7 +71,7 @@ describe("HpCommand", () => {
       whatsappId: SENDER,
       groupWhatsappId: GROUP,
       hp: 100,
-      inventory: { hand: [] },
+      equippedWeaponId: null,
     });
 
     const command = new HpCommand(fakePlayers);
@@ -89,9 +89,7 @@ describe("HpCommand", () => {
       whatsappId: OTHER,
       groupWhatsappId: GROUP,
       hp: 75,
-      inventory: {
-        hand: [{ id: "sword", name: "Espada" }],
-      },
+      equippedWeaponId: "sword",
     });
 
     const command = new HpCommand(fakePlayers);
@@ -110,7 +108,7 @@ describe("HpCommand", () => {
       whatsappId: SENDER,
       groupWhatsappId: GROUP,
       hp: 100,
-      inventory: { hand: [] },
+      equippedWeaponId: null,
       totalMessagesSent: 0,
       isAdmin: false,
     });

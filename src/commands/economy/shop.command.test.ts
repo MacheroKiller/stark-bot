@@ -5,7 +5,7 @@ import type { WalletService } from "../../database/services/WalletService/wallet
 const sendMessageToGroup = mock();
 const debit = mock();
 const credit = mock();
-const setHandWeapon = mock();
+const equipWeapon = mock();
 const findOrCreatePlayer = mock();
 const addPotion = mock();
 const addDrug = mock();
@@ -27,7 +27,7 @@ const SENDER = "573001234567@s.whatsapp.net";
 const fakeWallet = { debit, credit } as unknown as WalletService;
 const fakeServices = {
   players: { findOrCreatePlayer },
-  combat: { setHandWeapon },
+  combat: { equipWeapon },
   inventory: { addPotion, addDrug, addLuxury, removeLuxury },
   fishing: { setFishingRod, setHasAnvil, removeFishLoot, clearFishLoot },
 } as unknown as ShopServices;
@@ -54,7 +54,7 @@ describe("ShopCommand", () => {
     sendMessageToGroup.mockReset();
     debit.mockReset();
     credit.mockReset();
-    setHandWeapon.mockReset();
+    equipWeapon.mockReset();
     findOrCreatePlayer.mockReset();
     addPotion.mockReset();
     addDrug.mockReset();
@@ -72,7 +72,6 @@ describe("ShopCommand", () => {
         fish: [],
         enchantBooks: [],
         fishingRod: null,
-        hand: [],
         potions: [],
         drugs: [],
       },
@@ -175,25 +174,26 @@ describe("ShopCommand", () => {
 
   test("/shop buy sword compra y pone en la mano", async () => {
     debit.mockResolvedValue({ balance: 5000 });
-    setHandWeapon.mockResolvedValue({});
+    equipWeapon.mockResolvedValue({});
     const command = new ShopCommand(fakeWallet, fakeServices);
     await command.execute("/shop buy sword 1 1", GROUP, SENDER);
 
-    expect(setHandWeapon).toHaveBeenCalledWith(GROUP, SENDER, {
-      id: "la-chancla-de-mama-cultura-pop-memes",
-      name: "La chancla de mamá (Cultura pop / Memes)",
-    });
+    expect(equipWeapon).toHaveBeenCalledWith(
+      GROUP,
+      SENDER,
+      "la-chancla-de-mama-cultura-pop-memes",
+    );
   });
 
   test("/shop buy sword permite otra arma del nivel 1", async () => {
     debit.mockResolvedValue({ balance: 5000 });
-    setHandWeapon.mockResolvedValue({});
+    equipWeapon.mockResolvedValue({});
     findOrCreatePlayer.mockResolvedValue({ ownedWeaponIds: [] });
     const command = new ShopCommand(fakeWallet, fakeServices);
     await command.execute("/shop buy sword 1 2", GROUP, SENDER);
 
     expect(debit).toHaveBeenCalled();
-    expect(setHandWeapon).toHaveBeenCalled();
+    expect(equipWeapon).toHaveBeenCalled();
   });
 
   test("/shop buy sword rechaza un nivel todavía bloqueado", async () => {
@@ -316,7 +316,6 @@ describe("ShopCommand", () => {
       inventory: {
         fish: [],
         fishingRod: null,
-        hand: [],
         potions: [],
         drugs: [],
       },

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { fakePlayerStore, playerFields } from "./player.fixtures";
 
 const emptyInventory = {
-  hand: [],
   potions: [],
   drugs: [],
   fish: [],
@@ -89,6 +88,35 @@ describe("PlayerService.findOrCreatePlayer", () => {
 
     expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
       $set: { "inventory.fish": [], "inventory.fishingRod": null },
+    });
+  });
+
+  test("pasa el arma de la mano vieja a equippedWeaponId", async () => {
+    const { findOneAndUpdate, players } = fakePlayerStore();
+    const { equippedWeaponId: _none, ...withoutWeaponId } = playerFields;
+    findOneAndUpdate
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...withoutWeaponId,
+        inventory: {
+          ...playerFields.inventory,
+          hand: [{ id: "w1", name: "Nombre viejo" }],
+        },
+      })
+      .mockResolvedValueOnce({
+        whatsappId: "u",
+        groupWhatsappId: "g",
+        ...playerFields,
+        equippedWeaponId: "w1",
+      });
+
+    const result = await players.findOrCreatePlayer("g", "u");
+
+    expect(result.equippedWeaponId).toBe("w1");
+    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+      $set: { equippedWeaponId: "w1" },
+      $unset: { "inventory.hand": "" },
     });
   });
 

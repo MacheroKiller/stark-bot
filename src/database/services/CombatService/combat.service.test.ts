@@ -51,16 +51,16 @@ describe("CombatService", () => {
     });
   });
 
-  test("setHandWeapon reemplaza la mano y desbloquea el arma", async () => {
+  test("equipWeapon guarda el id del arma y la desbloquea", async () => {
     const { findOneAndUpdate, combat } = setup();
     findOneAndUpdate
       .mockResolvedValueOnce(player)
       .mockResolvedValueOnce(player);
 
-    await combat.setHandWeapon("g", "u", { id: "w1", name: "Arma de prueba" });
+    await combat.equipWeapon("g", "u", "w1");
 
     expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: { "inventory.hand": [{ id: "w1", name: "Arma de prueba" }] },
+      $set: { equippedWeaponId: "w1" },
       $addToSet: { ownedWeaponIds: "w1" },
     });
   });

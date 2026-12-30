@@ -3,7 +3,7 @@ import { Service } from "../../../framework/container";
 import { regeneratedHp } from "../../../core/player/hp-regen";
 import { DEFAULT_PLAYER_HP, type User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import { missingPlayerFields, playerInsertDefaults } from "./player.document";
+import { playerBackfill, playerInsertDefaults } from "./player.document";
 import { CLEAR_HP_REGEN, knockoutUpdate } from "./player.hp";
 
 export type UserCollectionProvider = () => Collection<User>;
@@ -47,13 +47,13 @@ export class PlayerService {
       );
     }
 
-    const patch = missingPlayerFields(user);
-    if (Object.keys(patch).length === 0) return this.materializeHp(user);
+    const backfill = playerBackfill(user);
+    if (!backfill) return this.materializeHp(user);
 
     const patched = await this.update(
       groupWhatsappId,
       whatsappId,
-      { $set: patch },
+      backfill,
       "backfill player fields",
     );
     return this.materializeHp(patched);

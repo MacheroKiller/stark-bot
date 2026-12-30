@@ -4,11 +4,7 @@ import {
   isHpRegenerating,
   nextDayStartInBogota,
 } from "../../../core/player/hp-regen";
-import {
-  DEFAULT_PLAYER_HP,
-  type InventoryItem,
-  type User,
-} from "../../interfaces/user.interface";
+import { DEFAULT_PLAYER_HP, type User } from "../../interfaces/user.interface";
 import { CLEAR_HP_REGEN, knockoutUpdate } from "../PlayerService/player.hp";
 import { PlayerService } from "../PlayerService/player.service";
 
@@ -18,13 +14,13 @@ export class CombatService {
   constructor(private readonly players: PlayerService = new PlayerService()) {}
 
   /**
-   * Replaces the player's hand with a single weapon item
+   * Puts a catalog weapon in the player's hand (replacing the previous one)
    * and unlocks it in progressive purchase history.
    */
-  async setHandWeapon(
+  async equipWeapon(
     groupWhatsappId: string,
     whatsappId: string,
-    item: InventoryItem,
+    weaponId: string,
   ): Promise<User> {
     await this.players.findOrCreatePlayer(groupWhatsappId, whatsappId);
 
@@ -32,10 +28,10 @@ export class CombatService {
       groupWhatsappId,
       whatsappId,
       {
-        $set: { "inventory.hand": [item] },
-        $addToSet: { ownedWeaponIds: item.id },
+        $set: { equippedWeaponId: weaponId },
+        $addToSet: { ownedWeaponIds: weaponId },
       },
-      "setHandWeapon",
+      "equipWeapon",
     );
   }
 

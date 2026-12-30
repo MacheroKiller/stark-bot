@@ -106,7 +106,7 @@ describe("AttackCommand", () => {
 
   test("sin espada libera cooldown y rechaza", async () => {
     findOrCreatePlayer.mockResolvedValue({
-      inventory: { hand: [] },
+      equippedWeaponId: null,
       hp: 100,
     });
 
@@ -129,25 +129,11 @@ describe("AttackCommand", () => {
   test("miss con contraataque fallido queda en empate", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       });
     findOrCreate.mockResolvedValue({ balance: 500 });
@@ -173,18 +159,11 @@ describe("AttackCommand", () => {
   test("miss sin arma en víctima no contraataca", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: { hand: [] },
+        equippedWeaponId: null,
         hp: 100,
       });
     findOrCreate.mockResolvedValue({ balance: 500 });
@@ -213,25 +192,11 @@ describe("AttackCommand", () => {
   test("miss con contraataque aplica daño al atacante", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-espada-del-infinito-sword-of-a-thousand-truths",
-              name: "La Espada del Infinito / Sword of a Thousand Truths",
-            },
-          ],
-        },
+        equippedWeaponId: "la-espada-del-infinito-sword-of-a-thousand-truths",
         hp: 100,
       });
     findOrCreate.mockResolvedValue({ balance: 500 });
@@ -264,18 +229,11 @@ describe("AttackCommand", () => {
   test("hit puede robar y quitar vida", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: { hand: [] },
+        equippedWeaponId: null,
         hp: 100,
       });
     findOrCreate.mockResolvedValue({ balance: 1000 });
@@ -311,18 +269,11 @@ describe("AttackCommand", () => {
   test("si deja sin vida roba todo el dinero", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: { hand: [] },
+        equippedWeaponId: null,
         hp: 1,
       });
     findOrCreate.mockResolvedValue({ balance: 1000 });
@@ -359,18 +310,11 @@ describe("AttackCommand", () => {
   test("no ataca a quien está sin vida", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 100,
       })
       .mockResolvedValueOnce({
-        inventory: { hand: [] },
+        equippedWeaponId: null,
         hp: 0,
       });
 
@@ -394,25 +338,11 @@ describe("AttackCommand", () => {
   test("contraataque que deja sin vida roba todo el dinero del atacante", async () => {
     findOrCreatePlayer
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-chancla-de-mama-cultura-pop-memes",
-              name: "La chancla de mamá (Cultura pop / Memes)",
-            },
-          ],
-        },
+        equippedWeaponId: "la-chancla-de-mama-cultura-pop-memes",
         hp: 1,
       })
       .mockResolvedValueOnce({
-        inventory: {
-          hand: [
-            {
-              id: "la-espada-del-infinito-sword-of-a-thousand-truths",
-              name: "La Espada del Infinito / Sword of a Thousand Truths",
-            },
-          ],
-        },
+        equippedWeaponId: "la-espada-del-infinito-sword-of-a-thousand-truths",
         hp: 100,
       });
     findOrCreate.mockResolvedValue({ balance: 500 });

@@ -3,6 +3,10 @@ import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
 import { addToStacks } from "../PlayerService/inventory-stacks";
+import {
+  emptyInventory,
+  equippedWeaponIdOf,
+} from "../PlayerService/player.document";
 import { normalizeUserJid } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
 
@@ -22,7 +26,6 @@ function mergeInventory(
   from: UserInventory,
 ): UserInventory {
   return {
-    hand: into.hand?.length ? into.hand : (from.hand ?? []),
     potions: mergeStacks(into.potions, from.potions),
     drugs: mergeStacks(into.drugs, from.drugs),
     fish: mergeStacks(into.fish, from.fish),
@@ -122,6 +125,7 @@ async function rekeyLocked(
       {
         $set: {
           inventory: merged.inventory,
+          equippedWeaponId: merged.equippedWeaponId,
           fishingXp: merged.fishingXp,
           hasAnvil: merged.hasAnvil,
           rodEnchantments: merged.rodEnchantments,
@@ -147,22 +151,8 @@ async function rekeyLocked(
 
 function mergePlayer(keep: User, donor: User): User {
   const inventory = mergeInventory(
-    keep.inventory ?? {
-      hand: [],
-      potions: [],
-      drugs: [],
-      fish: [],
-      enchantBooks: [],
-      fishingRod: null,
-    },
-    donor.inventory ?? {
-      hand: [],
-      potions: [],
-      drugs: [],
-      fish: [],
-      enchantBooks: [],
-      fishingRod: null,
-    },
+    keep.inventory ?? emptyInventory(),
+    donor.inventory ?? emptyInventory(),
   );
 
   const keepLuck = keep.rodEnchantments?.luckOfTheSea ?? 0;
@@ -173,6 +163,7 @@ function mergePlayer(keep: User, donor: User): User {
   return {
     ...keep,
     inventory,
+    equippedWeaponId: equippedWeaponIdOf(keep) ?? equippedWeaponIdOf(donor),
     fishingXp: Math.max(keep.fishingXp ?? 0, donor.fishingXp ?? 0),
     hasAnvil: Boolean(keep.hasAnvil || donor.hasAnvil),
     rodEnchantments: {

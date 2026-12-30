@@ -7,13 +7,13 @@ import { PlayerService } from "./player.service";
 export const playerFields = {
   hp: 100,
   inventory: {
-    hand: [],
     potions: [],
     drugs: [],
     fish: [],
     enchantBooks: [],
     fishingRod: null,
   },
+  equippedWeaponId: null as string | null,
   ownedWeaponIds: [] as string[],
   ownedLuxuryIds: [] as string[],
   hasAnvil: false,
