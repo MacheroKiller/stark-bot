@@ -3,10 +3,7 @@ import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
 import { addToStacks } from "../PlayerService/inventory-stacks";
-import {
-  emptyInventory,
-  equippedWeaponIdOf,
-} from "../PlayerService/player.document";
+import { emptyInventory } from "../PlayerService/player.document";
 import { normalizeUserJid } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
 
@@ -163,7 +160,7 @@ function mergePlayer(keep: User, donor: User): User {
   return {
     ...keep,
     inventory,
-    equippedWeaponId: equippedWeaponIdOf(keep) ?? equippedWeaponIdOf(donor),
+    equippedWeaponId: keep.equippedWeaponId ?? donor.equippedWeaponId ?? null,
     fishingXp: Math.max(keep.fishingXp ?? 0, donor.fishingXp ?? 0),
     hasAnvil: Boolean(keep.hasAnvil || donor.hasAnvil),
     rodEnchantments: {

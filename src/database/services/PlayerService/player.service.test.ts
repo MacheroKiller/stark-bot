@@ -91,35 +91,6 @@ describe("PlayerService.findOrCreatePlayer", () => {
     });
   });
 
-  test("pasa el arma de la mano vieja a equippedWeaponId", async () => {
-    const { findOneAndUpdate, players } = fakePlayerStore();
-    const { equippedWeaponId: _none, ...withoutWeaponId } = playerFields;
-    findOneAndUpdate
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...withoutWeaponId,
-        inventory: {
-          ...playerFields.inventory,
-          hand: [{ id: "w1", name: "Nombre viejo" }],
-        },
-      })
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...playerFields,
-        equippedWeaponId: "w1",
-      });
-
-    const result = await players.findOrCreatePlayer("g", "u");
-
-    expect(result.equippedWeaponId).toBe("w1");
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: { equippedWeaponId: "w1" },
-      $unset: { "inventory.hand": "" },
-    });
-  });
-
   test("restaura la vida al pasar el siguiente día", async () => {
     const { findOneAndUpdate, players } = fakePlayerStore();
     findOneAndUpdate
