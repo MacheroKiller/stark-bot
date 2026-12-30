@@ -14,6 +14,7 @@ describe("GroupCleanupService.purgeGroup", () => {
   test("borra el grupo y todo lo que cuelga de él", async () => {
     const groups = fakeCollection(0);
     const users = fakeCollection(12);
+    const fishingProfiles = fakeCollection(4);
     const wallets = fakeCollection(10);
     const messageLogs = fakeCollection(300);
     const summaryReports = fakeCollection(2);
@@ -24,6 +25,7 @@ describe("GroupCleanupService.purgeGroup", () => {
       {
         groups: () => groups,
         users: () => users,
+        fishingProfiles: () => fishingProfiles,
         wallets: () => wallets,
         messageLogs: () => messageLogs,
         summaryReports: () => summaryReports,
@@ -35,11 +37,18 @@ describe("GroupCleanupService.purgeGroup", () => {
     expect(result).toEqual({
       group: 1,
       users: 12,
+      fishingProfiles: 4,
       wallets: 10,
       messageLogs: 300,
       summaryReports: 2,
     });
-    for (const collection of [users, wallets, messageLogs, summaryReports]) {
+    for (const collection of [
+      users,
+      fishingProfiles,
+      wallets,
+      messageLogs,
+      summaryReports,
+    ]) {
       expect(collection.deleteMany).toHaveBeenCalledWith({
         groupWhatsappId: GROUP,
       });
@@ -61,6 +70,7 @@ describe("GroupCleanupService.purgeGroup", () => {
       {
         groups: () => groups,
         users: () => failing,
+        fishingProfiles: () => fakeCollection(0),
         wallets: () => fakeCollection(0),
         messageLogs: () => fakeCollection(0),
         summaryReports: () => fakeCollection(0),
