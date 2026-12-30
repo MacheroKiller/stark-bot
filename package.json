@@ -16,7 +16,8 @@
     "quote:preview": "bun src/scripts/quote-preview.ts",
     "race:preview": "bun src/scripts/race-preview.ts",
     "race:integration": "bun src/scripts/race-integration.ts",
-    "migrate:fishing-profiles": "bun src/scripts/migrate-fishing-profiles.ts"
+    "migrate:fishing-profiles": "bun src/scripts/migrate-fishing-profiles.ts",
+    "migrate:player-profiles": "bun src/scripts/migrate-player-profiles.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9",
