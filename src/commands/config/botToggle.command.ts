@@ -1,17 +1,29 @@
 import type { proto } from "baileys";
+import {
+  defaultPnForLid,
+  type PnForLid,
+} from "../../core/users/user-identities";
+import { describeUser } from "../../core/users/user-label";
+import { lookupName } from "../../core/whatsapp/message-cache";
 import type { Group } from "../../database/interfaces/group.interface";
 import { GroupService } from "../../database/services/GroupService/group.service";
-import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import logger from "../../shared/utils/logger/logger";
-import { getOwnerJids } from "../../shared/utils/owner/owner";
+import { getOwnerJids, isOwner } from "../../shared/utils/owner/owner";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 import { requireGroup } from "../shared/require-group";
 
 export interface BotToggleDeps {
-  groupService: Pick<GroupService, "findByWhatsappId" | "setBotEnabled">;
+  groupService: Pick<
+    GroupService,
+    "findByWhatsappId" | "setBotEnabled" | "findAll"
+  >;
   send: (jid: string, text: string) => Promise<unknown>;
   getOwnerJids: () => string[];
+  isOwner: (jid: string) => boolean;
+  /** LID → phone JID, so the notice shows a real number. */
+  pnForLid: PnForLid;
+  lookupName: (jid: string) => string | undefined;
   /** Stops anything still running in the group (casino tables). */
   stopGroupActivity: (groupJid: string) => Promise<void>;
 }
@@ -65,6 +77,9 @@ abstract class BotToggleCommand implements CommandHandler {
       groupService: new GroupService(),
       send: defaultSend,
       getOwnerJids,
+      isOwner,
+      pnForLid: defaultPnForLid,
+      lookupName,
       stopGroupActivity,
       ...deps,
     };
@@ -115,7 +130,10 @@ abstract class BotToggleCommand implements CommandHandler {
   }
 
   private async notifyOwners(group: Group, userSender: string): Promise<void> {
-    const text = `ℹ️ Bot ${this.enable ? "activado" : "apagado"} en *${group.name}* por ${removeLidSuffix(userSender)}.`;
+    const text = await this.ownerNotice(group, userSender).catch((error) => {
+      logger.error("Building the bot-toggle notice failed", { error });
+      return `ℹ️ Bot ${this.enable ? "activado" : "apagado"} en *${group.name}*.`;
+    });
     for (const ownerJid of this.deps.getOwnerJids()) {
       if (ownerJid === userSender) continue;
       await this.deps
@@ -124,6 +142,31 @@ abstract class BotToggleCommand implements CommandHandler {
           logger.error("Owner bot-toggle notice failed", { error }),
         );
     }
+  }
+
+  /** Who did it (name and phone, not a raw LID), what it means, how to undo. */
+  private async ownerNotice(group: Group, userSender: string): Promise<string> {
+    const [who, groups] = await Promise.all([
+      describeUser(userSender, this.deps),
+      this.deps.groupService.findAll(),
+    ]);
+    const role = this.deps.isOwner(userSender) ? "owner" : "admin";
+    const index =
+      groups.findIndex((g) => g.whatsappId === group.whatsappId) + 1;
+    const detail = index > 0 ? `/groups ${index}` : "/groups";
+
+    return [
+      this.enable
+        ? `✅ *Bot prendido* en *${group.name}*`
+        : `⏸️ *Bot apagado* en *${group.name}*`,
+      `👤 Por: ${who} (${role})`,
+      this.enable
+        ? "Vuelve a contar mensajes y a responder comandos."
+        : "No cuenta mensajes, no responde comandos ni manda resúmenes hasta que lo prendan.",
+      this.enable
+        ? `Detalle: \`${detail}\``
+        : `Para prenderlo: \`/enable bot\` en el grupo o \`${detail}\``,
+    ].join("\n");
   }
 }
 

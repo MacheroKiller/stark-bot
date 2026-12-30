@@ -10,6 +10,7 @@ import {
 const GROUP = "120363000000000001@g.us";
 const ADMIN = "100000000002@s.whatsapp.net";
 const OWNER = "100000000001@s.whatsapp.net";
+const ADMIN_LID = "200000000000002@lid";
 
 let group: Group;
 let sent: { jid: string; text: string }[];
@@ -25,11 +26,18 @@ beforeEach(() => {
         group.botEnabled = enabled;
         return null;
       }),
+      findAll: mock(async () => [
+        { whatsappId: "120363000000000009@g.us" },
+        group,
+      ]),
     } as unknown as BotToggleDeps["groupService"],
     send: mock(async (jid: string, text: string) => {
       sent.push({ jid, text });
     }),
     getOwnerJids: () => [OWNER],
+    isOwner: (jid: string) => jid === OWNER,
+    pnForLid: async (lid: string) => (lid === ADMIN_LID ? ADMIN : undefined),
+    lookupName: (jid: string) => (jid === ADMIN ? "Admin Prueba" : undefined),
     stopGroupActivity: mock(async () => {}),
   };
 });
@@ -85,5 +93,41 @@ describe("/enable bot", () => {
     expect(isBotEnableCommand("  /ENABLE bot")).toBe(true);
     expect(isBotEnableCommand("/enabled")).toBe(false);
     expect(isBotEnableCommand("/disable bot")).toBe(false);
+  });
+});
+
+describe("aviso al owner", () => {
+  test("dice quién fue con nombre y teléfono, qué implica y cómo revertirlo", async () => {
+    await new DisableBotCommand(deps).execute("/disable bot", GROUP, ADMIN_LID);
+
+    const notice = sent.find((m) => m.jid === OWNER)!.text;
+    expect(notice).toContain("⏸️ *Bot apagado* en *Grupo de prueba*");
+    expect(notice).toContain("Por: Admin Prueba · +100000000002 (admin)");
+    expect(notice).not.toContain("200000000000002");
+    expect(notice).toContain("No cuenta mensajes");
+    expect(notice).toContain("`/enable bot`");
+    expect(notice).toContain("`/groups 2`");
+  });
+
+  test("sin nombre ni teléfono no hace pasar el LID por un número", async () => {
+    deps.pnForLid = async () => undefined;
+    deps.lookupName = () => undefined;
+    await new DisableBotCommand(deps).execute(
+      "/disable bot",
+      GROUP,
+      "300000000000003@lid",
+    );
+
+    const notice = sent.find((m) => m.jid === OWNER)!.text;
+    expect(notice).toContain("usuario con número oculto (LID 300000000000003)");
+  });
+
+  test("al prenderlo también avisa", async () => {
+    group.botEnabled = false;
+    await new EnableBotCommand(deps).execute("/enable bot", GROUP, ADMIN);
+
+    const notice = sent.find((m) => m.jid === OWNER)!.text;
+    expect(notice).toContain("✅ *Bot prendido* en *Grupo de prueba*");
+    expect(notice).toContain("Por: Admin Prueba · +100000000002 (admin)");
   });
 });
