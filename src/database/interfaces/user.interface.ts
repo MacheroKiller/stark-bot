@@ -1,42 +1,17 @@
 import type { ObjectId } from "mongodb";
 
-/** Item held in a player's inventory slot. */
-export interface InventoryItem {
-  id: string;
-  name: string;
-}
-
 /** Stacked consumable in the potion bag. */
 export interface PotionStack {
   id: string;
   qty: number;
 }
 
-/** Enchant levels on the equipped fishing rod (0 = none). */
-export type RodEnchantLevel = 0 | 1 | 2 | 3;
-
-export interface RodEnchantments {
-  luckOfTheSea: RodEnchantLevel;
-  lure: RodEnchantLevel;
-}
-
-export const DEFAULT_ROD_ENCHANTMENTS: RodEnchantments = {
-  luckOfTheSea: 0,
-  lure: 0,
-};
-
-/** Inventory slots currently supported for players. */
+/** Consumable bags of a player. Fishing state lives in `FishingProfile`. */
 export interface UserInventory {
   /** Liquors / healing potions (not equipped in hand). */
   potions: PotionStack[];
   /** Timed-effect drugs (not equipped in hand). */
   drugs: PotionStack[];
-  /** Stacked fishing loot (Minecraft-style catches). */
-  fish: PotionStack[];
-  /** Enchanted books for `/anvil` (Luck of the Sea / Lure). */
-  enchantBooks: PotionStack[];
-  /** Equipped fishing rod (separate from attack hand). */
-  fishingRod: InventoryItem | null;
 }
 
 export const DEFAULT_PLAYER_HP = 100;
@@ -57,7 +32,7 @@ export interface User {
   hpRegenFrom?: Date | null;
   /** HP at the start of the current regen segment. */
   hpRegenStartHp?: number | null;
-  /** Player inventory. Starts with empty bags and no rod. */
+  /** Player inventory. Starts with empty bags. */
   inventory: UserInventory;
   /**
    * Catalog id of the weapon in the player's hand, or `null` for none.
@@ -74,10 +49,4 @@ export interface User {
    * Several ids may share a category; the same id cannot repeat.
    */
   ownedLuxuryIds: string[];
-  /** True after buying the fishing anvil once. */
-  hasAnvil: boolean;
-  /** Enchantments on the currently equipped fishing rod. */
-  rodEnchantments: RodEnchantments;
-  /** Experience gained from fishing. */
-  fishingXp: number;
 }

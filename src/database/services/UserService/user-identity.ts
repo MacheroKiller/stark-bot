@@ -3,6 +3,10 @@ import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
 import { addToStacks } from "../PlayerService/inventory-stacks";
+import {
+  type FishingRekey,
+  rekeyFishingProfile,
+} from "../FishingService/fishing.service";
 import { emptyInventory } from "../PlayerService/player.document";
 import { normalizeUserJid } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
@@ -25,9 +29,6 @@ function mergeInventory(
   return {
     potions: mergeStacks(into.potions, from.potions),
     drugs: mergeStacks(into.drugs, from.drugs),
-    fish: mergeStacks(into.fish, from.fish),
-    enchantBooks: mergeStacks(into.enchantBooks, from.enchantBooks),
-    fishingRod: into.fishingRod ?? from.fishingRod ?? null,
   };
 }
 
@@ -40,14 +41,15 @@ export type WalletRekey = (
 
 /**
  * Moves a player's persisted identity from `fromJid` → `toJid` inside a group
- * (user doc, wallet, mute/mimic lists). Used when Baileys starts sending the
- * phone JID after previously using a LID (or the reverse).
+ * (fishing profile, user doc, wallet, mute/mimic lists). Used when Baileys
+ * starts sending the phone JID after previously using a LID (or the reverse).
  */
 export async function rekeyWhatsappIdentity(
   groupWhatsappId: string,
   fromJid: string,
   toJid: string,
   walletRekey: WalletRekey = rekeyWallet,
+  fishingRekey: FishingRekey = rekeyFishingProfile,
 ): Promise<void> {
   const from = normalizeUserJid(fromJid);
   const to = normalizeUserJid(toJid);
@@ -59,7 +61,9 @@ export async function rekeyWhatsappIdentity(
   const previous = inFlight.get(key) ?? Promise.resolve();
   const run = previous
     .catch(() => {})
-    .then(() => rekeyLocked(groupWhatsappId, from, to, walletRekey));
+    .then(() =>
+      rekeyLocked(groupWhatsappId, from, to, walletRekey, fishingRekey),
+    );
   inFlight.set(key, run);
   try {
     await run;
@@ -75,6 +79,7 @@ export async function mergeGroupIdentities(
   groupWhatsappId: string,
   pairs: readonly { lid: string; phone: string }[],
   walletRekey: WalletRekey,
+  fishingRekey: FishingRekey = rekeyFishingProfile,
 ): Promise<void> {
   if (pairs.length === 0) return;
   const filter = {
@@ -94,7 +99,13 @@ export async function mergeGroupIdentities(
   ]);
   for (const { lid, phone } of pairs) {
     if (stored.has(lid))
-      await rekeyWhatsappIdentity(groupWhatsappId, lid, phone, walletRekey);
+      await rekeyWhatsappIdentity(
+        groupWhatsappId,
+        lid,
+        phone,
+        walletRekey,
+        fishingRekey,
+      );
   }
 }
 
@@ -103,7 +114,12 @@ async function rekeyLocked(
   from: string,
   to: string,
   walletRekey: WalletRekey,
+  fishingRekey: FishingRekey,
 ): Promise<void> {
+  // First: it also moves fishing data still kept on either user document,
+  // which the user merge below would otherwise leave behind.
+  await fishingRekey(groupWhatsappId, from, to);
+
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
   if (!fromUser) {
@@ -121,11 +137,9 @@ async function rekeyLocked(
       { _id: toUser._id },
       {
         $set: {
-          inventory: merged.inventory,
+          "inventory.potions": merged.inventory.potions,
+          "inventory.drugs": merged.inventory.drugs,
           equippedWeaponId: merged.equippedWeaponId,
-          fishingXp: merged.fishingXp,
-          hasAnvil: merged.hasAnvil,
-          rodEnchantments: merged.rodEnchantments,
           ownedWeaponIds: merged.ownedWeaponIds,
           ownedLuxuryIds: merged.ownedLuxuryIds,
           hp: merged.hp,
@@ -152,21 +166,10 @@ function mergePlayer(keep: User, donor: User): User {
     donor.inventory ?? emptyInventory(),
   );
 
-  const keepLuck = keep.rodEnchantments?.luckOfTheSea ?? 0;
-  const keepLure = keep.rodEnchantments?.lure ?? 0;
-  const donorLuck = donor.rodEnchantments?.luckOfTheSea ?? 0;
-  const donorLure = donor.rodEnchantments?.lure ?? 0;
-
   return {
     ...keep,
     inventory,
     equippedWeaponId: keep.equippedWeaponId ?? donor.equippedWeaponId ?? null,
-    fishingXp: Math.max(keep.fishingXp ?? 0, donor.fishingXp ?? 0),
-    hasAnvil: Boolean(keep.hasAnvil || donor.hasAnvil),
-    rodEnchantments: {
-      luckOfTheSea: Math.max(keepLuck, donorLuck) as 0 | 1 | 2 | 3,
-      lure: Math.max(keepLure, donorLure) as 0 | 1 | 2 | 3,
-    },
     ownedWeaponIds: [
       ...new Set([
         ...(keep.ownedWeaponIds ?? []),

@@ -18,6 +18,6 @@ export function createShopServices(
     players,
     combat: new CombatService(players),
     inventory: new InventoryService(players),
-    fishing: new FishingService(players),
+    fishing: new FishingService(),
   };
 }

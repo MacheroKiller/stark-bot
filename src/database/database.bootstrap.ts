@@ -1,5 +1,6 @@
 import type { ILogger } from "../shared/utils/logger/logger";
 import { getMongoClient } from "./mongo";
+import { getFishingProfileCollection } from "./models/fishing-profile.model";
 import { getGroupSummaryConfigCollection } from "./models/groupSummaryConfig.model";
 import { getMessageLogCollection } from "./models/messageLog.model";
 import { ensureRaceIndexes } from "./models/race.model";
@@ -58,6 +59,12 @@ async function ensureIndexes(logger: ILogger): Promise<void> {
 
   // One wallet per user per group.
   await getWalletCollection().createIndex(
+    { groupWhatsappId: 1, whatsappId: 1 },
+    { unique: true },
+  );
+
+  // One fishing profile per player and group; also guards concurrent creates.
+  await getFishingProfileCollection().createIndex(
     { groupWhatsappId: 1, whatsappId: 1 },
     { unique: true },
   );

@@ -1,20 +1,14 @@
 import type { UpdateFilter } from "mongodb";
 import type { User, UserInventory } from "../../interfaces/user.interface";
-import {
-  DEFAULT_PLAYER_HP,
-  DEFAULT_ROD_ENCHANTMENTS,
-} from "../../interfaces/user.interface";
+import { DEFAULT_PLAYER_HP } from "../../interfaces/user.interface";
 
-/** Stack bags inside `inventory` (the rod is a single slot, handled apart). */
-const INVENTORY_BAGS = ["potions", "drugs", "fish", "enchantBooks"] as const;
+/** Stack bags inside `inventory`. */
+const INVENTORY_BAGS = ["potions", "drugs"] as const;
 
 export function emptyInventory(): UserInventory {
   return {
     potions: [],
     drugs: [],
-    fish: [],
-    enchantBooks: [],
-    fishingRod: null,
   };
 }
 
@@ -32,15 +26,13 @@ export function playerInsertDefaults(
     equippedWeaponId: null,
     ownedWeaponIds: [] as string[],
     ownedLuxuryIds: [] as string[],
-    hasAnvil: false,
-    rodEnchantments: { ...DEFAULT_ROD_ENCHANTMENTS },
-    fishingXp: 0,
   };
 }
 
 /**
  * Update that fills in the player fields a legacy document lacks.
- * `null` when the document is already up to date.
+ * `null` when the document is already up to date. Fishing fields are not
+ * touched: FishingService moves them to `fishing_profiles`.
  */
 export function playerBackfill(user: User): UpdateFilter<User> | null {
   const set: Record<string, unknown> = {};
@@ -54,13 +46,6 @@ export function playerBackfill(user: User): UpdateFilter<User> | null {
     for (const bag of INVENTORY_BAGS) {
       if (!Array.isArray(inventory[bag])) set[`inventory.${bag}`] = [];
     }
-    const rod = inventory.fishingRod;
-    if (
-      !("fishingRod" in inventory) ||
-      (rod !== null && typeof rod !== "object")
-    ) {
-      set["inventory.fishingRod"] = null;
-    }
   }
 
   if (user.equippedWeaponId === undefined) {
@@ -68,15 +53,6 @@ export function playerBackfill(user: User): UpdateFilter<User> | null {
   }
   if (!Array.isArray(user.ownedWeaponIds)) set.ownedWeaponIds = [];
   if (!Array.isArray(user.ownedLuxuryIds)) set.ownedLuxuryIds = [];
-  if (typeof user.hasAnvil !== "boolean") set.hasAnvil = false;
-  if (
-    !user.rodEnchantments ||
-    typeof user.rodEnchantments.luckOfTheSea !== "number" ||
-    typeof user.rodEnchantments.lure !== "number"
-  ) {
-    set.rodEnchantments = { ...DEFAULT_ROD_ENCHANTMENTS };
-  }
-  if (typeof user.fishingXp !== "number") set.fishingXp = 0;
 
   return Object.keys(set).length > 0 ? { $set: set } : null;
 }

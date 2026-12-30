@@ -12,9 +12,8 @@ import {
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import {
   DEFAULT_ROD_ENCHANTMENTS,
-  type User,
-} from "../../database/interfaces/user.interface";
-import { PlayerService } from "../../database/services/PlayerService/player.service";
+  type FishingProfile,
+} from "../../database/interfaces/fishing-profile.interface";
 import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
@@ -49,21 +48,21 @@ const USAGE = [
   "`/anvil combine luck|lure <1-2>` — unir 2 libros iguales en uno mejor",
 ].join("\n");
 
-function bookQty(player: User, bookId: string): number {
-  return player.inventory.enchantBooks?.find((s) => s.id === bookId)?.qty ?? 0;
+function bookQty(profile: FishingProfile, bookId: string): number {
+  return profile.enchantBooks.find((s) => s.id === bookId)?.qty ?? 0;
 }
 
-function rodLevel(player: User, kind: EnchantKind): EnchantLevel {
-  const enchants = player.rodEnchantments ?? DEFAULT_ROD_ENCHANTMENTS;
+function rodLevel(profile: FishingProfile, kind: EnchantKind): EnchantLevel {
+  const enchants = profile.rodEnchantments ?? DEFAULT_ROD_ENCHANTMENTS;
   return kind === "luck" ? enchants.luckOfTheSea : enchants.lure;
 }
 
-function kindSection(player: User, kind: EnchantKind): string[] {
-  const current = rodLevel(player, kind);
+function kindSection(profile: FishingProfile, kind: EnchantKind): string[] {
+  const current = rodLevel(profile, kind);
   const lines = [`${KIND_LABEL[kind]}: *${enchantLevelLabel(current)}*`];
 
   for (const book of ENCHANT_BOOKS.filter((b) => b.kind === kind)) {
-    const qty = bookQty(player, book.id);
+    const qty = bookQty(profile, book.id);
     if (qty === 0) continue;
     lines.push(`  📖 ${enchantLevelLabel(book.level)} ×${qty}`);
     if (book.level > current) {
@@ -80,15 +79,15 @@ function kindSection(player: User, kind: EnchantKind): string[] {
   return lines;
 }
 
-function buildAnvilMenu(player: User): string {
+function buildAnvilMenu(profile: FishingProfile): string {
   return [
     "*Anvil*",
     "",
-    `Tu XP de pesca: *${player.fishingXp ?? 0}*`,
+    `Tu XP de pesca: *${profile.xp}*`,
     "",
-    ...kindSection(player, "luck"),
+    ...kindSection(profile, "luck"),
     "",
-    ...kindSection(player, "lure"),
+    ...kindSection(profile, "lure"),
     "",
     USAGE,
     "",
@@ -100,7 +99,6 @@ export class AnvilCommand implements CommandHandler {
   command = Commands.ANVIL;
   description = "Encantar la caña o combinar libros con XP (requiere yunque)";
   constructor(
-    private readonly players: PlayerService = new PlayerService(),
     private readonly fishing: FishingService = new FishingService(),
   ) {}
 
@@ -112,15 +110,12 @@ export class AnvilCommand implements CommandHandler {
   ): Promise<void> {
     if (!(await requireGroup(groupSender, USAGE))) return;
 
-    const player = await this.players.findOrCreatePlayer(
-      groupSender,
-      userSender,
-    );
+    const profile = await this.fishing.getProfile(groupSender, userSender);
     const reply = (text: string) =>
       sendMessageToGroup(groupSender, text, [userSender]);
     const who = `@${removeLidSuffix(userSender)}`;
 
-    if (!player.hasAnvil) {
+    if (!profile.hasAnvil) {
       await reply(
         `🔨 ${who} necesita un yunque. Compralo con \`/shop buy fish anvil\`.`,
       );
@@ -134,7 +129,7 @@ export class AnvilCommand implements CommandHandler {
       .map((p) => p.toLowerCase());
 
     if (parts.length === 0) {
-      await sendMessageToGroup(groupSender, buildAnvilMenu(player));
+      await sendMessageToGroup(groupSender, buildAnvilMenu(profile));
       return;
     }
 
@@ -150,24 +145,24 @@ export class AnvilCommand implements CommandHandler {
     }
 
     const text = combining
-      ? await this.combine(player, groupSender, userSender, who, kind, level!)
-      : await this.enchant(player, groupSender, userSender, who, kind, level);
+      ? await this.combine(profile, groupSender, userSender, who, kind, level!)
+      : await this.enchant(profile, groupSender, userSender, who, kind, level);
     await reply(text);
   }
 
   private async enchant(
-    player: User,
+    profile: FishingProfile,
     groupJid: string,
     userJid: string,
     who: string,
     kind: EnchantKind,
     level: 1 | 2 | 3 | undefined,
   ): Promise<string> {
-    if (!player.inventory.fishingRod?.id) {
+    if (!profile.rodId) {
       return `🔨 ${who} no tiene caña equipada. \`/shop buy fish rod <1-6>\`.`;
     }
 
-    const current = rodLevel(player, kind);
+    const current = rodLevel(profile, kind);
     if (current >= 3) {
       return `🔨 ${who} ya tiene ese encantamiento al máximo.`;
     }
@@ -175,14 +170,14 @@ export class AnvilCommand implements CommandHandler {
       return `🔨 ${who} ya tiene *${KIND_LABEL[kind]} ${enchantLevelLabel(current)}*. Usá un libro de mayor nivel.`;
     }
 
-    const xp = player.fishingXp ?? 0;
+    const xp = profile.xp;
     const book = level
       ? getEnchantBook(kind, level)
-      : pickBookToApply(kind, current, player.inventory.enchantBooks ?? [], xp);
+      : pickBookToApply(kind, current, profile.enchantBooks, xp);
     if (!book) {
       return `📖 ${who} no tiene libros de *${KIND_LABEL[kind]}* que mejoren la caña.\nSe consiguen pescando (tesoro) o con \`/anvil combine\`.`;
     }
-    if (bookQty(player, book.id) < 1) {
+    if (bookQty(profile, book.id) < 1) {
       const source =
         book.level === 3
           ? "Se consigue pescando (tesoro) o combinando dos libros II: "
@@ -200,12 +195,12 @@ export class AnvilCommand implements CommandHandler {
 
     return [
       `🔨 ${who} aplicó *${KIND_LABEL[kind]} ${enchantLevelLabel(book.level)}*`,
-      `📖 Consumió *${book.name}* · ✨ −${book.xpCost} XP (queda *${updated.fishingXp}*)`,
+      `📖 Consumió *${book.name}* · ✨ −${book.xpCost} XP (queda *${updated.xp}*)`,
     ].join("\n");
   }
 
   private async combine(
-    player: User,
+    profile: FishingProfile,
     groupJid: string,
     userJid: string,
     who: string,
@@ -218,11 +213,11 @@ export class AnvilCommand implements CommandHandler {
     }
 
     const { from, to, xpCost } = recipe;
-    const have = bookQty(player, from.id);
+    const have = bookQty(profile, from.id);
     if (have < BOOKS_PER_COMBINE) {
       return `📖 ${who} necesita *${BOOKS_PER_COMBINE}* de *${from.name}* (tenés *${have}*).`;
     }
-    const xp = player.fishingXp ?? 0;
+    const xp = profile.xp;
     if (xp < xpCost) return missingXp(who, xpCost, xp);
 
     const updated = await this.fishing.combineEnchantBooks(groupJid, userJid, {
@@ -235,7 +230,7 @@ export class AnvilCommand implements CommandHandler {
 
     return [
       `🔨 ${who} combinó *${BOOKS_PER_COMBINE}× ${from.name}*`,
-      `📖 Obtuvo *${to.name}* · ✨ −${xpCost} XP (queda *${updated.fishingXp}*)`,
+      `📖 Obtuvo *${to.name}* · ✨ −${xpCost} XP (queda *${updated.xp}*)`,
     ].join("\n");
   }
 }

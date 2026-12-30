@@ -4,9 +4,6 @@ import { fakePlayerStore, playerFields } from "./player.fixtures";
 const emptyInventory = {
   potions: [],
   drugs: [],
-  fish: [],
-  enchantBooks: [],
-  fishingRod: null,
 };
 
 describe("PlayerService.findOrCreatePlayer", () => {
@@ -66,11 +63,7 @@ describe("PlayerService.findOrCreatePlayer", () => {
 
   test("solo completa las bolsas que faltan", async () => {
     const { findOneAndUpdate, players } = fakePlayerStore();
-    const {
-      fish: _fish,
-      fishingRod: _rod,
-      ...partialInventory
-    } = playerFields.inventory;
+    const { drugs: _drugs, ...partialInventory } = playerFields.inventory;
     findOneAndUpdate
       .mockResolvedValueOnce({
         whatsappId: "u",
@@ -87,7 +80,7 @@ describe("PlayerService.findOrCreatePlayer", () => {
     await players.findOrCreatePlayer("g", "u");
 
     expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: { "inventory.fish": [], "inventory.fishingRod": null },
+      $set: { "inventory.drugs": [] },
     });
   });
 
@@ -128,14 +121,14 @@ describe("PlayerService updates", () => {
     const result = await players.updateIf(
       "g",
       "u",
-      { fishingXp: { $gte: 5 } },
-      { $inc: { fishingXp: -5 } },
+      { hp: { $gte: 5 } },
+      { $inc: { hp: -5 } },
     );
 
     expect(result).toBeNull();
     expect(findOneAndUpdate).toHaveBeenCalledWith(
-      { whatsappId: "u", groupWhatsappId: "g", fishingXp: { $gte: 5 } },
-      { $inc: { fishingXp: -5 } },
+      { whatsappId: "u", groupWhatsappId: "g", hp: { $gte: 5 } },
+      { $inc: { hp: -5 } },
       { returnDocument: "after" },
     );
   });
@@ -145,7 +138,7 @@ describe("PlayerService updates", () => {
     findOneAndUpdate.mockResolvedValueOnce(null);
 
     await expect(
-      players.update("g", "u", { $set: { hasAnvil: true } }, "setHasAnvil"),
-    ).rejects.toThrow("Failed to setHasAnvil");
+      players.update("g", "u", { $set: { hp: 1 } }, "setHp"),
+    ).rejects.toThrow("Failed to setHp");
   });
 });

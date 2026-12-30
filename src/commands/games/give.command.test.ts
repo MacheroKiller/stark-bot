@@ -94,7 +94,7 @@ describe("GiveCommand", () => {
     expect(setFishingRodWithEnchants).toHaveBeenCalledWith(
       GROUP,
       TARGET,
-      { id: "rod-netherite", name: "Caña de netherite" },
+      "rod-netherite",
       { luckOfTheSea: 3, lure: 2 },
     );
     expect(text).toContain("Luck III");
