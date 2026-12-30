@@ -396,6 +396,15 @@ The raw Baileys event listeners are left untested — they're thin orchestration
 
 CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun test suite on pushes and pull requests to `main`.
 
+## Data migrations
+
+The bot fills in missing player fields when it reads a player, so old documents keep working without a manual step. One-off scripts can migrate everyone at once; they are idempotent and use the same `DB_URI` / `DB_NAME` as the bot:
+
+```bash
+bun run migrate:equipped-weapon --dry-run  # count documents still using inventory.hand
+bun run migrate:equipped-weapon            # move inventory.hand → equippedWeaponId
+```
+
 ## Roadmap
 
 - [x] **Dockerfile** for containerized deployment
