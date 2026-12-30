@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { CombatService } from "../../database/services/CombatService/combat.service";
+import type { InventoryService } from "../../database/services/InventoryService/inventory.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
 
 const sendMessageToGroup = mock();
 const findOrCreatePlayer = mock();
@@ -15,11 +17,13 @@ const { DrinkCommand } = await import("./drink.command");
 const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 
-const fakeUsers = {
-  findOrCreatePlayer,
-  consumePotion,
-  healHp,
-} as unknown as UserService;
+const fakePlayers = { findOrCreatePlayer } as unknown as PlayerService;
+const fakeInventory = { consumePotion } as unknown as InventoryService;
+const fakeCombat = { healHp } as unknown as CombatService;
+
+function newCommand() {
+  return new DrinkCommand(fakePlayers, fakeInventory, fakeCombat);
+}
 
 describe("DrinkCommand", () => {
   beforeEach(() => {
@@ -30,7 +34,7 @@ describe("DrinkCommand", () => {
   });
 
   test("usage si falta índice", async () => {
-    const command = new DrinkCommand(fakeUsers);
+    const command = newCommand();
     await command.execute("/drink", GROUP, SENDER);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
@@ -43,7 +47,7 @@ describe("DrinkCommand", () => {
       hp: 100,
       inventory: { potions: [] },
     });
-    const command = new DrinkCommand(fakeUsers);
+    const command = newCommand();
     await command.execute("/drink 1", GROUP, SENDER);
 
     expect(consumePotion).not.toHaveBeenCalled();
@@ -61,7 +65,7 @@ describe("DrinkCommand", () => {
       inventory: { potions: [] },
     });
     consumePotion.mockResolvedValue(null);
-    const command = new DrinkCommand(fakeUsers);
+    const command = newCommand();
     await command.execute("/drink 1", GROUP, SENDER);
 
     expect(consumePotion).toHaveBeenCalledWith(GROUP, SENDER, "jugo-hit");
@@ -81,7 +85,7 @@ describe("DrinkCommand", () => {
     consumePotion.mockResolvedValue({ hp: 50 });
     healHp.mockResolvedValue({ hp: 55 });
 
-    const command = new DrinkCommand(fakeUsers);
+    const command = newCommand();
     await command.execute("/drink 1", GROUP, SENDER);
 
     expect(healHp).toHaveBeenCalledWith(GROUP, SENDER, 5);

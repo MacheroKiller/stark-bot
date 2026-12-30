@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { InventoryService } from "../../database/services/InventoryService/inventory.service";
 import { drugBuffs } from "../../core/player/drug-buffs";
 
 const sendMessageToGroup = mock();
@@ -14,9 +14,7 @@ const { DrugCommand } = await import("./drug.command");
 const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 
-const fakeUsers = {
-  consumeDrug,
-} as unknown as UserService;
+const fakeInventory = { consumeDrug } as unknown as InventoryService;
 
 describe("DrugCommand", () => {
   beforeEach(() => {
@@ -26,7 +24,7 @@ describe("DrugCommand", () => {
   });
 
   test("usage si falta índice", async () => {
-    const command = new DrugCommand(fakeUsers);
+    const command = new DrugCommand(fakeInventory);
     await command.execute("/drug", GROUP, SENDER);
     expect(sendMessageToGroup).toHaveBeenCalledWith(
       GROUP,
@@ -36,7 +34,7 @@ describe("DrugCommand", () => {
 
   test("sin droga en bolsa", async () => {
     consumeDrug.mockResolvedValue(null);
-    const command = new DrugCommand(fakeUsers);
+    const command = new DrugCommand(fakeInventory);
     await command.execute("/drug 1", GROUP, SENDER);
 
     expect(consumeDrug).toHaveBeenCalledWith(GROUP, SENDER, "perico");
@@ -50,7 +48,7 @@ describe("DrugCommand", () => {
 
   test("activa buff de perico", async () => {
     consumeDrug.mockResolvedValue({});
-    const command = new DrugCommand(fakeUsers);
+    const command = new DrugCommand(fakeInventory);
     await command.execute("/drug 1", GROUP, SENDER);
 
     expect(drugBuffs.has(GROUP, SENDER, "gain_x2")).toBe(true);
@@ -63,7 +61,7 @@ describe("DrugCommand", () => {
 
   test("happy brownies dura 1 min", async () => {
     consumeDrug.mockResolvedValue({});
-    const command = new DrugCommand(fakeUsers);
+    const command = new DrugCommand(fakeInventory);
     await command.execute("/drug 4", GROUP, SENDER);
 
     expect(consumeDrug).toHaveBeenCalledWith(GROUP, SENDER, "happy-brownies");
@@ -77,7 +75,7 @@ describe("DrugCommand", () => {
 
   test("activa buff de tusi", async () => {
     consumeDrug.mockResolvedValue({});
-    const command = new DrugCommand(fakeUsers);
+    const command = new DrugCommand(fakeInventory);
     await command.execute("/drug 2", GROUP, SENDER);
 
     expect(drugBuffs.has(GROUP, SENDER, "untouchable")).toBe(true);

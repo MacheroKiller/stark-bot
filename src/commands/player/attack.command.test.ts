@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { drugBuffs } from "../../core/player/drug-buffs";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { CombatService } from "../../database/services/CombatService/combat.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
 import type { WalletService } from "../../database/services/WalletService/wallet.service";
 
 const sendMessageToGroup = mock();
@@ -30,10 +31,8 @@ const GROUP = "123-456@g.us";
 const ATTACKER = "573001111111@s.whatsapp.net";
 const VICTIM = "573002222222@s.whatsapp.net";
 
-const fakeUserService = {
-  findOrCreatePlayer,
-  damageHp,
-} as unknown as UserService;
+const fakePlayers = { findOrCreatePlayer } as unknown as PlayerService;
+const fakeCombat = { damageHp } as unknown as CombatService;
 
 const fakeWalletService = {
   findOrCreate,
@@ -43,7 +42,12 @@ const fakeWalletService = {
 } as unknown as WalletService;
 
 function newCommand() {
-  return new AttackCommand(fakeUserService, fakeWalletService, resolveAttack);
+  return new AttackCommand(
+    fakePlayers,
+    fakeCombat,
+    fakeWalletService,
+    resolveAttack,
+  );
 }
 
 function msgWithMention(jid: string) {
