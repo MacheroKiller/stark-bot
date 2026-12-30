@@ -74,6 +74,12 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
   <br/><sub>Quote Stickers rendered by the bot (<code>/q</code>, <code>/q light</code>), with sample data.</sub>
 </div>
 
+<div align="center">
+  <br/>
+  <img src="docs/images/race.gif" width="640" alt="Animated horse race and podium"/>
+  <br/><sub>A horse race as the group sees it (<code>/race</code>): animated run and final podium.</sub>
+</div>
+
 ## 🧭 How a message flows
 
 ```mermaid
