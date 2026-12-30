@@ -5,6 +5,7 @@ import {
   getRaceReceiptCollection,
 } from "../../models/race.model";
 import { getGroupCollection } from "../../models/group.model";
+import { getFishingProfileCollection } from "../../models/fishing-profile.model";
 import { getMessageLogCollection } from "../../models/messageLog.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
@@ -14,6 +15,7 @@ import { GroupSummaryConfigService } from "../GroupSummaryConfigService/groupSum
 export interface GroupPurgeResult {
   group: number;
   users: number;
+  fishingProfiles: number;
   wallets: number;
   messageLogs: number;
   summaryReports: number;
@@ -21,7 +23,7 @@ export interface GroupPurgeResult {
 
 /**
  * Deletes everything stored for a group: the group record, its users,
- * wallets, weekly-summary config, logged messages and reports. Used when the
+ * fishing profiles, wallets, weekly-summary config, logged messages and reports. Used when the
  * bot is removed from the group, so adding it back starts from scratch
  * (pending approval, empty economy). The casino bank is shared by every
  * group and is not touched.
@@ -34,6 +36,7 @@ type Deletable = {
 export interface GroupCleanupCollections {
   groups: () => Deletable;
   users: () => Deletable;
+  fishingProfiles: () => Deletable;
   wallets: () => Deletable;
   messageLogs: () => Deletable;
   summaryReports: () => Deletable;
@@ -50,6 +53,7 @@ export function createGroupCleanupCollections(
   return {
     groups: getGroupCollection,
     users: getUserCollection,
+    fishingProfiles: getFishingProfileCollection,
     wallets: getWalletCollection,
     messageLogs: getMessageLogCollection,
     summaryReports: getWeeklySummaryReportCollection,
@@ -81,19 +85,22 @@ export class GroupCleanupService {
     const c = this.collections;
     await c.purgeRaces?.(groupWhatsappId);
 
-    const [users, wallets, messageLogs, summaryReports] = await Promise.all([
-      c.users().deleteMany(byGroup),
-      c.wallets().deleteMany(byGroup),
-      c.messageLogs().deleteMany(byGroup),
-      c.summaryReports().deleteMany(byGroup),
-      this.summaryConfigService.remove(groupWhatsappId),
-    ]);
+    const [users, fishingProfiles, wallets, messageLogs, summaryReports] =
+      await Promise.all([
+        c.users().deleteMany(byGroup),
+        c.fishingProfiles().deleteMany(byGroup),
+        c.wallets().deleteMany(byGroup),
+        c.messageLogs().deleteMany(byGroup),
+        c.summaryReports().deleteMany(byGroup),
+        this.summaryConfigService.remove(groupWhatsappId),
+      ]);
     // Last, so a failure above leaves the group visible in /groups.
     const group = await c.groups().deleteOne({ whatsappId: groupWhatsappId });
 
     return {
       group: group.deletedCount,
       users: users.deletedCount,
+      fishingProfiles: fishingProfiles.deletedCount,
       wallets: wallets.deletedCount,
       messageLogs: messageLogs.deletedCount,
       summaryReports: summaryReports.deletedCount,

@@ -15,15 +15,12 @@ import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex } from "./parse";
 
 export async function showFishMenu(
-  { players }: Pick<ShopServices, "players">,
+  { fishing }: Pick<ShopServices, "fishing">,
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const player = await players.findOrCreatePlayer(groupJid, userJid);
-  await sendMessageToGroup(
-    groupJid,
-    buildShopFishMenu(player.inventory.fish ?? []),
-  );
+  const profile = await fishing.getProfile(groupJid, userJid);
+  await sendMessageToGroup(groupJid, buildShopFishMenu(profile.fish));
 }
 
 export async function handleBuyFishRod(
@@ -54,10 +51,7 @@ export async function handleBuyFishRod(
     return;
   }
 
-  await fishing.setFishingRod(groupJid, userJid, {
-    id: rod.id,
-    name: rod.name,
-  });
+  await fishing.setFishingRod(groupJid, userJid, rod.id);
 
   await sendMessageToGroup(
     groupJid,
@@ -73,12 +67,12 @@ export async function handleBuyFishRod(
 
 export async function handleBuyFishAnvil(
   walletService: WalletService,
-  { players, fishing }: Pick<ShopServices, "players" | "fishing">,
+  { fishing }: Pick<ShopServices, "fishing">,
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const player = await players.findOrCreatePlayer(groupJid, userJid);
-  if (player.hasAnvil) {
+  const profile = await fishing.getProfile(groupJid, userJid);
+  if (profile.hasAnvil) {
     await sendMessageToGroup(
       groupJid,
       `🔨 @${removeLidSuffix(userJid)} ya tiene un yunque. Usa \`/anvil\`.`,
@@ -112,14 +106,13 @@ export async function handleBuyFishAnvil(
 
 export async function handleSellFishStack(
   walletService: WalletService,
-  { players, fishing }: Pick<ShopServices, "players" | "fishing">,
+  { fishing }: Pick<ShopServices, "fishing">,
   groupJid: string,
   userJid: string,
   rawIndex: string | undefined,
 ): Promise<void> {
   const index = parseIndex(rawIndex);
-  const player = await players.findOrCreatePlayer(groupJid, userJid);
-  const stacks = player.inventory.fish ?? [];
+  const stacks = (await fishing.getProfile(groupJid, userJid)).fish;
   const stack = index ? stacks[index - 1] : undefined;
 
   if (!stack) {

@@ -132,7 +132,7 @@ export class GiveCommand extends BaseCommand {
       await this.fishing.setFishingRodWithEnchants(
         groupJid,
         targetJid,
-        { id: rod.id, name: rod.name },
+        rod.id,
         { luckOfTheSea: action.luck, lure: action.lure },
       );
       const enchants =

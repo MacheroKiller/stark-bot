@@ -12,6 +12,7 @@ const addDrug = mock();
 const addLuxury = mock();
 const removeLuxury = mock();
 const setFishingRod = mock();
+const getProfile = mock();
 const setHasAnvil = mock();
 const removeFishLoot = mock();
 const clearFishLoot = mock();
@@ -29,7 +30,13 @@ const fakeServices = {
   players: { findOrCreatePlayer },
   combat: { equipWeapon },
   inventory: { addPotion, addDrug, addLuxury, removeLuxury },
-  fishing: { setFishingRod, setHasAnvil, removeFishLoot, clearFishLoot },
+  fishing: {
+    getProfile,
+    setFishingRod,
+    setHasAnvil,
+    removeFishLoot,
+    clearFishLoot,
+  },
 } as unknown as ShopServices;
 
 const LUXURY_FIXTURE = [
@@ -67,14 +74,13 @@ describe("ShopCommand", () => {
     findOrCreatePlayer.mockResolvedValue({
       ownedWeaponIds: [],
       ownedLuxuryIds: [],
+      inventory: { potions: [], drugs: [] },
+    });
+    getProfile.mockReset().mockResolvedValue({
+      rodId: null,
       hasAnvil: false,
-      inventory: {
-        fish: [],
-        enchantBooks: [],
-        fishingRod: null,
-        potions: [],
-        drugs: [],
-      },
+      fish: [],
+      enchantBooks: [],
     });
   });
 
@@ -294,10 +300,7 @@ describe("ShopCommand", () => {
     await command.execute("/shop buy fish rod 1", GROUP, SENDER);
 
     expect(debit).toHaveBeenCalledWith(GROUP, SENDER, 1_500);
-    expect(setFishingRod).toHaveBeenCalledWith(GROUP, SENDER, {
-      id: "rod-wood",
-      name: "Caña de madera",
-    });
+    expect(setFishingRod).toHaveBeenCalledWith(GROUP, SENDER, "rod-wood");
   });
 
   test("/shop buy fish anvil compra una vez", async () => {
@@ -311,17 +314,7 @@ describe("ShopCommand", () => {
   });
 
   test("/shop buy fish anvil rechaza si ya lo tiene", async () => {
-    findOrCreatePlayer.mockResolvedValue({
-      hasAnvil: true,
-      inventory: {
-        fish: [],
-        fishingRod: null,
-        potions: [],
-        drugs: [],
-      },
-      ownedWeaponIds: [],
-      ownedLuxuryIds: [],
-    });
+    getProfile.mockResolvedValue({ hasAnvil: true, fish: [] });
     const command = new ShopCommand(fakeWallet, fakeServices);
     await command.execute("/shop buy fish anvil", GROUP, SENDER);
 
@@ -332,7 +325,7 @@ describe("ShopCommand", () => {
   test("/shop sell fish all acredita el botín", async () => {
     clearFishLoot.mockResolvedValue({
       removed: [{ id: "raw-cod", qty: 2 }],
-      user: {},
+      profile: {},
     });
     credit.mockResolvedValue({ balance: 106 });
     const command = new ShopCommand(fakeWallet, fakeServices);

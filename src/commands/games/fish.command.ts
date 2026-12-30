@@ -7,11 +7,8 @@ import {
   MEGALODON_ID,
   rollFishingCatch,
   rollFishingXp,
-  type RodEnchantments,
 } from "../../core/games/fishing";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { DEFAULT_ROD_ENCHANTMENTS } from "../../database/interfaces/user.interface";
-import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { FishingService } from "../../database/services/FishingService/fishing.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
@@ -32,7 +29,6 @@ export class FishCommand implements CommandHandler {
   description = "Pescar con la caña equipada";
 
   constructor(
-    private readonly players: PlayerService = new PlayerService(),
     private readonly fishing: FishingService = new FishingService(),
   ) {}
 
@@ -44,12 +40,8 @@ export class FishCommand implements CommandHandler {
   ): Promise<void> {
     if (!(await requireGroup(groupSender, USAGE))) return;
 
-    const player = await this.players.findOrCreatePlayer(
-      groupSender,
-      userSender,
-    );
-    const rodItem = player.inventory.fishingRod;
-    if (!rodItem?.id) {
+    const profile = await this.fishing.getProfile(groupSender, userSender);
+    if (!profile.rodId) {
       await sendMessageToGroup(
         groupSender,
         `🎣 @${removeLidSuffix(userSender)} no tiene caña. Comprá una con \`/shop buy fish rod <1-6>\`.`,
@@ -58,7 +50,7 @@ export class FishCommand implements CommandHandler {
       return;
     }
 
-    const rod = getRodById(rodItem.id);
+    const rod = getRodById(profile.rodId);
     if (!rod) {
       await sendMessageToGroup(
         groupSender,
@@ -83,10 +75,7 @@ export class FishCommand implements CommandHandler {
       return;
     }
 
-    const enchants: RodEnchantments = player.rodEnchantments ?? {
-      ...DEFAULT_ROD_ENCHANTMENTS,
-    };
-    const result = rollFishingCatch(rod, enchants);
+    const result = rollFishingCatch(rod, profile.rodEnchantments);
     const xpGain = rollFishingXp(result.kind);
     const { total: xpTotal } = await this.fishing.addFishingXp(
       groupSender,

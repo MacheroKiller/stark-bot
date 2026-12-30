@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { PlayerService } from "../../database/services/PlayerService/player.service";
 import type { FishingService } from "../../database/services/FishingService/fishing.service";
 
 const sendMessageToGroup = mock();
-const findOrCreatePlayer = mock();
+const getProfile = mock();
 const applyEnchantBook = mock();
 const combineEnchantBooks = mock();
 
@@ -16,8 +15,8 @@ const { AnvilCommand } = await import("./anvil.command");
 const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 
-const fakePlayers = { findOrCreatePlayer } as unknown as PlayerService;
 const fakeFishing = {
+  getProfile,
   applyEnchantBook,
   combineEnchantBooks,
 } as unknown as FishingService;
@@ -33,23 +32,18 @@ function setPlayer(
     rod?: boolean;
   } = {},
 ) {
-  findOrCreatePlayer.mockResolvedValue({
+  getProfile.mockResolvedValue({
     hasAnvil: opts.hasAnvil ?? true,
-    fishingXp: opts.xp ?? 500,
-    inventory: {
-      fishingRod: opts.rod === false ? null : { id: "rod-wood", name: "Caña" },
-      enchantBooks: opts.books ?? [],
-    },
+    xp: opts.xp ?? 500,
+    rodId: opts.rod === false ? null : "rod-wood",
+    enchantBooks: opts.books ?? [],
+    fish: [],
     rodEnchantments: { luckOfTheSea: 0, lure: opts.lure ?? 0 },
   });
 }
 
 async function run(message: string): Promise<string> {
-  await new AnvilCommand(fakePlayers, fakeFishing).execute(
-    message,
-    GROUP,
-    SENDER,
-  );
+  await new AnvilCommand(fakeFishing).execute(message, GROUP, SENDER);
   expect(sendMessageToGroup).toHaveBeenCalledTimes(1);
   return sendMessageToGroup.mock.calls[0]![1];
 }
@@ -57,9 +51,9 @@ async function run(message: string): Promise<string> {
 describe("AnvilCommand", () => {
   beforeEach(() => {
     sendMessageToGroup.mockReset();
-    findOrCreatePlayer.mockReset();
-    applyEnchantBook.mockReset().mockResolvedValue({ fishingXp: 7 });
-    combineEnchantBooks.mockReset().mockResolvedValue({ fishingXp: 7 });
+    getProfile.mockReset();
+    applyEnchantBook.mockReset().mockResolvedValue({ xp: 7 });
+    combineEnchantBooks.mockReset().mockResolvedValue({ xp: 7 });
   });
 
   test("exige yunque comprado", async () => {

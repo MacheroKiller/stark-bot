@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { PlayerService } from "../../database/services/PlayerService/player.service";
+import type { FishingService } from "../../database/services/FishingService/fishing.service";
 
 const sendMessageToGroup = mock();
-const findOrCreatePlayer = mock();
+const getProfile = mock();
 
 mock.module("../../core/whatsapp/send-message", () => ({
   sendMessageToGroup,
@@ -16,18 +16,16 @@ const SENDER = "573001234567@s.whatsapp.net";
 describe("InventoryCommand", () => {
   beforeEach(() => {
     sendMessageToGroup.mockReset();
-    findOrCreatePlayer.mockReset();
+    getProfile.mockReset();
   });
 
   test("lista número de catálogo, nombre y cantidad", async () => {
-    findOrCreatePlayer.mockResolvedValue({
-      inventory: {
-        fish: [{ id: "raw-cod", qty: 4 }],
-        enchantBooks: [],
-      },
+    getProfile.mockResolvedValue({
+      fish: [{ id: "raw-cod", qty: 4 }],
+      enchantBooks: [],
     });
-    const players = { findOrCreatePlayer } as unknown as PlayerService;
-    await new InventoryCommand(players).execute("/inventory", GROUP, SENDER);
+    const fishing = { getProfile } as unknown as FishingService;
+    await new InventoryCommand(fishing).execute("/inventory", GROUP, SENDER);
 
     const text = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(text).toContain("1. Bacalao crudo · x4 ·");

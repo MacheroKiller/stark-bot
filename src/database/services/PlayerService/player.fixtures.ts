@@ -9,16 +9,10 @@ export const playerFields = {
   inventory: {
     potions: [],
     drugs: [],
-    fish: [],
-    enchantBooks: [],
-    fishingRod: null,
   },
   equippedWeaponId: null as string | null,
   ownedWeaponIds: [] as string[],
   ownedLuxuryIds: [] as string[],
-  hasAnvil: false,
-  rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-  fishingXp: 0,
 };
 
 /** A PlayerService over an in-memory fake of the user collection. */

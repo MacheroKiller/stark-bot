@@ -10,6 +10,7 @@ const walletUpdateOne = mock();
 const walletDeleteOne = mock();
 const groupFindOne = mock();
 const groupUpdateOne = mock();
+const fishingRekey = mock(async (_g: string, _from: string, _to: string) => {});
 
 mock.module("../../models/user.model", () => ({
   getUserCollection: () => ({
@@ -53,6 +54,7 @@ describe("rekeyWhatsappIdentity", () => {
     walletDeleteOne.mockReset();
     groupFindOne.mockReset();
     groupUpdateOne.mockReset();
+    fishingRekey.mockClear();
     groupFindOne.mockResolvedValue(null);
     walletFindOne.mockResolvedValue(null);
   });
@@ -78,8 +80,8 @@ describe("rekeyWhatsappIdentity", () => {
     });
 
     await Promise.all([
-      rekeyWhatsappIdentity(GROUP, LID, PN),
-      rekeyWhatsappIdentity(GROUP, LID, PN),
+      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey),
+      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey),
     ]);
 
     expect(wallets.has(LID)).toBe(false);
@@ -103,6 +105,7 @@ describe("rekeyWhatsappIdentity", () => {
         { lid: "999999999999999@lid", phone: "573000000009@s.whatsapp.net" },
       ],
       rekeyWallet,
+      fishingRekey,
     );
 
     expect(userFindOne).toHaveBeenCalledTimes(1);
@@ -119,8 +122,13 @@ describe("rekeyWhatsappIdentity", () => {
     walletFindOne.mockResolvedValue({ _id: "w", balance: 50 });
     const raceAware = mock(async () => {});
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN, raceAware);
-    await mergeGroupIdentities(GROUP, [{ lid: LID, phone: PN }], raceAware);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, raceAware, fishingRekey);
+    await mergeGroupIdentities(
+      GROUP,
+      [{ lid: LID, phone: PN }],
+      raceAware,
+      fishingRekey,
+    );
 
     expect(raceAware.mock.calls as unknown[]).toEqual([
       [GROUP, LID, PN],
@@ -134,11 +142,11 @@ describe("rekeyWhatsappIdentity", () => {
       .mockResolvedValueOnce({
         _id: "from",
         whatsappId: LID,
-        inventory: { fishingRod: { id: "rod-wood", name: "Wood" }, fish: [] },
+        inventory: { potions: [], drugs: [] },
       })
       .mockResolvedValueOnce(null);
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
 
     expect(userUpdateOne).toHaveBeenCalledWith(
       { _id: "from" },
@@ -147,40 +155,29 @@ describe("rekeyWhatsappIdentity", () => {
     expect(userDeleteOne).not.toHaveBeenCalled();
   });
 
-  test("merges fishing inventory when both docs exist", async () => {
+  test("moves fishing first, then merges the consumables", async () => {
+    const order: string[] = [];
+    fishingRekey.mockImplementationOnce(async () => {
+      order.push("fishing");
+    });
     userFindOne
-      .mockResolvedValueOnce({
-        _id: "from",
-        whatsappId: LID,
-        inventory: {
-          potions: [],
-          drugs: [],
-          fish: [{ id: "cod", qty: 2 }],
-          enchantBooks: [],
-          fishingRod: { id: "rod-wood", name: "Wood" },
-        },
-        fishingXp: 10,
-        hasAnvil: false,
-        rodEnchantments: { luckOfTheSea: 1, lure: 0 },
-        ownedWeaponIds: [],
-        ownedLuxuryIds: [],
-        hp: 100,
-        totalMessagesSent: 5,
-        isAdmin: false,
+      .mockImplementationOnce(async () => {
+        order.push("users");
+        return {
+          _id: "from",
+          whatsappId: LID,
+          inventory: { potions: [{ id: "p1", qty: 2 }], drugs: [] },
+          ownedWeaponIds: [],
+          ownedLuxuryIds: [],
+          hp: 100,
+          totalMessagesSent: 5,
+          isAdmin: false,
+        };
       })
       .mockResolvedValueOnce({
         _id: "to",
         whatsappId: PN,
-        inventory: {
-          potions: [],
-          drugs: [],
-          fish: [{ id: "salmon", qty: 1 }],
-          enchantBooks: [],
-          fishingRod: null,
-        },
-        fishingXp: 3,
-        hasAnvil: true,
-        rodEnchantments: { luckOfTheSea: 0, lure: 2 },
+        inventory: { potions: [{ id: "p1", qty: 1 }], drugs: [] },
         ownedWeaponIds: [],
         ownedLuxuryIds: [],
         hp: 80,
@@ -188,47 +185,36 @@ describe("rekeyWhatsappIdentity", () => {
         isAdmin: false,
       });
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
 
+    expect(fishingRekey).toHaveBeenCalledWith(GROUP, LID, PN);
+    expect(order).toEqual(["fishing", "users"]);
     expect(userDeleteOne).toHaveBeenCalledWith({ _id: "from" });
     const setArg = userUpdateOne.mock.calls[0]?.[1]?.$set;
-    expect(setArg.inventory.fishingRod).toEqual({
-      id: "rod-wood",
-      name: "Wood",
-    });
-    expect(setArg.inventory.fish).toEqual(
-      expect.arrayContaining([
-        { id: "salmon", qty: 1 },
-        { id: "cod", qty: 2 },
-      ]),
-    );
-    expect(setArg.fishingXp).toBe(10);
-    expect(setArg.hasAnvil).toBe(true);
-    expect(setArg.rodEnchantments).toEqual({ luckOfTheSea: 1, lure: 2 });
+    expect(setArg["inventory.potions"]).toEqual([{ id: "p1", qty: 3 }]);
+    expect(setArg).not.toHaveProperty("inventory");
+    expect(setArg).not.toHaveProperty("fishingXp");
   });
 
-  test("keeps the weapon of a legacy doc that still has inventory.hand", async () => {
-    const bags = { potions: [], drugs: [], fish: [], enchantBooks: [] };
+  test("keeps the equipped weapon of either doc", async () => {
+    const bags = { potions: [], drugs: [] };
     userFindOne
       .mockResolvedValueOnce({
         _id: "from",
         whatsappId: LID,
-        inventory: {
-          ...bags,
-          hand: [{ id: "w1", name: "Nombre viejo" }],
-          fishingRod: null,
-        },
+        inventory: bags,
+        equippedWeaponId: "w1",
       })
       .mockResolvedValueOnce({
         _id: "to",
         whatsappId: PN,
-        inventory: { ...bags, hand: [], fishingRod: null },
+        inventory: bags,
+        equippedWeaponId: null,
       });
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
 
     const setArg = userUpdateOne.mock.calls[0]?.[1]?.$set;
     expect(setArg.equippedWeaponId).toBe("w1");
-    expect(setArg.inventory).not.toHaveProperty("hand");
   });
 });
