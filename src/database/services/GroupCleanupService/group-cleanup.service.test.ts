@@ -14,6 +14,7 @@ describe("GroupCleanupService.purgeGroup", () => {
   test("borra el grupo y todo lo que cuelga de él", async () => {
     const groups = fakeCollection(0);
     const users = fakeCollection(12);
+    const playerProfiles = fakeCollection(6);
     const fishingProfiles = fakeCollection(4);
     const wallets = fakeCollection(10);
     const messageLogs = fakeCollection(300);
@@ -25,6 +26,7 @@ describe("GroupCleanupService.purgeGroup", () => {
       {
         groups: () => groups,
         users: () => users,
+        playerProfiles: () => playerProfiles,
         fishingProfiles: () => fishingProfiles,
         wallets: () => wallets,
         messageLogs: () => messageLogs,
@@ -37,6 +39,7 @@ describe("GroupCleanupService.purgeGroup", () => {
     expect(result).toEqual({
       group: 1,
       users: 12,
+      playerProfiles: 6,
       fishingProfiles: 4,
       wallets: 10,
       messageLogs: 300,
@@ -44,6 +47,7 @@ describe("GroupCleanupService.purgeGroup", () => {
     });
     for (const collection of [
       users,
+      playerProfiles,
       fishingProfiles,
       wallets,
       messageLogs,
@@ -70,6 +74,7 @@ describe("GroupCleanupService.purgeGroup", () => {
       {
         groups: () => groups,
         users: () => failing,
+        playerProfiles: () => fakeCollection(0),
         fishingProfiles: () => fakeCollection(0),
         wallets: () => fakeCollection(0),
         messageLogs: () => fakeCollection(0),
