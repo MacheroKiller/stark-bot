@@ -4,40 +4,15 @@ import type {
   RodEnchantments,
   User,
 } from "../../interfaces/user.interface";
-import {
-  DEFAULT_PLAYER_HP,
-  DEFAULT_ROD_ENCHANTMENTS,
-} from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import { addToStacks, removeFromStacks } from "./inventory-stacks";
+import {
+  addToStacks,
+  removeFromStacks,
+} from "../PlayerService/inventory-stacks";
+import { playerInsertDefaults } from "../PlayerService/player.document";
+import { PlayerService } from "../PlayerService/player.service";
 import * as userFishing from "./user.fishing";
 import * as userHp from "./user.hp";
-
-function emptyInventory() {
-  return {
-    hand: [] as InventoryItem[],
-    potions: [] as { id: string; qty: number }[],
-    drugs: [] as { id: string; qty: number }[],
-    fish: [] as { id: string; qty: number }[],
-    enchantBooks: [] as { id: string; qty: number }[],
-    fishingRod: null as InventoryItem | null,
-  };
-}
-
-function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
-  return {
-    whatsappId,
-    groupWhatsappId,
-    isAdmin: false,
-    hp: DEFAULT_PLAYER_HP,
-    inventory: emptyInventory(),
-    ownedWeaponIds: [] as string[],
-    ownedLuxuryIds: [] as string[],
-    hasAnvil: false,
-    rodEnchantments: { ...DEFAULT_ROD_ENCHANTMENTS },
-    fishingXp: 0,
-  };
-}
 
 /**
  * Service responsible for managing users stored in the database.
@@ -49,8 +24,10 @@ function playerInsertDefaults(whatsappId: string, groupWhatsappId: string) {
  * - Manage administrator status.
  * - Ensure player fields (hp / inventory) exist.
  */
-@Service()
+@Service(PlayerService)
 export class UserService {
+  constructor(private readonly players: PlayerService = new PlayerService()) {}
+
   /**
    * Finds a user by WhatsApp and group identifiers.
    *
@@ -88,111 +65,7 @@ export class UserService {
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<User> {
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      {
-        $setOnInsert: {
-          ...playerInsertDefaults(whatsappId, groupWhatsappId),
-          totalMessagesSent: 0,
-        },
-      },
-      {
-        upsert: true,
-        returnDocument: "after",
-      },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to findOrCreatePlayer for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    const needsHp = typeof user.hp !== "number";
-    const needsHand = !user.inventory || !Array.isArray(user.inventory.hand);
-    const needsPotions =
-      !user.inventory || !Array.isArray(user.inventory.potions);
-    const needsDrugs = !user.inventory || !Array.isArray(user.inventory.drugs);
-    const needsFish = !user.inventory || !Array.isArray(user.inventory.fish);
-    const needsEnchantBooks =
-      !user.inventory || !Array.isArray(user.inventory.enchantBooks);
-    const needsFishingRod =
-      !user.inventory ||
-      (user.inventory.fishingRod !== null &&
-        typeof user.inventory.fishingRod !== "object");
-    const needsOwnedWeapons = !Array.isArray(user.ownedWeaponIds);
-    const needsOwnedLuxuries = !Array.isArray(user.ownedLuxuryIds);
-    const needsAnvil = typeof user.hasAnvil !== "boolean";
-    const needsRodEnchants =
-      !user.rodEnchantments ||
-      typeof user.rodEnchantments.luckOfTheSea !== "number" ||
-      typeof user.rodEnchantments.lure !== "number";
-    const needsFishingXp = typeof user.fishingXp !== "number";
-
-    // fishingRod missing (undefined) still needs backfill to null
-    const needsFishingRodField =
-      !user.inventory || !("fishingRod" in user.inventory);
-
-    if (
-      !needsHp &&
-      !needsHand &&
-      !needsPotions &&
-      !needsDrugs &&
-      !needsFish &&
-      !needsEnchantBooks &&
-      !needsFishingRod &&
-      !needsFishingRodField &&
-      !needsOwnedWeapons &&
-      !needsOwnedLuxuries &&
-      !needsAnvil &&
-      !needsRodEnchants &&
-      !needsFishingXp
-    ) {
-      return userHp.materializeHp(user);
-    }
-
-    const patch: Record<string, unknown> = {};
-    if (needsHp) patch.hp = DEFAULT_PLAYER_HP;
-    if (
-      needsHand &&
-      needsPotions &&
-      needsDrugs &&
-      needsFish &&
-      needsEnchantBooks &&
-      needsFishingRodField
-    ) {
-      patch.inventory = emptyInventory();
-    } else {
-      if (needsHand) patch["inventory.hand"] = [];
-      if (needsPotions) patch["inventory.potions"] = [];
-      if (needsDrugs) patch["inventory.drugs"] = [];
-      if (needsFish) patch["inventory.fish"] = [];
-      if (needsEnchantBooks) patch["inventory.enchantBooks"] = [];
-      if (needsFishingRod || needsFishingRodField) {
-        patch["inventory.fishingRod"] = null;
-      }
-    }
-    if (needsOwnedWeapons) patch.ownedWeaponIds = [];
-    if (needsOwnedLuxuries) patch.ownedLuxuryIds = [];
-    if (needsAnvil) patch.hasAnvil = false;
-    if (needsRodEnchants) {
-      patch.rodEnchantments = { ...DEFAULT_ROD_ENCHANTMENTS };
-    }
-    if (needsFishingXp) patch.fishingXp = 0;
-
-    const patched = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: patch },
-      { returnDocument: "after" },
-    );
-
-    if (!patched) {
-      throw new Error(
-        `Failed to backfill player fields for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return userHp.materializeHp(patched);
+    return this.players.findOrCreatePlayer(groupWhatsappId, whatsappId);
   }
 
   /**

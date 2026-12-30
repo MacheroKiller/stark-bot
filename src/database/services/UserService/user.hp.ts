@@ -2,7 +2,6 @@ import { clampHp, roundHp } from "../../../core/player/body-parts";
 import {
   isHpRegenerating,
   nextDayStartInBogota,
-  regeneratedHp,
 } from "../../../core/player/hp-regen";
 import { DEFAULT_PLAYER_HP, type User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
@@ -17,44 +16,6 @@ type EnsurePlayer = (
   groupWhatsappId: string,
   whatsappId: string,
 ) => Promise<User>;
-
-export async function materializeHp(
-  user: User,
-  now: Date = new Date(),
-): Promise<User> {
-  const until = user.hpRegenUntil ? new Date(user.hpRegenUntil) : null;
-
-  if (user.hp <= 0 && !until) {
-    return beginHpRegen(user.groupWhatsappId, user.whatsappId, now);
-  }
-
-  if (!until) return user;
-
-  if (now.getTime() >= until.getTime()) {
-    const restored = await getUserCollection().findOneAndUpdate(
-      { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
-      {
-        $set: { hp: DEFAULT_PLAYER_HP },
-        $unset: CLEAR_HP_REGEN,
-      },
-      { returnDocument: "after" },
-    );
-    return restored ?? { ...user, hp: DEFAULT_PLAYER_HP, hpRegenUntil: null };
-  }
-
-  const from = user.hpRegenFrom ? new Date(user.hpRegenFrom) : now;
-  const startHp =
-    typeof user.hpRegenStartHp === "number" ? user.hpRegenStartHp : user.hp;
-  const hp = regeneratedHp(startHp, from, until, now);
-  if (hp === user.hp) return user;
-
-  const updated = await getUserCollection().findOneAndUpdate(
-    { whatsappId: user.whatsappId, groupWhatsappId: user.groupWhatsappId },
-    { $set: { hp } },
-    { returnDocument: "after" },
-  );
-  return updated ?? { ...user, hp };
-}
 
 async function beginHpRegen(
   groupWhatsappId: string,

@@ -2,7 +2,7 @@ import type { User, UserInventory } from "../../interfaces/user.interface";
 import { getGroupCollection } from "../../models/group.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
-import { addToStacks } from "./inventory-stacks";
+import { addToStacks } from "../PlayerService/inventory-stacks";
 import { normalizeUserJid } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
 

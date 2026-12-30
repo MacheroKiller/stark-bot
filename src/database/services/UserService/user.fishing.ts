@@ -5,7 +5,10 @@ import type {
 } from "../../interfaces/user.interface";
 import { DEFAULT_ROD_ENCHANTMENTS } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import { addToStacks, removeFromStacks } from "./inventory-stacks";
+import {
+  addToStacks,
+  removeFromStacks,
+} from "../PlayerService/inventory-stacks";
 
 type EnsurePlayer = (
   groupWhatsappId: string,
