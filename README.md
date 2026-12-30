@@ -1,10 +1,97 @@
-# stark-bot
+<div align="center">
 
-![CI](https://github.com/MacheroKiller/stark-bot/actions/workflows/ci.yml/badge.svg)
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0d0d0d,100:b3001b&height=180&section=header&text=stark-bot&fontSize=52&fontColor=ffffff&fontAlignY=36&desc=WhatsApp%20group%20bot%20%C2%B7%20games%20%C2%B7%20economy%20%C2%B7%20moderation&descAlignY=58&descSize=18" width="100%" alt="stark-bot"/>
+
+<img src="https://readme-typing-svg.demolab.com/?font=JetBrains+Mono&weight=600&size=22&duration=3000&pause=900&color=E0142B&center=true&vCenter=true&width=640&lines=Message+rankings+and+daily+rewards;Casino%2C+horse+races+and+an+RPG;Fishing%2C+trades+and+an+enchanting+anvil;Quote+stickers+from+any+reply;Running+24%2F7+on+Railway" alt="typing"/>
+
+<p>
+  <a href="https://github.com/MacheroKiller/stark-bot/actions/workflows/ci.yml"><img src="https://github.com/MacheroKiller/stark-bot/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/>
+  <img src="https://img.shields.io/badge/Bun-000000?style=flat-square&logo=bun&logoColor=white" alt="Bun"/>
+  <img src="https://img.shields.io/badge/Baileys%207-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="Baileys"/>
+  <img src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB"/>
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker"/>
+  <img src="https://img.shields.io/badge/Railway-0B0D0E?style=flat-square&logo=railway&logoColor=white" alt="Railway"/>
+  <img src="https://img.shields.io/badge/License-MIT-b3001b?style=flat-square" alt="MIT"/>
+</p>
+
+<p>
+  <a href="#-highlights"><b>Highlights</b></a> ·
+  <a href="#-how-a-message-flows"><b>How it works</b></a> ·
+  <a href="#current-commands"><b>Commands</b></a> ·
+  <a href="#-prerequisites"><b>Setup</b></a> ·
+  <a href="#-architecture"><b>Architecture</b></a> ·
+  <a href="#-roadmap"><b>Roadmap</b></a>
+</p>
+
+</div>
 
 A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySockets/Baileys) and [Bun](https://bun.com/), backed by MongoDB for persistent group/user data. It's the successor to an earlier Next.js-based bot (`wpp-bot`, now deprecated) — rebuilt from scratch with a leaner runtime, a cleaner command architecture, and no framework overhead it didn't need.
 
-## Features
+## ✨ Highlights
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🛡️ Groups &amp; moderation</h3>
+      <p>Owner-approved groups, message rankings with daily rewards, <code>/mute</code>, <code>/ban</code>, safe <code>/purge</code> and per-group command menus.</p>
+      <p><code>/help group</code> · <code>/help admin</code></p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🎰 Casino &amp; races</h3>
+      <p>Sic Bo, Roulette and Blackjack tables with animated results, Coinflip, and multiplayer horse races with live odds.</p>
+      <p><code>/help casino</code></p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>⚔️ Player RPG</h3>
+      <p>HP that regenerates, 10 tiers of swords, <code>/attack</code> to steal money, liquors, drug buffs and luxuries — all in <code>/shop</code>.</p>
+      <p><code>/player</code> · <code>/help player</code></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🎣 Fishing</h3>
+      <p>Six rods, loot tables with XP, an anvil for Luck of the Sea and Lure books, and button-driven trades between players.</p>
+      <p><code>/help fish</code></p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>💬 Stickers</h3>
+      <p>Images and videos to stickers, and Quote Stickers that turn any replied message into a WhatsApp bubble.</p>
+      <p><code>/help quote</code></p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>🤖 Weekly AI summary</h3>
+      <p>Opt-in per group: every Friday an LLM sums up the week. Messages are kept 14 days and only for opted-in groups.</p>
+      <p><code>/setsummaryprompt</code></p>
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <img src="docs/images/quote-reply.webp" width="32%" alt="Quote sticker of a reply"/>
+  <img src="docs/images/quote-formatted.webp" width="32%" alt="Quote sticker with WhatsApp formatting"/>
+  <img src="docs/images/quote-light.webp" width="32%" alt="Quote sticker, light theme"/>
+  <br/><sub>Quote Stickers rendered by the bot (<code>/q</code>, <code>/q light</code>), with sample data.</sub>
+</div>
+
+## 🧭 How a message flows
+
+```mermaid
+flowchart LR
+    wa([📱 WhatsApp group]) <--> sock[Baileys socket]
+    sock --> up[messages.upsert<br/>handler]
+    up --> count[Message counter<br/>and rankings]
+    up --> gate{HandleCommand<br/>global · group · role<br/>casino gates}
+    gate --> cmd[Command class]
+    cmd --> core[Core domain<br/>casino · player · fishing · quote]
+    core --> db[(MongoDB)]
+    sched[⏰ Schedulers<br/>rewards · summaries] --> db
+    sched --> sock
+    cmd -- reply / buttons / stickers --> sock
+```
+
+<details>
+<summary><b>📋 All features</b></summary>
 
 - **WhatsApp connectivity** via Baileys, with automatic reconnection handling and QR-code pairing on first login, also from an optional password-protected web page (`/qr`).
 - **Persistent storage** in MongoDB: groups are registered on join, and messages sent per user/group are tracked.
@@ -29,6 +116,10 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 - **Stickers**: `/sticker` turns images or videos (with sound) into stickers, and **Quote Stickers** (`/q`) turn any replied message into a WhatsApp-bubble sticker — see [Quote Stickers](#quote-stickers).
 - **Message-leader announcements**: the group is notified when someone takes the #1 spot of the message ranking.
 - **Weekly AI summary** (opt-in per group with `/setsummaryprompt`): every Friday at 16:50 (America/Bogota) an LLM (Gemini, OpenAI or any OpenAI-compatible API) writes a summary of the week's messages. Message text is logged only for opted-in groups and expires after 14 days. The owner can also ask the configured model directly with `/ia`.
+
+</details>
+
+## 📚 Feature guide
 
 ### Current commands
 
@@ -219,7 +310,7 @@ RACE_TEST_MONGODB_URI='mongodb://localhost:27018' bun run race:integration
 
 The optional script creates a randomly named disposable database, checks simultaneous starts/bets, interrupted writes, JID migration, settlement retries, group purge and notification fallback with fictitious users, then drops that database. It never uses the configured production database. Preview artifacts are ignored by Git.
 
-## Architecture
+## 🧱 Architecture
 
 ```
 src/
@@ -298,14 +389,14 @@ Add the command class to `command.registry.ts`, the command string to `commands.
 
 Use `application.container.ts` to bind concrete services and interface tokens. For example, `RACE_STORE` resolves to `MongoRaceStore`, and commands, the race scheduler and cleanup all use the same `RaceService` instance. WhatsApp callbacks are bound at the transport edge in `whatsapp.bindings.ts`. Business modules receive dependencies through constructors. They can be instantiated directly with fake dependencies in tests. Existing command handlers remain compatible and can be migrated progressively when they are touched.
 
-## Prerequisites
+## 📦 Prerequisites
 
 - [Bun](https://bun.com/) v1.3+
 - A MongoDB instance (local or hosted — e.g. MongoDB Atlas free tier), unless running via Docker Compose (see below)
 - A WhatsApp account to link as the bot
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) on `PATH` (or `YT_DLP_PATH`) so `/sticker` can turn public Instagram/Facebook/YouTube/TikTok links into stickers. The Docker image installs it.
 
-## Installation
+## 🔧 Installation
 
 ```bash
 git clone https://github.com/MacheroKiller/stark-bot.git
@@ -313,7 +404,7 @@ cd stark-bot
 bun install
 ```
 
-## Configuration
+## 🔑 Configuration
 
 Copy `.env.example` to `.env` and fill in your values:
 
@@ -352,7 +443,7 @@ PORT=3000                     # Railway sets it for you
 
 Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` still work. Test a summary without WhatsApp (dry run, saved to Mongo, nothing sent): `bun run src/scripts/run-weekly-summary.ts [groupJid]`.
 
-## Running the bot
+## 🚀 Running the bot
 
 ### Locally
 
@@ -386,7 +477,7 @@ With `QR_PAGE_TOKEN` set, the bot serves the current QR at `GET /qr`, so you can
 
 The QR is rendered on the server (no third-party QR service) and only kept in memory. Treat the token like a password: whoever scans the QR links the bot to *their* WhatsApp account. `GET /health` is public and answers `ok`. With Docker Compose, publish the port (`ports: ["3000:3000"]`) to reach it from the host.
 
-## Code quality and tests
+## 🧪 Code quality and tests
 
 ```bash
 bun run lint          # ESLint
@@ -413,7 +504,7 @@ The raw Baileys event listeners are left untested — they're thin orchestration
 
 CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun test suite on pushes and pull requests to `main`.
 
-## Roadmap
+## 📍 Roadmap
 
 - [x] **Dockerfile** for containerized deployment
 - [x] **`.env.example`** template
@@ -434,7 +525,7 @@ CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun 
 - [x] **Stickers** — image/video (with sound) and Quote Stickers (`/q`)
 - [ ] **Admin dashboard** — a small web frontend over the same backend/MongoDB, with WhatsApp-verified login (a one-time code sent to the admin's own chat), for managing groups and command config without touching the database directly
 
-## Built with
+## 🧰 Built with
 
 - [Bun](https://bun.com/) — JavaScript runtime and test runner
 - [Baileys](https://github.com/WhiskeySockets/Baileys) — WhatsApp Web API client
@@ -443,6 +534,12 @@ CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun 
 - [Docker](https://www.docker.com/) — containerized deployment
 - [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) (Skia) — quote sticker rendering; [sharp](https://sharp.pixelplumbing.com/) — image processing and WebP
 
-## License
+## 📄 License
 
 MIT — see [LICENSE](LICENSE).
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:b3001b,100:0d0d0d&height=100&section=footer" width="100%" alt="footer"/>
+
+</div>
