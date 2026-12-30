@@ -10,7 +10,10 @@ const walletUpdateOne = mock();
 const walletDeleteOne = mock();
 const groupFindOne = mock();
 const groupUpdateOne = mock();
-const fishingRekey = mock(async (_g: string, _from: string, _to: string) => {});
+const playerDistinct = mock();
+const fishingDistinct = mock();
+const profileRekey = mock(async (_g: string, _from: string, _to: string) => {});
+const profileRekeys = [profileRekey];
 
 mock.module("../../models/user.model", () => ({
   getUserCollection: () => ({
@@ -28,6 +31,15 @@ mock.module("../../models/wallet.model", () => ({
     deleteOne: walletDeleteOne,
     distinct: walletDistinct,
   }),
+}));
+
+// Nobody else mocks the profile models; the services take injected fakes.
+mock.module("../../models/player-profile.model", () => ({
+  getPlayerProfileCollection: () => ({ distinct: playerDistinct }),
+}));
+
+mock.module("../../models/fishing-profile.model", () => ({
+  getFishingProfileCollection: () => ({ distinct: fishingDistinct }),
 }));
 
 mock.module("../../models/group.model", () => ({
@@ -54,7 +66,9 @@ describe("rekeyWhatsappIdentity", () => {
     walletDeleteOne.mockReset();
     groupFindOne.mockReset();
     groupUpdateOne.mockReset();
-    fishingRekey.mockClear();
+    profileRekey.mockClear();
+    playerDistinct.mockReset().mockResolvedValue([]);
+    fishingDistinct.mockReset().mockResolvedValue([]);
     groupFindOne.mockResolvedValue(null);
     walletFindOne.mockResolvedValue(null);
   });
@@ -80,8 +94,8 @@ describe("rekeyWhatsappIdentity", () => {
     });
 
     await Promise.all([
-      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey),
-      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey),
+      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, profileRekeys),
+      rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, profileRekeys),
     ]);
 
     expect(wallets.has(LID)).toBe(false);
@@ -105,7 +119,7 @@ describe("rekeyWhatsappIdentity", () => {
         { lid: "999999999999999@lid", phone: "573000000009@s.whatsapp.net" },
       ],
       rekeyWallet,
-      fishingRekey,
+      profileRekeys,
     );
 
     expect(userFindOne).toHaveBeenCalledTimes(1);
@@ -122,12 +136,12 @@ describe("rekeyWhatsappIdentity", () => {
     walletFindOne.mockResolvedValue({ _id: "w", balance: 50 });
     const raceAware = mock(async () => {});
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN, raceAware, fishingRekey);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, raceAware, profileRekeys);
     await mergeGroupIdentities(
       GROUP,
       [{ lid: LID, phone: PN }],
       raceAware,
-      fishingRekey,
+      profileRekeys,
     );
 
     expect(raceAware.mock.calls as unknown[]).toEqual([
@@ -142,11 +156,10 @@ describe("rekeyWhatsappIdentity", () => {
       .mockResolvedValueOnce({
         _id: "from",
         whatsappId: LID,
-        inventory: { potions: [], drugs: [] },
       })
       .mockResolvedValueOnce(null);
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, profileRekeys);
 
     expect(userUpdateOne).toHaveBeenCalledWith(
       { _id: "from" },
@@ -155,10 +168,10 @@ describe("rekeyWhatsappIdentity", () => {
     expect(userDeleteOne).not.toHaveBeenCalled();
   });
 
-  test("moves fishing first, then merges the consumables", async () => {
+  test("moves the profiles first, then merges only membership", async () => {
     const order: string[] = [];
-    fishingRekey.mockImplementationOnce(async () => {
-      order.push("fishing");
+    profileRekey.mockImplementationOnce(async () => {
+      order.push("profiles");
     });
     userFindOne
       .mockImplementationOnce(async () => {
@@ -166,55 +179,42 @@ describe("rekeyWhatsappIdentity", () => {
         return {
           _id: "from",
           whatsappId: LID,
-          inventory: { potions: [{ id: "p1", qty: 2 }], drugs: [] },
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hp: 100,
           totalMessagesSent: 5,
-          isAdmin: false,
+          isAdmin: true,
         };
       })
       .mockResolvedValueOnce({
         _id: "to",
         whatsappId: PN,
-        inventory: { potions: [{ id: "p1", qty: 1 }], drugs: [] },
-        ownedWeaponIds: [],
-        ownedLuxuryIds: [],
-        hp: 80,
         totalMessagesSent: 2,
         isAdmin: false,
       });
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
+    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, profileRekeys);
 
-    expect(fishingRekey).toHaveBeenCalledWith(GROUP, LID, PN);
-    expect(order).toEqual(["fishing", "users"]);
+    expect(profileRekey).toHaveBeenCalledWith(GROUP, LID, PN);
+    expect(order).toEqual(["profiles", "users"]);
+    expect(userUpdateOne).toHaveBeenCalledWith(
+      { _id: "to" },
+      { $set: { totalMessagesSent: 5, isAdmin: true } },
+    );
     expect(userDeleteOne).toHaveBeenCalledWith({ _id: "from" });
-    const setArg = userUpdateOne.mock.calls[0]?.[1]?.$set;
-    expect(setArg["inventory.potions"]).toEqual([{ id: "p1", qty: 3 }]);
-    expect(setArg).not.toHaveProperty("inventory");
-    expect(setArg).not.toHaveProperty("fishingXp");
   });
 
-  test("keeps the equipped weapon of either doc", async () => {
-    const bags = { potions: [], drugs: [] };
-    userFindOne
-      .mockResolvedValueOnce({
-        _id: "from",
-        whatsappId: LID,
-        inventory: bags,
-        equippedWeaponId: "w1",
-      })
-      .mockResolvedValueOnce({
-        _id: "to",
-        whatsappId: PN,
-        inventory: bags,
-        equippedWeaponId: null,
-      });
+  test("mergeGroupIdentities also rekeys LIDs that only have a profile", async () => {
+    userDistinct.mockResolvedValue([]);
+    walletDistinct.mockResolvedValue([]);
+    playerDistinct.mockResolvedValue([LID]);
+    userFindOne.mockResolvedValue(null);
+    walletFindOne.mockResolvedValue(null);
 
-    await rekeyWhatsappIdentity(GROUP, LID, PN, rekeyWallet, fishingRekey);
+    await mergeGroupIdentities(
+      GROUP,
+      [{ lid: LID, phone: PN }],
+      rekeyWallet,
+      profileRekeys,
+    );
 
-    const setArg = userUpdateOne.mock.calls[0]?.[1]?.$set;
-    expect(setArg.equippedWeaponId).toBe("w1");
+    expect(profileRekey).toHaveBeenCalledWith(GROUP, LID, PN);
   });
 });

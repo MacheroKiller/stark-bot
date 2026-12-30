@@ -1,36 +1,13 @@
-import type { User, UserInventory } from "../../interfaces/user.interface";
+import type { User } from "../../interfaces/user.interface";
+import { getFishingProfileCollection } from "../../models/fishing-profile.model";
 import { getGroupCollection } from "../../models/group.model";
+import { getPlayerProfileCollection } from "../../models/player-profile.model";
 import { getUserCollection } from "../../models/user.model";
 import { getWalletCollection } from "../../models/wallet.model";
-import { addToStacks } from "../PlayerService/inventory-stacks";
-import {
-  type FishingRekey,
-  rekeyFishingProfile,
-} from "../FishingService/fishing.service";
-import { emptyInventory } from "../PlayerService/player.document";
+import { rekeyFishingProfile } from "../FishingService/fishing.service";
+import { rekeyPlayerProfile } from "../PlayerService/player.service";
 import { normalizeUserJid } from "../../../shared/utils/jid/jid";
 import logger from "../../../shared/utils/logger/logger";
-
-function mergeStacks(
-  a: { id: string; qty: number }[] | undefined,
-  b: { id: string; qty: number }[] | undefined,
-): { id: string; qty: number }[] {
-  let out = [...(a ?? [])];
-  for (const stack of b ?? []) {
-    out = addToStacks(out, stack.id, stack.qty);
-  }
-  return out;
-}
-
-function mergeInventory(
-  into: UserInventory,
-  from: UserInventory,
-): UserInventory {
-  return {
-    potions: mergeStacks(into.potions, from.potions),
-    drugs: mergeStacks(into.drugs, from.drugs),
-  };
-}
 
 /** Moves a wallet; production passes the one that respects active races. */
 export type WalletRekey = (
@@ -39,9 +16,22 @@ export type WalletRekey = (
   to: string,
 ) => Promise<void>;
 
+/** Moves one per-player profile collection from one identity to another. */
+export type ProfileRekey = (
+  groupWhatsappId: string,
+  from: string,
+  to: string,
+) => Promise<void>;
+
+/** Player and fishing profiles, each merged by its own service. */
+const PROFILE_REKEYS: readonly ProfileRekey[] = [
+  rekeyPlayerProfile,
+  rekeyFishingProfile,
+];
+
 /**
  * Moves a player's persisted identity from `fromJid` → `toJid` inside a group
- * (fishing profile, user doc, wallet, mute/mimic lists). Used when Baileys
+ * (player and fishing profiles, user doc, wallet, mute/mimic lists). Used when Baileys
  * starts sending the phone JID after previously using a LID (or the reverse).
  */
 export async function rekeyWhatsappIdentity(
@@ -49,7 +39,7 @@ export async function rekeyWhatsappIdentity(
   fromJid: string,
   toJid: string,
   walletRekey: WalletRekey = rekeyWallet,
-  fishingRekey: FishingRekey = rekeyFishingProfile,
+  profileRekeys: readonly ProfileRekey[] = PROFILE_REKEYS,
 ): Promise<void> {
   const from = normalizeUserJid(fromJid);
   const to = normalizeUserJid(toJid);
@@ -62,7 +52,7 @@ export async function rekeyWhatsappIdentity(
   const run = previous
     .catch(() => {})
     .then(() =>
-      rekeyLocked(groupWhatsappId, from, to, walletRekey, fishingRekey),
+      rekeyLocked(groupWhatsappId, from, to, walletRekey, profileRekeys),
     );
   inFlight.set(key, run);
   try {
@@ -79,20 +69,24 @@ export async function mergeGroupIdentities(
   groupWhatsappId: string,
   pairs: readonly { lid: string; phone: string }[],
   walletRekey: WalletRekey,
-  fishingRekey: FishingRekey = rekeyFishingProfile,
+  profileRekeys: readonly ProfileRekey[] = PROFILE_REKEYS,
 ): Promise<void> {
   if (pairs.length === 0) return;
   const filter = {
     groupWhatsappId,
     whatsappId: { $in: pairs.map((p) => p.lid) },
   };
-  const [users, wallets, group] = await Promise.all([
+  const [users, players, fishers, wallets, group] = await Promise.all([
     getUserCollection().distinct("whatsappId", filter),
+    getPlayerProfileCollection().distinct("whatsappId", filter),
+    getFishingProfileCollection().distinct("whatsappId", filter),
     getWalletCollection().distinct("whatsappId", filter),
     getGroupCollection().findOne({ whatsappId: groupWhatsappId }),
   ]);
   const stored = new Set([
     ...users,
+    ...players,
+    ...fishers,
     ...wallets,
     ...(group?.mutedJids ?? []),
     ...(group?.mimickedJids ?? []),
@@ -104,7 +98,7 @@ export async function mergeGroupIdentities(
         lid,
         phone,
         walletRekey,
-        fishingRekey,
+        profileRekeys,
       );
   }
 }
@@ -114,11 +108,13 @@ async function rekeyLocked(
   from: string,
   to: string,
   walletRekey: WalletRekey,
-  fishingRekey: FishingRekey,
+  profileRekeys: readonly ProfileRekey[],
 ): Promise<void> {
-  // First: it also moves fishing data still kept on either user document,
-  // which the user merge below would otherwise leave behind.
-  await fishingRekey(groupWhatsappId, from, to);
+  // First: they also migrate profile data still kept on either user
+  // document, which the user merge below would otherwise leave behind.
+  for (const rekeyProfile of profileRekeys) {
+    await rekeyProfile(groupWhatsappId, from, to);
+  }
 
   const users = getUserCollection();
   const fromUser = await users.findOne({ groupWhatsappId, whatsappId: from });
@@ -132,21 +128,9 @@ async function rekeyLocked(
   if (!toUser) {
     await users.updateOne({ _id: fromUser._id }, { $set: { whatsappId: to } });
   } else {
-    const merged = mergePlayer(toUser, fromUser);
     await users.updateOne(
       { _id: toUser._id },
-      {
-        $set: {
-          "inventory.potions": merged.inventory.potions,
-          "inventory.drugs": merged.inventory.drugs,
-          equippedWeaponId: merged.equippedWeaponId,
-          ownedWeaponIds: merged.ownedWeaponIds,
-          ownedLuxuryIds: merged.ownedLuxuryIds,
-          hp: merged.hp,
-          totalMessagesSent: merged.totalMessagesSent,
-          isAdmin: merged.isAdmin || toUser.isAdmin || fromUser.isAdmin,
-        },
-      },
+      { $set: mergeMembership(toUser, fromUser) },
     );
     await users.deleteOne({ _id: fromUser._id });
   }
@@ -160,33 +144,14 @@ async function rekeyLocked(
   });
 }
 
-function mergePlayer(keep: User, donor: User): User {
-  const inventory = mergeInventory(
-    keep.inventory ?? emptyInventory(),
-    donor.inventory ?? emptyInventory(),
-  );
-
+/** The user document only keeps membership: message count and admin flag. */
+function mergeMembership(keep: User, donor: User) {
   return {
-    ...keep,
-    inventory,
-    equippedWeaponId: keep.equippedWeaponId ?? donor.equippedWeaponId ?? null,
-    ownedWeaponIds: [
-      ...new Set([
-        ...(keep.ownedWeaponIds ?? []),
-        ...(donor.ownedWeaponIds ?? []),
-      ]),
-    ],
-    ownedLuxuryIds: [
-      ...new Set([
-        ...(keep.ownedLuxuryIds ?? []),
-        ...(donor.ownedLuxuryIds ?? []),
-      ]),
-    ],
-    hp: Math.max(keep.hp ?? 0, donor.hp ?? 0),
     totalMessagesSent: Math.max(
       keep.totalMessagesSent ?? 0,
       donor.totalMessagesSent ?? 0,
     ),
+    isAdmin: Boolean(keep.isAdmin || donor.isAdmin),
   };
 }
 

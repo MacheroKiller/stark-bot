@@ -1,6 +1,6 @@
 import type { proto } from "baileys";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { DEFAULT_PLAYER_HP } from "../../database/interfaces/user.interface";
+import { DEFAULT_PLAYER_HP } from "../../database/interfaces/player-profile.interface";
 import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";

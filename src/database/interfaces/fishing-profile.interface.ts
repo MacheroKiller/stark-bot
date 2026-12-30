@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import type { PotionStack } from "./user.interface";
+import type { PotionStack } from "./player-profile.interface";
 
 /** Enchant levels on the equipped fishing rod (0 = none). */
 export type RodEnchantLevel = 0 | 1 | 2 | 3;

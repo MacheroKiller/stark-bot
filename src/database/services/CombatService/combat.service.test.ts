@@ -14,10 +14,9 @@ const player = { whatsappId: "u", groupWhatsappId: "g", ...playerFields };
 
 describe("CombatService", () => {
   test("damageHp al llegar a 0 inicia regeneración hasta el siguiente día", async () => {
-    const { findOneAndUpdate, combat } = setup();
-    findOneAndUpdate
-      .mockResolvedValueOnce({ ...player, hp: 1 })
-      .mockResolvedValueOnce({ ...player, hp: 0 });
+    const { findOne, findOneAndUpdate, combat } = setup();
+    findOne.mockResolvedValueOnce({ ...player, hp: 1 });
+    findOneAndUpdate.mockResolvedValueOnce({ ...player, hp: 0 });
 
     const result = await combat.damageHp(
       "g",
@@ -27,7 +26,7 @@ describe("CombatService", () => {
     );
 
     expect(result.hp).toBe(0);
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+    expect(findOneAndUpdate.mock.calls[0]![1]).toEqual({
       $set: {
         hp: 0,
         hpRegenFrom: new Date("2026-12-10T15:00:00-05:00"),
@@ -38,28 +37,26 @@ describe("CombatService", () => {
   });
 
   test("healHp hasta el máximo corta la regeneración", async () => {
-    const { findOneAndUpdate, combat } = setup();
-    findOneAndUpdate
-      .mockResolvedValueOnce({ ...player, hp: 95 })
-      .mockResolvedValueOnce({ ...player, hp: 100 });
+    const { findOne, findOneAndUpdate, combat } = setup();
+    findOne.mockResolvedValueOnce({ ...player, hp: 95 });
+    findOneAndUpdate.mockResolvedValueOnce({ ...player, hp: 100 });
 
     await combat.healHp("g", "u", 10);
 
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+    expect(findOneAndUpdate.mock.calls[0]![1]).toEqual({
       $set: { hp: 100 },
       $unset: { hpRegenUntil: "", hpRegenFrom: "", hpRegenStartHp: "" },
     });
   });
 
   test("equipWeapon guarda el id del arma y la desbloquea", async () => {
-    const { findOneAndUpdate, combat } = setup();
-    findOneAndUpdate
-      .mockResolvedValueOnce(player)
-      .mockResolvedValueOnce(player);
+    const { findOne, findOneAndUpdate, combat } = setup();
+    findOne.mockResolvedValueOnce(player);
+    findOneAndUpdate.mockResolvedValueOnce(player);
 
     await combat.equipWeapon("g", "u", "w1");
 
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
+    expect(findOneAndUpdate.mock.calls[0]![1]).toEqual({
       $set: { equippedWeaponId: "w1" },
       $addToSet: { ownedWeaponIds: "w1" },
     });

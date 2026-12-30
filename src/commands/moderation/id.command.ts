@@ -1,6 +1,7 @@
 import type { proto } from "baileys";
 import { formatUserInfo, resolveIdTarget } from "../../core/users/user-info";
 import { GroupService } from "../../database/services/GroupService/group.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import {
@@ -21,6 +22,7 @@ export interface IdCommandDeps {
   >;
   userService: Pick<UserService, "findUser" | "findUserPositionList">;
   walletService: Pick<WalletService, "findWallet">;
+  playerService: Pick<PlayerService, "findPlayer">;
   isOwner: (jid: string) => boolean;
   send: (jid: string, text: string) => Promise<unknown>;
   /** LID → phone JID, when WhatsApp has shared the mapping. */
@@ -51,6 +53,7 @@ export class IdCommand implements CommandHandler {
       groupService: new GroupService(),
       userService: new UserService(),
       walletService: new WalletService(),
+      playerService: new PlayerService(),
       isOwner,
       send: defaultSend,
       pnForLid: defaultPnForLid,
@@ -89,6 +92,11 @@ export class IdCommand implements CommandHandler {
       targetJid,
     );
 
+    const player = await this.deps.playerService.findPlayer(
+      groupJid,
+      targetJid,
+    );
+
     const text = formatUserInfo({
       jid: target.jid,
       lid: target.lid,
@@ -99,6 +107,7 @@ export class IdCommand implements CommandHandler {
       user,
       position: positions?.get(targetJid),
       balance: wallet?.balance,
+      hp: player?.hp,
       muted: target.all.some((jid) =>
         this.deps.groupService.isMuted(group, jid),
       ),

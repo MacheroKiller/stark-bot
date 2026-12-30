@@ -21,13 +21,15 @@ function setup(sendFails = false, pn: Record<string, string> = {}) {
       isMimicked: () => true,
     } as unknown as IdCommandDeps["groupService"],
     userService: {
-      findUser: async () =>
-        ({ isAdmin: false, totalMessagesSent: 10, hp: 100 }) as User,
+      findUser: async () => ({ isAdmin: false, totalMessagesSent: 10 }) as User,
       findUserPositionList: async () => new Map([[TARGET, 5]]),
     } as unknown as IdCommandDeps["userService"],
     walletService: {
       findWallet: async () => ({ balance: 2500 }),
     } as unknown as IdCommandDeps["walletService"],
+    playerService: {
+      findPlayer: async () => ({ hp: 64 }),
+    } as unknown as IdCommandDeps["playerService"],
     isOwner: () => false,
     pnForLid: async (lid: string) => pn[lid],
     send: mock(async (jid: string, text: string) => {
@@ -50,6 +52,7 @@ describe("/id", () => {
     expect(sent[0]!.jid).toBe(ADMIN);
     expect(sent[0]!.text).toContain(`JID: ${TARGET}`);
     expect(sent[0]!.text).toContain("Mensajes: 10 (puesto #5)");
+    expect(sent[0]!.text).toContain("HP: 64");
     expect(sent[0]!.text).toContain("Imitado (/mimic): sí");
     expect(sent[1]).toEqual({
       jid: GROUP,

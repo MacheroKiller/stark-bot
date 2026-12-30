@@ -1,4 +1,3 @@
-import { MongoServerError } from "mongodb";
 import type { Collection, Filter, UpdateFilter } from "mongodb";
 import { Service } from "../../../framework/container";
 import {
@@ -6,9 +5,11 @@ import {
   type FishingProfile,
   type RodEnchantments,
 } from "../../interfaces/fishing-profile.interface";
-import type { PotionStack, User } from "../../interfaces/user.interface";
+import type { PotionStack } from "../../interfaces/player-profile.interface";
+import type { User } from "../../interfaces/user.interface";
 import { getFishingProfileCollection } from "../../models/fishing-profile.model";
 import { getUserCollection } from "../../models/user.model";
+import { insertProfileOnce } from "../profile-insert";
 import {
   addToStacks,
   removeFromStacks,
@@ -48,8 +49,6 @@ export type FishingRekey = (
   from: string,
   to: string,
 ) => Promise<void>;
-
-const DUPLICATE_KEY = 11000;
 
 /**
  * Fishing state of a player (`fishing_profiles`): rod, enchantments, anvil,
@@ -320,33 +319,8 @@ export class FishingService {
     return profile;
   }
 
-  /** Inserts once; a concurrent insert of the same player returns theirs. */
-  private async insertProfile(
-    profile: FishingProfile,
-  ): Promise<FishingProfile> {
-    const filter = {
-      groupWhatsappId: profile.groupWhatsappId,
-      whatsappId: profile.whatsappId,
-    };
-    try {
-      const stored = await this.profiles().findOneAndUpdate(
-        filter,
-        { $setOnInsert: profile },
-        { upsert: true, returnDocument: "after" },
-      );
-      if (stored) return stored;
-    } catch (error) {
-      if (!(error instanceof MongoServerError) || error.code !== DUPLICATE_KEY)
-        throw error;
-    }
-
-    const stored = await this.profiles().findOne(filter);
-    if (!stored) {
-      throw new Error(
-        `Failed to create fishing profile for ${profile.whatsappId} in ${profile.groupWhatsappId}`,
-      );
-    }
-    return stored;
+  private insertProfile(profile: FishingProfile): Promise<FishingProfile> {
+    return insertProfileOnce(this.profiles(), profile, "fishing profile");
   }
 
   private async update(

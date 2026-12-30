@@ -1,6 +1,7 @@
 export const Collections = {
   GROUP: "group",
   USER: "user",
+  PLAYER_PROFILES: "player_profiles",
   FISHING_PROFILES: "fishing_profiles",
   RACE: "horse_races",
   RACE_RECEIPT: "horse_race_receipts",

@@ -34,7 +34,7 @@ describe("resolveIdTarget", () => {
 });
 
 describe("formatUserInfo", () => {
-  const user = { isAdmin: true, totalMessagesSent: 42, hp: 80 } as User;
+  const user = { isAdmin: true, totalMessagesSent: 42 } as User;
 
   test("usuario con registro", () => {
     const text = formatUserInfo({
@@ -44,6 +44,7 @@ describe("formatUserInfo", () => {
       user,
       position: 3,
       balance: 1500,
+      hp: 80,
       muted: true,
       mimicked: false,
     });
@@ -51,6 +52,7 @@ describe("formatUserInfo", () => {
     expect(text).toContain("Número: +100000000002");
     expect(text).toContain("Rol: admin");
     expect(text).toContain("Mensajes: 42 (puesto #3)");
+    expect(text).toContain("HP: 80");
     expect(text).toContain("Silenciado (/mute): sí");
     expect(text).toContain("Saldo:");
   });

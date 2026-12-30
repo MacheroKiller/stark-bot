@@ -3,8 +3,7 @@ import type {
   FishingProfile,
   RodEnchantLevel,
 } from "../../interfaces/fishing-profile.interface";
-import type { PotionStack } from "../../interfaces/user.interface";
-import { addToStacks } from "../PlayerService/inventory-stacks";
+import { mergeStacks, validStacks } from "../PlayerService/inventory-stacks";
 
 /**
  * Fishing fields that lived on the user document before `fishing_profiles`.
@@ -99,15 +98,6 @@ export function mergeFishingProfiles(
   };
 }
 
-function mergeStacks(
-  a: readonly PotionStack[] | undefined,
-  b: readonly PotionStack[] | undefined,
-): PotionStack[] {
-  let out = [...(a ?? [])];
-  for (const stack of b ?? []) out = addToStacks(out, stack.id, stack.qty);
-  return out;
-}
-
 function maxLevel(
   a: RodEnchantLevel | undefined,
   b: RodEnchantLevel | undefined,
@@ -124,14 +114,4 @@ function nonNegativeInteger(value: unknown): number {
   return typeof value === "number" && Number.isInteger(value) && value > 0
     ? value
     : 0;
-}
-
-function validStacks(value: unknown): PotionStack[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(
-    (stack): stack is PotionStack =>
-      typeof stack?.id === "string" &&
-      Number.isInteger(stack?.qty) &&
-      stack.qty > 0,
-  );
 }
