@@ -28,7 +28,7 @@ const ASK_MEDIA = [
   "También podés responder a una foto/video con `/sticker`.",
   "O mandá `/sticker` con un link de *Instagram*, *Facebook*, *YouTube* o *TikTok*.",
   "Si respondés a uno de esos links, también bajo el media y lo hago sticker.",
-  "Si respondés a un *texto*, lo convierto en sticker de cita (más opciones: `/q help`).",
+  "Si respondés a un *texto*, lo convierto en sticker de cita (más opciones: `/help quote`).",
   "_Tenés 2 minutos._",
 ].join("\n");
 

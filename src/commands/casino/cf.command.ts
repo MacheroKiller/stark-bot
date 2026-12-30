@@ -44,7 +44,7 @@ const USAGE = [
   "`/cf head|tail <amount>`",
   "Ejemplo: `/cf head 10`",
   "",
-  "Más ayuda: `/coinflip rules`",
+  "Más ayuda: `/help coinflip`",
 ].join("\n");
 
 const REACT_OK = "✅";

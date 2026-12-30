@@ -4,7 +4,6 @@ import { QUOTE_CONFIG } from "./quote.config";
 import {
   QUOTE_BUSY_TEXT,
   QUOTE_EMPTY_TEXT,
-  QUOTE_HELP_TEXT,
   QUOTE_NO_REPLY_TEXT,
   QUOTE_RENDER_ERROR_TEXT,
   defaultQuoteOptions,
@@ -92,18 +91,6 @@ describe("createAndSendQuote", () => {
     expect(sendSticker).not.toHaveBeenCalled();
     const png = sendImage.mock.calls[0]![1];
     expect(png.subarray(1, 4).toString()).toBe("PNG");
-  });
-
-  test("help", async () => {
-    const { deps, sendText } = makeDeps();
-    const outcome = await createAndSendQuote({
-      chatJid: CHAT,
-      msg: replyTo({ conversation: "x" }),
-      options: { ...defaultQuoteOptions(), help: true },
-      deps,
-    });
-    expect(outcome).toBe("help");
-    expect(sendText.mock.calls[0]![1]).toBe(QUOTE_HELP_TEXT);
   });
 
   test("not a reply → usage hint", async () => {

@@ -61,5 +61,4 @@ export interface QuoteCommandOptions {
   anonymous: boolean;
   output: QuoteOutput;
   includeReply: boolean;
-  help: boolean;
 }

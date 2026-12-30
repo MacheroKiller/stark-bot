@@ -4,6 +4,14 @@ import type { CommandHandler } from "../../commands/command.interface";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import type { Group } from "../../database/interfaces/group.interface";
 import {
+  buildBlackjackHelp,
+  buildCoinflipHelp,
+  buildRouletteHelp,
+  buildSicBoHelp,
+} from "../casino/casino.menu";
+import { RACE_HELP } from "../casino/race/race";
+import { QUOTE_HELP_TEXT } from "../quote/quote.options";
+import {
   joinMenu,
   menuCommand,
   menuFooter,
@@ -107,7 +115,7 @@ const SECTIONS: HelpSection[] = [
           },
           {
             source: "/q",
-            command: "/q help",
+            command: "/help quote",
             description: "opciones: dark, light, anonymous, image, reply",
           },
           {
@@ -197,11 +205,7 @@ const SECTIONS: HelpSection[] = [
         ],
       },
     ],
-    footer: [
-      "Tienda: `/shop`",
-      "Menú de jugador: `/player help`",
-      "Volver: `/help`",
-    ],
+    footer: ["Tienda: `/shop`", "Volver: `/help`"],
   },
   {
     id: "casino",
@@ -214,44 +218,51 @@ const SECTIONS: HelpSection[] = [
         heading: "Juegos",
         entries: [
           {
-            source: "/casino",
-            command: "/casino rules",
-            description: "índice de juegos",
-          },
-          {
             source: "/cf",
             command: "/cf head|tail <amount>",
             description: "coinflip, siempre activo",
           },
           {
-            source: "/sic",
-            command: "/sic bo rules",
-            description: "reglas de Sic Bo",
+            source: "/sb",
+            command: "/sb <bet> <amount>",
+            description: "apostar en Sic Bo",
           },
           {
-            source: "/roulette",
-            command: "/roulette rules",
-            description: "reglas de ruleta",
-          },
-          {
-            source: "/coinflip",
-            command: "/coinflip rules",
-            description: "reglas de coinflip",
-          },
-          {
-            source: "/blackjack",
-            command: "/blackjack rules",
-            description: "reglas de blackjack",
-          },
-          {
-            source: "/race",
-            command: "/race",
-            description: "carreras de caballos · /race help",
+            source: "/r",
+            command: "/r <bet> <amount>",
+            description: "apostar en ruleta",
           },
           {
             source: "/bj",
             command: "/bj <amount>",
             description: "entrar a una ronda de blackjack",
+          },
+          {
+            source: "/race",
+            command: "/race",
+            description: "iniciar o consultar una carrera de caballos",
+          },
+        ],
+      },
+      {
+        heading: "Reglas",
+        entries: [
+          {
+            source: "/cf",
+            command: "/help coinflip",
+            description: "coinflip",
+          },
+          { source: "/sb", command: "/help sicbo", description: "Sic Bo" },
+          { source: "/r", command: "/help roulette", description: "ruleta" },
+          {
+            source: "/bj",
+            command: "/help blackjack",
+            description: "blackjack",
+          },
+          {
+            source: "/race",
+            command: "/help race",
+            description: "carreras de caballos",
           },
         ],
       },
@@ -646,6 +657,72 @@ const SECTIONS: HelpSection[] = [
     footer: ["Volver: `/help`"],
   },
 ];
+
+type HelpTopic = {
+  /** Command whose visibility (hidden, disabled) the topic follows. */
+  source: string;
+  requiresCasino?: boolean;
+  build: () => string;
+};
+
+/** Per-game help, also opened with `/help <topic>`. */
+const TOPICS: Record<string, HelpTopic> = {
+  coinflip: { source: "/cf", requiresCasino: true, build: buildCoinflipHelp },
+  sicbo: { source: "/sb", requiresCasino: true, build: buildSicBoHelp },
+  roulette: { source: "/r", requiresCasino: true, build: buildRouletteHelp },
+  blackjack: { source: "/bj", requiresCasino: true, build: buildBlackjackHelp },
+  race: {
+    source: "/race",
+    requiresCasino: true,
+    build: () => joinMenu([RACE_HELP, menuFooter("Volver: `/help casino`")]),
+  },
+  quote: {
+    source: "/q",
+    build: () =>
+      joinMenu([QUOTE_HELP_TEXT, menuFooter("Volver: `/help group`")]),
+  },
+};
+
+const TOPIC_ALIASES: Record<string, string> = {
+  coinflip: "coinflip",
+  cf: "coinflip",
+  moneda: "coinflip",
+  sicbo: "sicbo",
+  sic: "sicbo",
+  sb: "sicbo",
+  roulette: "roulette",
+  ruleta: "roulette",
+  r: "roulette",
+  blackjack: "blackjack",
+  bj: "blackjack",
+  race: "race",
+  carrera: "race",
+  carreras: "race",
+  quote: "quote",
+  q: "quote",
+  cita: "quote",
+};
+
+/** A per-game help topic (`/help roulette`), or `null`. */
+export function resolveHelpTopic(raw: string | undefined): string | null {
+  if (!raw) return null;
+  return TOPIC_ALIASES[raw] ?? null;
+}
+
+/**
+ * The topic's text, or `null` when the viewer cannot use it here (casino
+ * off, command hidden): then it reads like an unknown section.
+ */
+export function buildHelpTopic(
+  topicId: string,
+  viewer: HelpViewer,
+): string | null {
+  const topic = TOPICS[topicId];
+  if (!topic) return null;
+  if (topic.requiresCasino && !viewer.casinoEnabled) return null;
+  if (viewer.hiddenCommands.has(topic.source)) return null;
+  return topic.build();
+}
 
 export function resolveHelpSection(
   raw: string | undefined,

@@ -3,7 +3,6 @@
  * Keep strings here so future games plug in without bloating CasinoCommand.
  */
 
-import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import {
   joinMenu,
   menuCommand,
@@ -11,40 +10,6 @@ import {
   menuHeading,
   menuTitle,
 } from "../menus/menu-format";
-
-export function buildCasinoGamesMenu(): string {
-  return joinMenu([
-    menuTitle("Casino"),
-    [
-      menuHeading("Juegos"),
-      menuCommand("/sic bo rules", "Sic Bo"),
-      menuCommand("/roulette rules", "Ruleta"),
-      menuCommand("/coinflip rules", "Coinflip"),
-      menuCommand("/blackjack rules", "Blackjack"),
-      menuCommand("/race help", "Carreras de caballos"),
-    ],
-    [
-      menuHeading("Apuestas"),
-      menuCommand("/cf head|tail <amount>", "tirar la moneda"),
-      menuCommand("/sb <bet> <amount>", "apostar en Sic Bo"),
-      menuCommand("/r <bet> <amount>", "apostar en ruleta"),
-      menuCommand("/bj <amount>", "entrar a blackjack"),
-      menuCommand("/race", "iniciar o consultar una carrera"),
-    ],
-    [
-      menuHeading("Dinero"),
-      menuCommand("/balance", "tu saldo"),
-      menuCommand("/balance @user", "saldo de otro jugador"),
-      menuCommand("/payday", `cobrar ${formatCopCurrency(500)} una vez al día`),
-    ],
-    [
-      menuHeading("Venganza de la casa"),
-      "Si ganas *3* o más veces seguidas, el casino puede quitarte *1–30%* del saldo.",
-      "Tusi (`/drug 2`) te protege de esa venganza durante 2 min.",
-    ],
-    menuFooter("Más ayuda: `/help casino`", "Volver: `/help`"),
-  ]);
-}
 
 export function buildCoinflipHelp(): string {
   return joinMenu([
@@ -59,7 +24,7 @@ export function buildCoinflipHelp(): string {
       menuHeading("Pagos"),
       "Si aciertas, paga *1:1* (vuelve la apuesta y la ganancia).",
     ],
-    menuFooter("Volver: `/casino rules`"),
+    menuFooter("Volver: `/help casino`"),
   ]);
 }
 
@@ -89,7 +54,7 @@ export function buildRouletteHelp(): string {
       "*red* / *black* paga *1:1*",
       "*even* / *odd* paga *1:1*",
     ],
-    menuFooter("Volver: `/casino rules`"),
+    menuFooter("Volver: `/help casino`"),
   ]);
 }
 
@@ -131,7 +96,7 @@ export function buildSicBoHelp(): string {
       "9 o 12 · *7:1*",
       "10 o 11 · *6:1*",
     ],
-    menuFooter("Volver: `/casino rules`"),
+    menuFooter("Volver: `/help casino`"),
   ]);
 }
 
@@ -163,6 +128,6 @@ export function buildBlackjackHelp(): string {
       "Un empate devuelve la apuesta.",
       "Si la mesa tiene blackjack natural, solo empata quien también lo tenga.",
     ],
-    menuFooter("Volver: `/casino rules`"),
+    menuFooter("Volver: `/help casino`"),
   ]);
 }

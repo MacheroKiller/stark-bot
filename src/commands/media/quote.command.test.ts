@@ -1,9 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { proto } from "baileys";
-import {
-  QUOTE_HELP_TEXT,
-  QUOTE_NO_REPLY_TEXT,
-} from "../../core/quote/quote.options";
+import { QUOTE_NO_REPLY_TEXT } from "../../core/quote/quote.options";
 import {
   STICKER_FAILED_TEXT,
   type StickerCommandDeps,
@@ -90,11 +87,12 @@ describe("QuoteCommand / QAliasCommand", () => {
     expect(sendText).toHaveBeenCalledWith(GROUP, QUOTE_NO_REPLY_TEXT);
   });
 
-  test("/q help works with or without a reply", async () => {
+  test("/q help points to /help quote", async () => {
     const { run, sendText } = setup();
     const cmd = new QAliasCommand(run as never, sendText as never);
     await cmd.execute("/q help", GROUP, USER, undefined);
-    expect(sendText).toHaveBeenCalledWith(GROUP, QUOTE_HELP_TEXT);
+    const [, text] = sendText.mock.calls[0] as unknown as [string, string];
+    expect(text).toContain("/help quote");
     expect(run).not.toHaveBeenCalled();
   });
 

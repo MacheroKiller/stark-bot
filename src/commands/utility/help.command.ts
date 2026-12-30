@@ -2,11 +2,13 @@ import {
   buildDeniedHelpSection,
   buildHelpIndex,
   buildHelpSection,
+  buildHelpTopic,
   buildUnknownHelpSection,
   helpIndexButtons,
   canViewHelpSection,
   collectCommandVisibility,
   resolveHelpSection,
+  resolveHelpTopic,
   type HelpViewer,
 } from "../../core/menus/help.menu";
 import { sendButtons as defaultSendButtons } from "../../core/whatsapp/send-buttons";
@@ -77,6 +79,12 @@ export class HelpCommand implements CommandHandler {
 
     const sectionId = resolveHelpSection(sectionArg);
     if (!sectionId) {
+      const topicId = resolveHelpTopic(sectionArg);
+      const topic = topicId ? buildHelpTopic(topicId, viewer) : null;
+      if (topic) {
+        await sendMessageToGroup(groupSender, topic);
+        return;
+      }
       await sendMessageToGroup(groupSender, buildUnknownHelpSection(viewer));
       return;
     }

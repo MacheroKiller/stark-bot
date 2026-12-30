@@ -21,7 +21,7 @@ import { requireGroup } from "../shared/require-group";
 @Command(
   {
     command: Commands.RACE,
-    description: "Horse races: /race help",
+    description: "Carreras de caballos (/help race)",
     requiresCasino: true,
   },
   RaceService,
@@ -53,8 +53,7 @@ export class RaceCommand extends BaseCommand {
         : undefined;
     try {
       let response: string;
-      if (action === "help" && !args.length) response = RACE_HELP;
-      else if (action === "history" && !args.length)
+      if (action === "history" && !args.length)
         response = formatRaceHistory(
           await this.raceService.store.history(group),
         );

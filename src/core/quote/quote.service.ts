@@ -12,7 +12,6 @@ import {
 import {
   QUOTE_BUSY_TEXT,
   QUOTE_EMPTY_TEXT,
-  QUOTE_HELP_TEXT,
   QUOTE_NO_REPLY_TEXT,
   QUOTE_RENDER_ERROR_TEXT,
 } from "./quote.options";
@@ -35,13 +34,7 @@ export interface QuoteServiceDeps {
 }
 
 export type QuoteOutcome =
-  | "sent"
-  | "help"
-  | "no-quote"
-  | "empty"
-  | "busy"
-  | "render-error"
-  | "send-error";
+  "sent" | "no-quote" | "empty" | "busy" | "render-error" | "send-error";
 
 const limiter = new Semaphore(
   QUOTE_CONFIG.maxConcurrentRenders,
@@ -89,11 +82,6 @@ export async function createAndSendQuote(opts: {
       /* ignore secondary send failure */
     }
     return "render-error";
-  }
-
-  if (options.help) {
-    await deps.sendText(chatJid, QUOTE_HELP_TEXT);
-    return "help";
   }
 
   let output: Buffer;

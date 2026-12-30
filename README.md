@@ -37,7 +37,7 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 | `/ping`                                                                       | Health check — replies "Pong!"                                                                                                                                                                                           |
 | `/find [@mention]`                                                            | Shows a user's message count and ranking position in the group. Defaults to the sender if no one is mentioned.                                                                                                           |
 | `/findtop <position>`                                                         | Shows whoever holds a given ranking position — e.g. `/findtop 1` returns the top sender.                                                                                                                                 |
-| `/help`                                                                       | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role.                                                                                                            |
+| `/help [section\|game]` | Lists available commands, dynamically scoped to global config, per-group overrides, and the requester's role. `/help <section>` opens a section (`group`, `player`, `casino`, `shop`, `fish`, `admin`, `owner`); `/help <game>` its rules (`coinflip`, `sicbo`, `roulette`, `blackjack`, `race`, `quote`). |
 | `/race [bet\|status\|horses\|mybet\|cancel\|history\|stats\|help]` | Multiplayer horse races with virtual group wallets (casino must be enabled). |
 | `/job`                                                                        | Shows a list of places to look for job opportunities.                                                                                                                                                                    |
 | `/top`                                                                        | Shows the top message senders in the current group. **Admin-only.**                                                                                                                                                      |
@@ -93,9 +93,9 @@ Reply to any text (or image with caption) with `/q` and the bot answers with a s
 | `/q anonymous` | Hides the author: generic avatar, "Anónimo", no profile picture fetched |
 | `/q image` | Sends a high-resolution PNG instead of a sticker |
 | `/q reply` | Also draws the message the author was replying to (when known) |
-| `/q help` | Options and examples |
+| `/help quote` | Options and examples |
 
-Options combine in any order: `/q light anonymous image`, `/q dark reply`. Spanish aliases work too (`claro`, `oscuro`, `anónimo`, `imagen`, `respuesta`, `ayuda`). `/sticker` replying to a text message produces a default `/q` sticker; images and videos keep working exactly as before.
+Options combine in any order: `/q light anonymous image`, `/q dark reply`. Spanish aliases work too (`claro`, `oscuro`, `anónimo`, `imagen`, `respuesta`). `/sticker` replying to a text message produces a default `/q` sticker; images and videos keep working exactly as before.
 
 **What is rendered**
 
@@ -157,7 +157,7 @@ An approved group with `/casino enable` can run one race at a time. Members play
 | `/race cancel` | Cancel your bet and recover its full stake while betting remains open. |
 | `/race history` | Show the group's latest five completed races. |
 | `/race stats` | Show your wins, losses, favorite horse, prizes, best win streak and recent results in that group. |
-| `/race help` | Show all available actions. |
+| `/help race` | Show all available actions. |
 
 Each race closes automatically after 60 seconds, even if the initiator has left. By default there are six horses, one active bet per player, a 10–1,000 coin stake range and a 30-second cooldown between consecutive races. When the race finishes, the bot posts the animated classification and paid prizes. A race without bets can still finish as a normal exhibition.
 
@@ -232,18 +232,18 @@ src/
 │   ├── commands.enum.ts           # Command string constants
 │   ├── command.registry.ts        # Decorated command classes and legacy handler instances
 │   ├── handle-command.ts          # Parses incoming text, applies config/role gates, dispatches
-│   ├── casino/                    # /casino, /cf, /sb, /r, /bj, /race and their rules commands
+│   ├── casino/                    # /casino, /cf, /sb, /r, /bj, /race
 │   ├── config/                    # /groupconfig, /globaldisable, /globalenable, /setmessage, /setsummaryprompt
 │   ├── economy/                   # /balance, /pay, /payday, /shop
 │   ├── games/                     # /fish, /anvil, /inventory, /trade, /give
 │   ├── moderation/                # /approve, /reject, /ban, /mute, /mimic, /purge, /reset (+ un- variants)
-│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug, /player,
+│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug,
 │                                  # /ia, /invoke, /sticker, /quote and /q
 ├── core/
 │   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack, horse races: rules, payouts, machines, media
 │   ├── games/fishing/             # Rods, loot, XP, anvil pricing, cooldowns
 │   ├── player/                    # HP/regen, attack, catalogs (weapons, potions, drugs, luxuries), rank rewards
-│   ├── menus/                     # /help and shop/player menus
+│   ├── menus/                     # /help sections and game topics, shop menus
 │   ├── quote/                     # Quote Stickers: options, Baileys extractor, layout, canvas renderer, WebP
 │   ├── schedulers/                # Daily rank rewards, weekly AI summary, persistent horse race polling
 │   ├── summary/                   # LLM providers (Gemini / OpenAI / OpenAI-compatible) and summary service
@@ -406,7 +406,7 @@ Tests are colocated with the code they cover (e.g. `user.service.ts` next to `us
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
 - Horse races (simulation, probability calibration, rendering snapshots, atomic effects, concurrent players/groups and interrupted-write recovery)
 - Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
-- Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/player`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/give`, `/bj`
+- Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/give`, `/bj`
 - Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
 The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.
