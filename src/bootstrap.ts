@@ -6,6 +6,7 @@ import { RankRewardScheduler } from "./core/schedulers/rank-reward.scheduler";
 import { WeeklySummaryScheduler } from "./core/schedulers/weekly-summary.scheduler";
 import { createLlmFromEnv } from "./core/summary/llm/create-llm.provider";
 import { SummaryService } from "./core/summary/summary.service";
+import { startQrServer } from "./core/http/qr.server";
 import { whatsappClient } from "./core/whatsapp/client";
 import { initDatabase } from "./database/database.bootstrap";
 import { GlobalCommandConfigService } from "./database/services/GlobalCommandConfigService/globalCommandConfig.service";
@@ -29,6 +30,8 @@ export class Application {
     // messages.upsert handler checks this in-memory cache to decide which
     // groups get their text logged.
     await applicationContainer.resolve(GroupSummaryConfigService).loadCache();
+    // Before WhatsApp, so the first QR can already be scanned from the page.
+    startQrServer();
     await this.initializeWhatsApp();
     this.startWeeklySummaryScheduler();
     new RankRewardScheduler().start();
