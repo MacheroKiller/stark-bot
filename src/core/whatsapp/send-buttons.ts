@@ -1,6 +1,10 @@
 import type { NativeFlowButton } from "baileys";
 import logger from "../../shared/utils/logger/logger";
-import { buttonsFallbackText, validateButtons } from "./buttons";
+import {
+  buttonsFallbackText,
+  plainButtonText,
+  validateButtons,
+} from "./buttons";
 
 export interface SendButtonsOptions {
   /** Main text. */
@@ -65,8 +69,8 @@ export async function sendButtons(
 
     await socket.sendMessage(jid, {
       interactive: {
-        body,
-        footer,
+        body: plainButtonText(body),
+        footer: footer ? plainButtonText(footer) : undefined,
         header: title ? { title } : undefined,
         nativeFlow: { buttons },
       },

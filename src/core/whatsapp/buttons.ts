@@ -59,6 +59,15 @@ export function validateButtons(
   return { ok: true };
 }
 
+/**
+ * WhatsApp shows inline code (`/cmd`) literally inside interactive messages,
+ * backticks included, so button bodies drop them and keep the plain text.
+ * Code blocks (```…```) are left alone.
+ */
+export function plainButtonText(text: string): string {
+  return text.replace(/(?<!`)`([^`\n]+)`(?!`)/g, "$1");
+}
+
 export function buttonLabel(text: string): string {
   const chars = Array.from(text.trim());
   return chars.length <= MAX_BUTTON_LABEL
