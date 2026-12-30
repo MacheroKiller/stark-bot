@@ -312,7 +312,7 @@ const SECTIONS: HelpSection[] = [
           {
             source: "/shop",
             command: "/shop sword",
-            description: "niveles de espadas",
+            description: "espadas de tu nivel",
           },
           {
             source: "/shop",

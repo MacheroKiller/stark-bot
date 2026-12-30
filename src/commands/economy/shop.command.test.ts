@@ -168,14 +168,26 @@ describe("ShopCommand", () => {
     expect(addDrug).toHaveBeenCalledWith(GROUP, SENDER, "perico", 1);
   });
 
-  test("/shop sword 1 lista nivel 1 con precio nuevo", async () => {
-    const command = new ShopCommand();
-    await command.execute("/shop sword 1", GROUP, SENDER);
+  test("/shop sword muestra solo el nivel del jugador", async () => {
+    const command = new ShopCommand(fakeWallet, fakeServices);
+    await command.execute("/shop sword", GROUP, SENDER);
 
     const message = sendMessageToGroup.mock.calls[0]![1] as string;
     expect(message).toContain("Nivel 1");
     expect(message).toContain("La chancla de mamá");
     expect(message).toContain("$ 700");
+    expect(message).toContain("desbloquear el nivel 2");
+    expect(message).not.toContain("Nivel 2");
+    expect(message.split("\n").length).toBeLessThan(25);
+  });
+
+  test("/shop sword <n> no lista niveles bloqueados", async () => {
+    const command = new ShopCommand(fakeWallet, fakeServices);
+    await command.execute("/shop sword 5", GROUP, SENDER);
+
+    const message = sendMessageToGroup.mock.calls[0]![1] as string;
+    expect(message).toContain("🔒 El nivel 5 está bloqueado");
+    expect(message).not.toContain("$");
   });
 
   test("/shop buy sword compra y pone en la mano", async () => {

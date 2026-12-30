@@ -4,8 +4,6 @@ import {
   buildShopDrinkMenu,
   buildShopDrugMenu,
   buildShopMenu,
-  buildShopSwordTierList,
-  buildShopSwordTiersMenu,
 } from "../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { GroupService } from "../../database/services/GroupService/group.service";
@@ -29,8 +27,7 @@ import {
   showLuxuryCategory,
   showLuxuryMenu,
 } from "./shop/luxuries";
-import { parseSwordTier } from "./shop/parse";
-import { handleBuySword } from "./shop/swords";
+import { handleBuySword, showSwordMenu } from "./shop/swords";
 
 const USAGE = [
   "*Tienda*",
@@ -190,26 +187,9 @@ export class ShopCommand implements CommandHandler {
       return;
     }
 
-    if (parts[0] === "sword" || parts[0] === "swords") {
-      if (parts.length === 1) {
-        await sendMessageToGroup(groupSender, buildShopSwordTiersMenu());
-        return;
-      }
-
-      if (parts.length === 2) {
-        const tier = parseSwordTier(parts[1]);
-        if (!tier) {
-          await sendMessageToGroup(
-            groupSender,
-            "Nivel inválido. Usa `/shop sword <1-10>`.\n\n" +
-              buildShopSwordTiersMenu(),
-          );
-          return;
-        }
-
-        await sendMessageToGroup(groupSender, buildShopSwordTierList(tier));
-        return;
-      }
+    if ((parts[0] === "sword" || parts[0] === "swords") && parts.length <= 2) {
+      await showSwordMenu(this.services, groupSender, userSender, parts[1]);
+      return;
     }
 
     if (parts[0] === "fish" || parts[0] === "fishing") {
