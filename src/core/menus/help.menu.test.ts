@@ -256,6 +256,6 @@ describe("help topics", () => {
     expect(casino).toContain("/help race");
     expect(casino).not.toContain("rules");
     expect(buildHelpSection("group", member)).toContain("/help quote");
-    expect(buildHelpSection("player", member)).not.toContain("/player");
+    expect(buildHelpSection("player", member)).not.toContain("/player help");
   });
 });

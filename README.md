@@ -237,7 +237,7 @@ src/
 │   ├── economy/                   # /balance, /pay, /payday, /shop
 │   ├── games/                     # /fish, /anvil, /inventory, /trade, /give
 │   ├── moderation/                # /approve, /reject, /ban, /mute, /mimic, /purge, /reset (+ un- variants)
-│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /attack, /drink, /drug,
+│   └── utility/                   # /help, /ping, /top, /find, /job, /hp, /player, /attack, /drink, /drug,
 │                                  # /ia, /invoke, /sticker, /quote and /q
 ├── core/
 │   ├── casino/                    # Sic Bo, roulette, coinflip, blackjack, horse races: rules, payouts, machines, media
@@ -406,7 +406,7 @@ Tests are colocated with the code they cover (e.g. `user.service.ts` next to `us
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
 - Horse races (simulation, probability calibration, rendering snapshots, atomic effects, concurrent players/groups and interrupted-write recovery)
 - Casino (bets, payouts, wheel, dice, blackjack hands, cooldowns, malfunction/revenge), player (attack, catalogs, HP regen, drug buffs, rank rewards), fishing (engine, XP, cooldown, anvil pricing, inventory) and the LLM providers
-- Command handlers for `/help`, `/hp`, `/attack`, `/drink`, `/drug`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/give`, `/bj`
+- Command handlers for `/help`, `/hp`, `/player`, `/attack`, `/drink`, `/drug`, `/shop`, `/fish`, `/anvil`, `/inventory`, `/trade`, `/give`, `/bj`
 - Quote Stickers (`src/core/quote/*.test.ts`, `quote.command.test.ts`): option parsing, Baileys extraction (JID/LID, missing name/avatar/time, view-once, images, nested replies) with mocked deps, formatting and line layout, rendering (themes, transparency, avatar, anonymous), WebP size/dimensions, avatar SSRF guard and cache, concurrency, and `/sticker` compatibility
 
 The raw Baileys event listeners are left untested — they're thin orchestration over already-tested services.

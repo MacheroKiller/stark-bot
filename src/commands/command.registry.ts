@@ -43,6 +43,7 @@ import { AttackCommand } from "./player/attack.command";
 import { DrinkCommand } from "./player/drink.command";
 import { DrugCommand } from "./player/drug.command";
 import { HpCommand } from "./player/hp.command";
+import { PlayerCommand } from "./player/player.command";
 import { FindCommand } from "./utility/find.command";
 import { FindTopCommand } from "./utility/findTop.command";
 import { HelpCommand } from "./utility/help.command";
@@ -86,6 +87,7 @@ export const handlers = resolveCommands(applicationContainer, [
   new BalanceCommand(),
   new ShopCommand(),
   new HpCommand(),
+  PlayerCommand,
   new AttackCommand(),
   new DrinkCommand(),
   new DrugCommand(),

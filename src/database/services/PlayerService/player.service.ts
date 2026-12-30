@@ -57,14 +57,15 @@ export class PlayerService {
   }
 
   /**
-   * The stored profile, without creating one; `null` if the player never
-   * played.
+   * The stored profile with HP brought up to date, without creating one;
+   * `null` if the player never played.
    */
   async findPlayer(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<PlayerProfile | null> {
-    return this.find(groupWhatsappId, whatsappId);
+    const profile = await this.find(groupWhatsappId, whatsappId);
+    return profile ? this.materializeHp(profile) : null;
   }
 
   /** Updates the profile and returns it; throws if it is missing. */

@@ -28,6 +28,7 @@ export enum Commands {
   BALANCE = "/balance",
   PAYDAY = "/payday",
   HP = "/hp",
+  PLAYER = "/player",
   SHOP = "/shop",
   ATTACK = "/attack",
   DRINK = "/drink",

@@ -150,6 +150,16 @@ const SECTIONS: HelpSection[] = [
       {
         heading: "Estado",
         entries: [
+          {
+            source: "/player",
+            command: "/player",
+            description: "tu información: vida, espada, bolsa, pesca, saldo",
+          },
+          {
+            source: "/player",
+            command: "/player @user",
+            description: "la de otro jugador",
+          },
           { source: "/hp", command: "/hp me", description: "tu vida" },
           {
             source: "/hp",
