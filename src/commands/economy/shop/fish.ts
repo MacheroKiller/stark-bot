@@ -9,17 +9,17 @@ import {
 } from "../../../core/games/fishing";
 import { buildShopFishMenu } from "../../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../../core/whatsapp/send-message";
-import type { UserService } from "../../../database/services/UserService/user.service";
+import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex } from "./parse";
 
 export async function showFishMenu(
-  userService: UserService,
+  { players }: Pick<ShopServices, "players">,
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   await sendMessageToGroup(
     groupJid,
     buildShopFishMenu(player.inventory.fish ?? []),
@@ -28,7 +28,7 @@ export async function showFishMenu(
 
 export async function handleBuyFishRod(
   walletService: WalletService,
-  userService: UserService,
+  { fishing }: Pick<ShopServices, "fishing">,
   groupJid: string,
   userJid: string,
   rawIndex: string | undefined,
@@ -54,7 +54,7 @@ export async function handleBuyFishRod(
     return;
   }
 
-  await userService.setFishingRod(groupJid, userJid, {
+  await fishing.setFishingRod(groupJid, userJid, {
     id: rod.id,
     name: rod.name,
   });
@@ -73,11 +73,11 @@ export async function handleBuyFishRod(
 
 export async function handleBuyFishAnvil(
   walletService: WalletService,
-  userService: UserService,
+  { players, fishing }: Pick<ShopServices, "players" | "fishing">,
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   if (player.hasAnvil) {
     await sendMessageToGroup(
       groupJid,
@@ -97,7 +97,7 @@ export async function handleBuyFishAnvil(
     return;
   }
 
-  await userService.setHasAnvil(groupJid, userJid);
+  await fishing.setHasAnvil(groupJid, userJid);
 
   await sendMessageToGroup(
     groupJid,
@@ -112,13 +112,13 @@ export async function handleBuyFishAnvil(
 
 export async function handleSellFishStack(
   walletService: WalletService,
-  userService: UserService,
+  { players, fishing }: Pick<ShopServices, "players" | "fishing">,
   groupJid: string,
   userJid: string,
   rawIndex: string | undefined,
 ): Promise<void> {
   const index = parseIndex(rawIndex);
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   const stacks = player.inventory.fish ?? [];
   const stack = index ? stacks[index - 1] : undefined;
 
@@ -135,7 +135,7 @@ export async function handleSellFishStack(
   const payout = unit * stack.qty;
   const name = loot?.name ?? stack.id;
 
-  const removed = await userService.removeFishLoot(
+  const removed = await fishing.removeFishLoot(
     groupJid,
     userJid,
     stack.id,
@@ -168,11 +168,11 @@ export async function handleSellFishStack(
 
 export async function handleSellFishAll(
   walletService: WalletService,
-  userService: UserService,
+  { fishing }: Pick<ShopServices, "fishing">,
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const { removed } = await userService.clearFishLoot(groupJid, userJid);
+  const { removed } = await fishing.clearFishLoot(groupJid, userJid);
   if (removed.length === 0) {
     await sendMessageToGroup(
       groupJid,

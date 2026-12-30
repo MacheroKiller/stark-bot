@@ -6,14 +6,14 @@ import {
   ownsWeapon,
 } from "../../../core/player/weapons.catalog";
 import { sendMessageToGroup } from "../../../core/whatsapp/send-message";
-import type { UserService } from "../../../database/services/UserService/user.service";
+import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex, parseSwordTier } from "./parse";
 
 export async function handleBuySword(
   walletService: WalletService,
-  userService: UserService,
+  { players, combat }: Pick<ShopServices, "players" | "combat">,
   groupJid: string,
   userJid: string,
   rawTier: string | undefined,
@@ -40,7 +40,7 @@ export async function handleBuySword(
     return;
   }
 
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   const owned = player.ownedWeaponIds ?? [];
 
   if (ownsWeapon(owned, weapon.id)) {
@@ -75,7 +75,7 @@ export async function handleBuySword(
     return;
   }
 
-  await userService.setHandWeapon(groupJid, userJid, {
+  await combat.setHandWeapon(groupJid, userJid, {
     id: weapon.id,
     name: weapon.name,
   });

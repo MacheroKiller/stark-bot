@@ -9,12 +9,12 @@ import {
 } from "../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { GroupService } from "../../database/services/GroupService/group.service";
-import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 import { requireGroup } from "../shared/require-group";
 import { handleBuyDrink } from "./shop/drinks";
+import { createShopServices, type ShopServices } from "./shop/shop-services";
 import { handleBuyDrug } from "./shop/drugs";
 import {
   handleBuyFishAnvil,
@@ -46,7 +46,7 @@ export class ShopCommand implements CommandHandler {
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),
-    private readonly userService: UserService = new UserService(),
+    private readonly services: ShopServices = createShopServices(),
     private readonly luxuries: readonly Luxury[] = LUXURIES,
     private readonly groupService: Pick<
       GroupService,
@@ -94,7 +94,7 @@ export class ShopCommand implements CommandHandler {
     ) {
       await handleBuyDrink(
         this.walletService,
-        this.userService,
+        this.services,
         groupSender,
         userSender,
         parts[2],
@@ -109,7 +109,7 @@ export class ShopCommand implements CommandHandler {
     ) {
       await handleBuyDrug(
         this.walletService,
-        this.userService,
+        this.services,
         groupSender,
         userSender,
         parts[2],
@@ -124,7 +124,7 @@ export class ShopCommand implements CommandHandler {
     ) {
       await handleBuyLuxury(
         this.walletService,
-        this.userService,
+        this.services,
         this.luxuries,
         groupSender,
         userSender,
@@ -141,7 +141,7 @@ export class ShopCommand implements CommandHandler {
     ) {
       await handleSellLuxury(
         this.walletService,
-        this.userService,
+        this.services,
         this.luxuries,
         groupSender,
         userSender,
@@ -154,7 +154,7 @@ export class ShopCommand implements CommandHandler {
     if (parts[0] === "luxury" || parts[0] === "lujos" || parts[0] === "lujo") {
       if (parts.length === 1) {
         await showLuxuryMenu(
-          this.userService,
+          this.services,
           this.luxuries,
           groupSender,
           userSender,
@@ -164,7 +164,7 @@ export class ShopCommand implements CommandHandler {
 
       if (parts.length === 2) {
         await showLuxuryCategory(
-          this.userService,
+          this.services,
           this.luxuries,
           groupSender,
           userSender,
@@ -181,7 +181,7 @@ export class ShopCommand implements CommandHandler {
     ) {
       await handleBuySword(
         this.walletService,
-        this.userService,
+        this.services,
         groupSender,
         userSender,
         parts[2],
@@ -214,7 +214,7 @@ export class ShopCommand implements CommandHandler {
 
     if (parts[0] === "fish" || parts[0] === "fishing") {
       if (parts.length === 1) {
-        await showFishMenu(this.userService, groupSender, userSender);
+        await showFishMenu(this.services, groupSender, userSender);
         return;
       }
     }
@@ -227,7 +227,7 @@ export class ShopCommand implements CommandHandler {
       if (parts[2] === "anvil") {
         await handleBuyFishAnvil(
           this.walletService,
-          this.userService,
+          this.services,
           groupSender,
           userSender,
         );
@@ -236,7 +236,7 @@ export class ShopCommand implements CommandHandler {
       if (parts[2] === "rod" || parts[2] === "rods") {
         await handleBuyFishRod(
           this.walletService,
-          this.userService,
+          this.services,
           groupSender,
           userSender,
           parts[3],
@@ -253,7 +253,7 @@ export class ShopCommand implements CommandHandler {
       if (parts[2] === "all") {
         await handleSellFishAll(
           this.walletService,
-          this.userService,
+          this.services,
           groupSender,
           userSender,
         );
@@ -261,7 +261,7 @@ export class ShopCommand implements CommandHandler {
       }
       await handleSellFishStack(
         this.walletService,
-        this.userService,
+        this.services,
         groupSender,
         userSender,
         parts[2],

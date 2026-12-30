@@ -2,13 +2,13 @@ import {
   formatDrugPrice,
   getDrugByIndex,
 } from "../../../core/player/drugs.catalog";
-import type { UserService } from "../../../database/services/UserService/user.service";
+import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { buyStack } from "./buy-stack";
 
 export async function handleBuyDrug(
   walletService: WalletService,
-  userService: UserService,
+  { inventory }: Pick<ShopServices, "inventory">,
   groupJid: string,
   userJid: string,
   rawIndex: string | undefined,
@@ -23,6 +23,6 @@ export async function handleBuyDrug(
     emoji: "💊",
     formatPrice: formatDrugPrice,
     useHint: (index) => `Usar: \`/drug ${index}\``,
-    addToBag: (group, user, id) => userService.addDrug(group, user, id, 1),
+    addToBag: (group, user, id) => inventory.addDrug(group, user, id, 1),
   });
 }

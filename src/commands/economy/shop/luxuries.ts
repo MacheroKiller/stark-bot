@@ -13,18 +13,18 @@ import {
   buildShopLuxuryMenu,
 } from "../../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../../core/whatsapp/send-message";
-import type { UserService } from "../../../database/services/UserService/user.service";
+import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex } from "./parse";
 
 export async function showLuxuryMenu(
-  userService: UserService,
+  { players }: Pick<ShopServices, "players">,
   luxuries: readonly Luxury[],
   groupJid: string,
   userJid: string,
 ): Promise<void> {
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   await sendMessageToGroup(
     groupJid,
     buildShopLuxuryMenu(luxuries, player.ownedLuxuryIds ?? []),
@@ -32,14 +32,14 @@ export async function showLuxuryMenu(
 }
 
 export async function showLuxuryCategory(
-  userService: UserService,
+  { players }: Pick<ShopServices, "players">,
   luxuries: readonly Luxury[],
   groupJid: string,
   userJid: string,
   category: string,
 ): Promise<void> {
   const items = getLuxuriesByCategory(category, luxuries);
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   const owned = player.ownedLuxuryIds ?? [];
 
   if (items.length === 0) {
@@ -59,7 +59,7 @@ export async function showLuxuryCategory(
 
 export async function handleBuyLuxury(
   walletService: WalletService,
-  userService: UserService,
+  { players, inventory }: Pick<ShopServices, "players" | "inventory">,
   luxuries: readonly Luxury[],
   groupJid: string,
   userJid: string,
@@ -80,7 +80,7 @@ export async function handleBuyLuxury(
     return;
   }
 
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   if (!canBuyLuxury(player.ownedLuxuryIds, luxury.id)) {
     await sendMessageToGroup(
       groupJid,
@@ -101,7 +101,7 @@ export async function handleBuyLuxury(
     return;
   }
 
-  const added = await userService.addLuxury(groupJid, userJid, luxury.id);
+  const added = await inventory.addLuxury(groupJid, userJid, luxury.id);
   if (!added) {
     await walletService.credit(groupJid, userJid, luxury.price);
     await sendMessageToGroup(
@@ -127,7 +127,7 @@ export async function handleBuyLuxury(
 
 export async function handleSellLuxury(
   walletService: WalletService,
-  userService: UserService,
+  { players, inventory }: Pick<ShopServices, "players" | "inventory">,
   luxuries: readonly Luxury[],
   groupJid: string,
   userJid: string,
@@ -148,7 +148,7 @@ export async function handleSellLuxury(
     return;
   }
 
-  const player = await userService.findOrCreatePlayer(groupJid, userJid);
+  const player = await players.findOrCreatePlayer(groupJid, userJid);
   if (!ownsLuxury(player.ownedLuxuryIds, luxury.id)) {
     await sendMessageToGroup(
       groupJid,
@@ -158,7 +158,7 @@ export async function handleSellLuxury(
     return;
   }
 
-  const removed = await userService.removeLuxury(groupJid, userJid, luxury.id);
+  const removed = await inventory.removeLuxury(groupJid, userJid, luxury.id);
   if (!removed) {
     await sendMessageToGroup(
       groupJid,
