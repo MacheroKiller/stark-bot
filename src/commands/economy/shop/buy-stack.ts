@@ -1,6 +1,5 @@
 import { formatCopCurrency } from "../../../shared/utils/currency/format-cop";
 import { sendMessageToGroup } from "../../../core/whatsapp/send-message";
-import type { UserService } from "../../../database/services/UserService/user.service";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../../shared/utils/jid/jid";
 import { parseIndex } from "./parse";
@@ -13,7 +12,6 @@ export type ShopStackItem = {
 
 type BuyStackOptions = {
   walletService: WalletService;
-  userService: UserService;
   groupJid: string;
   userJid: string;
   rawIndex: string | undefined;

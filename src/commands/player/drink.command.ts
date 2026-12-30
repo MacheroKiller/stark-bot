@@ -6,7 +6,9 @@ import {
   getPotionByIndex,
 } from "../../core/player/potions.catalog";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
+import { InventoryService } from "../../database/services/InventoryService/inventory.service";
+import { CombatService } from "../../database/services/CombatService/combat.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -26,7 +28,11 @@ export class DrinkCommand implements CommandHandler {
   command = Commands.DRINK;
   description = "Drink a healing liquor from your bag";
 
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly inventory: InventoryService = new InventoryService(),
+    private readonly combat: CombatService = new CombatService(),
+  ) {}
 
   async execute(
     message: string,
@@ -51,7 +57,7 @@ export class DrinkCommand implements CommandHandler {
       return;
     }
 
-    const player = await this.userService.findOrCreatePlayer(
+    const player = await this.players.findOrCreatePlayer(
       groupSender,
       userSender,
     );
@@ -69,7 +75,7 @@ export class DrinkCommand implements CommandHandler {
       return;
     }
 
-    const consumed = await this.userService.consumePotion(
+    const consumed = await this.inventory.consumePotion(
       groupSender,
       userSender,
       potion.id,
@@ -84,7 +90,7 @@ export class DrinkCommand implements CommandHandler {
       return;
     }
 
-    const healed = await this.userService.healHp(
+    const healed = await this.combat.healHp(
       groupSender,
       userSender,
       potion.heal,

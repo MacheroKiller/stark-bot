@@ -6,7 +6,7 @@ import {
   getDrugByIndex,
 } from "../../core/player/drugs.catalog";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { UserService } from "../../database/services/UserService/user.service";
+import { InventoryService } from "../../database/services/InventoryService/inventory.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -24,7 +24,9 @@ export class DrugCommand implements CommandHandler {
   requiresCasino = true;
   description = "Usar un buff de droga con duración desde tu bolsa";
 
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(
+    private readonly inventory: InventoryService = new InventoryService(),
+  ) {}
 
   async execute(
     message: string,
@@ -49,7 +51,7 @@ export class DrugCommand implements CommandHandler {
       return;
     }
 
-    const consumed = await this.userService.consumeDrug(
+    const consumed = await this.inventory.consumeDrug(
       groupSender,
       userSender,
       drug.id,

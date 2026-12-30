@@ -13,7 +13,8 @@ import {
   getWeaponCatalogIndex,
 } from "../../core/player/weapons.catalog";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
+import { CombatService } from "../../database/services/CombatService/combat.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
@@ -35,7 +36,8 @@ export class AttackCommand implements CommandHandler {
   description = "Attack a player with the sword in your hand";
 
   constructor(
-    private readonly userService: UserService = new UserService(),
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly combat: CombatService = new CombatService(),
     private readonly walletService: WalletService = new WalletService(),
     private readonly resolveAttack: ResolveAttackFn = defaultResolveAttack,
   ) {}
@@ -83,7 +85,7 @@ export class AttackCommand implements CommandHandler {
       return;
     }
 
-    const attacker = await this.userService.findOrCreatePlayer(
+    const attacker = await this.players.findOrCreatePlayer(
       groupSender,
       userSender,
     );
@@ -98,8 +100,9 @@ export class AttackCommand implements CommandHandler {
       return;
     }
 
-    const handItem = attacker.inventory.hand[0];
-    const weapon = handItem ? getWeaponById(handItem.id) : undefined;
+    const weapon = attacker.equippedWeaponId
+      ? getWeaponById(attacker.equippedWeaponId)
+      : undefined;
 
     if (!weapon) {
       attackCooldown.release(groupSender, userSender);
@@ -111,7 +114,7 @@ export class AttackCommand implements CommandHandler {
       return;
     }
 
-    const victim = await this.userService.findOrCreatePlayer(
+    const victim = await this.players.findOrCreatePlayer(
       groupSender,
       targetJid,
     );
@@ -125,9 +128,8 @@ export class AttackCommand implements CommandHandler {
       );
       return;
     }
-    const victimHand = victim.inventory.hand[0];
-    const defenderWeapon = victimHand
-      ? getWeaponById(victimHand.id)
+    const defenderWeapon = victim.equippedWeaponId
+      ? getWeaponById(victim.equippedWeaponId)
       : undefined;
     const defenderTier = defenderWeapon?.tier ?? null;
 
@@ -175,7 +177,7 @@ export class AttackCommand implements CommandHandler {
         return;
       }
 
-      const damaged = await this.userService.damageHp(
+      const damaged = await this.combat.damageHp(
         groupSender,
         userSender,
         outcome.counter.counterDamage,
@@ -208,11 +210,7 @@ export class AttackCommand implements CommandHandler {
 
     const damaged =
       outcome.dealtHp && outcome.hitPart
-        ? await this.userService.damageHp(
-            groupSender,
-            targetJid,
-            outcome.hitDamage,
-          )
+        ? await this.combat.damageHp(groupSender, targetJid, outcome.hitDamage)
         : null;
     const knockedOut = Boolean(damaged && damaged.hp <= 0 && victim.hp > 0);
 

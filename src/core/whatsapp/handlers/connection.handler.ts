@@ -4,6 +4,7 @@ import { mkdir } from "fs/promises";
 import path from "path";
 import logger from "../../../shared/utils/logger/logger";
 import QRCode from "qrcode";
+import { pairingState } from "../pairing-state";
 
 const QR_PATH = path.join(process.cwd(), "auth", "qr.png");
 let qrViewerOpened = false;
@@ -25,6 +26,7 @@ export function registerConnectionEvents(
     "connection.update",
     async ({ connection, lastDisconnect, qr }) => {
       if (qr) {
+        pairingState.setQr(qr);
         await writeQrImage(qr);
         logger.info(
           "Escanea el QR (WhatsApp → Dispositivos vinculados). Archivo:",
@@ -51,6 +53,7 @@ export function registerConnectionEvents(
       }
 
       if (connection === "close") {
+        pairingState.setDisconnected();
         const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
         logger.warn("Connection closed", {
           statusCode,
@@ -66,6 +69,7 @@ export function registerConnectionEvents(
           logger.error("Logged out.");
         }
       } else if (connection === "open") {
+        pairingState.setConnected();
         logger.info("✅ WhatsApp connection established!");
       }
     },

@@ -1,7 +1,7 @@
 import type { proto } from "baileys";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
 import { DEFAULT_PLAYER_HP } from "../../database/interfaces/user.interface";
-import { UserService } from "../../database/services/UserService/user.service";
+import { PlayerService } from "../../database/services/PlayerService/player.service";
 import { removeLidSuffix } from "../../shared/utils/jid/jid";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
@@ -34,7 +34,7 @@ export class HpCommand implements CommandHandler {
   command = Commands.HP;
   description = "Show a player's HP";
 
-  constructor(private readonly userService: UserService = new UserService()) {}
+  constructor(private readonly players: PlayerService = new PlayerService()) {}
 
   async execute(
     message: string,
@@ -57,7 +57,7 @@ export class HpCommand implements CommandHandler {
       return;
     }
 
-    const player = await this.userService.findOrCreatePlayer(
+    const player = await this.players.findOrCreatePlayer(
       groupSender,
       targetJid,
     );

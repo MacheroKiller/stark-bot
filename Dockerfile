@@ -22,5 +22,8 @@ COPY . .
 # Install dependencies
 RUN bun install
 
+# Pairing QR page, only served when QR_PAGE_TOKEN is set
+EXPOSE 3000
+
 # Start the application
 CMD ["bun", "src/main.ts"]

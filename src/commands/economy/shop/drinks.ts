@@ -2,20 +2,19 @@ import {
   formatPotionPrice,
   getPotionByIndex,
 } from "../../../core/player/potions.catalog";
-import type { UserService } from "../../../database/services/UserService/user.service";
+import type { ShopServices } from "./shop-services";
 import type { WalletService } from "../../../database/services/WalletService/wallet.service";
 import { buyStack } from "./buy-stack";
 
 export async function handleBuyDrink(
   walletService: WalletService,
-  userService: UserService,
+  { inventory }: Pick<ShopServices, "inventory">,
   groupJid: string,
   userJid: string,
   rawIndex: string | undefined,
 ): Promise<void> {
   await buyStack({
     walletService,
-    userService,
     groupJid,
     userJid,
     rawIndex,
@@ -24,6 +23,6 @@ export async function handleBuyDrink(
     emoji: "🍺",
     formatPrice: formatPotionPrice,
     useHint: (index) => `Usar: \`/drink ${index}\``,
-    addToBag: (group, user, id) => userService.addPotion(group, user, id, 1),
+    addToBag: (group, user, id) => inventory.addPotion(group, user, id, 1),
   });
 }

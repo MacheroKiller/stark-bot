@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import type { UserService } from "../../database/services/UserService/user.service";
+import type { PlayerService } from "../../database/services/PlayerService/player.service";
 
 const sendMessageToGroup = mock();
 const findOrCreatePlayer = mock();
@@ -14,9 +14,7 @@ const GROUP = "123-456@g.us";
 const SENDER = "573001234567@s.whatsapp.net";
 const OTHER = "573009999999@s.whatsapp.net";
 
-const fakeUserService = {
-  findOrCreatePlayer,
-} as unknown as UserService;
+const fakePlayers = { findOrCreatePlayer } as unknown as PlayerService;
 
 function msgWithMention(jid: string) {
   return {
@@ -58,7 +56,7 @@ describe("HpCommand", () => {
   });
 
   test("muestra usage si no hay target válido", async () => {
-    const command = new HpCommand(fakeUserService);
+    const command = new HpCommand(fakePlayers);
     await command.execute("/hp", GROUP, SENDER);
 
     expect(findOrCreatePlayer).not.toHaveBeenCalled();
@@ -73,10 +71,10 @@ describe("HpCommand", () => {
       whatsappId: SENDER,
       groupWhatsappId: GROUP,
       hp: 100,
-      inventory: { hand: [] },
+      equippedWeaponId: null,
     });
 
-    const command = new HpCommand(fakeUserService);
+    const command = new HpCommand(fakePlayers);
     await command.execute("/hp me", GROUP, SENDER);
 
     expect(findOrCreatePlayer).toHaveBeenCalledWith(GROUP, SENDER);
@@ -91,12 +89,10 @@ describe("HpCommand", () => {
       whatsappId: OTHER,
       groupWhatsappId: GROUP,
       hp: 75,
-      inventory: {
-        hand: [{ id: "sword", name: "Espada" }],
-      },
+      equippedWeaponId: "sword",
     });
 
-    const command = new HpCommand(fakeUserService);
+    const command = new HpCommand(fakePlayers);
     await command.execute("/hp @user", GROUP, SENDER, msgWithMention(OTHER));
 
     expect(findOrCreatePlayer).toHaveBeenCalledWith(GROUP, OTHER);
@@ -112,12 +108,12 @@ describe("HpCommand", () => {
       whatsappId: SENDER,
       groupWhatsappId: GROUP,
       hp: 100,
-      inventory: { hand: [] },
+      equippedWeaponId: null,
       totalMessagesSent: 0,
       isAdmin: false,
     });
 
-    const command = new HpCommand(fakeUserService);
+    const command = new HpCommand(fakePlayers);
     await command.execute("/hp me", GROUP, SENDER);
 
     expect(findOrCreatePlayer).toHaveBeenCalledTimes(1);
@@ -125,7 +121,7 @@ describe("HpCommand", () => {
   });
 
   test("rechaza uso fuera de grupo", async () => {
-    const command = new HpCommand(fakeUserService);
+    const command = new HpCommand(fakePlayers);
     await command.execute("/hp me", "573001234567@s.whatsapp.net", SENDER);
 
     expect(findOrCreatePlayer).not.toHaveBeenCalled();

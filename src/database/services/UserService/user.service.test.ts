@@ -62,13 +62,13 @@ describe("UserService.findOrCreateAndIncrement", () => {
           isAdmin: false,
           hp: 100,
           inventory: {
-            hand: [],
             potions: [],
             drugs: [],
             fish: [],
             enchantBooks: [],
             fishingRod: null,
           },
+          equippedWeaponId: null,
           ownedWeaponIds: [],
           ownedLuxuryIds: [],
           hasAnvil: false,
@@ -78,125 +78,6 @@ describe("UserService.findOrCreateAndIncrement", () => {
       }),
       expect.objectContaining({ upsert: true }),
     );
-  });
-});
-
-describe("UserService.findOrCreatePlayer", () => {
-  beforeEach(() => {
-    findOneAndUpdate.mockReset();
-  });
-
-  test("crea el jugador con hp 100 e inventario de mano vacío", async () => {
-    const created = {
-      whatsappId: "123",
-      groupWhatsappId: "456",
-      isAdmin: false,
-      totalMessagesSent: 0,
-      hp: 100,
-      inventory: {
-        hand: [],
-        potions: [],
-        drugs: [],
-        fish: [],
-        enchantBooks: [],
-        fishingRod: null,
-      },
-      ownedWeaponIds: [],
-      ownedLuxuryIds: [],
-      hasAnvil: false,
-      rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-      fishingXp: 0,
-    };
-    findOneAndUpdate.mockResolvedValueOnce(created);
-
-    const service = new UserService();
-    const result = await service.findOrCreatePlayer("456", "123");
-
-    expect(findOneAndUpdate).toHaveBeenCalledWith(
-      { whatsappId: "123", groupWhatsappId: "456" },
-      {
-        $setOnInsert: {
-          whatsappId: "123",
-          groupWhatsappId: "456",
-          isAdmin: false,
-          hp: 100,
-          inventory: {
-            hand: [],
-            potions: [],
-            drugs: [],
-            fish: [],
-            enchantBooks: [],
-            fishingRod: null,
-          },
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hasAnvil: false,
-          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-          fishingXp: 0,
-          totalMessagesSent: 0,
-        },
-      },
-      { upsert: true, returnDocument: "after" },
-    );
-    expect(result).toEqual(created);
-    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
-  });
-
-  test("backfilla hp e inventory en usuarios legacy", async () => {
-    const legacy = {
-      whatsappId: "123",
-      groupWhatsappId: "456",
-      isAdmin: false,
-      totalMessagesSent: 10,
-    };
-    const patched = {
-      ...legacy,
-      hp: 100,
-      inventory: {
-        hand: [],
-        potions: [],
-        drugs: [],
-        fish: [],
-        enchantBooks: [],
-        fishingRod: null,
-      },
-      ownedWeaponIds: [],
-      ownedLuxuryIds: [],
-      hasAnvil: false,
-      rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-      fishingXp: 0,
-    };
-    findOneAndUpdate
-      .mockResolvedValueOnce(legacy)
-      .mockResolvedValueOnce(patched);
-
-    const service = new UserService();
-    const result = await service.findOrCreatePlayer("456", "123");
-
-    expect(findOneAndUpdate).toHaveBeenCalledTimes(2);
-    expect(findOneAndUpdate.mock.calls[1]).toEqual([
-      { whatsappId: "123", groupWhatsappId: "456" },
-      {
-        $set: {
-          hp: 100,
-          inventory: {
-            hand: [],
-            potions: [],
-            drugs: [],
-            fish: [],
-            enchantBooks: [],
-            fishingRod: null,
-          },
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hasAnvil: false,
-          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-          fishingXp: 0,
-        },
-      },
-      { returnDocument: "after" },
-    ]);
-    expect(result).toEqual(patched);
   });
 });
 
@@ -323,46 +204,6 @@ describe("UserService.getTopMessageSenders", () => {
   });
 });
 
-describe("UserService.resetGroupPlayers", () => {
-  beforeEach(() => {
-    updateMany.mockReset();
-  });
-
-  test("reinicia vida, inventario, espadas y lujos del grupo", async () => {
-    updateMany.mockResolvedValue({ modifiedCount: 2 });
-
-    const service = new UserService();
-    await service.resetGroupPlayers("grupo-A");
-
-    expect(updateMany).toHaveBeenCalledWith(
-      { groupWhatsappId: "grupo-A" },
-      {
-        $set: {
-          hp: 100,
-          inventory: {
-            hand: [],
-            potions: [],
-            drugs: [],
-            fish: [],
-            enchantBooks: [],
-            fishingRod: null,
-          },
-          ownedWeaponIds: [],
-          ownedLuxuryIds: [],
-          hasAnvil: false,
-          rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-          fishingXp: 0,
-        },
-        $unset: {
-          hpRegenUntil: "",
-          hpRegenFrom: "",
-          hpRegenStartHp: "",
-        },
-      },
-    );
-  });
-});
-
 describe("UserService.findUser", () => {
   beforeEach(() => {
     findOne.mockReset();
@@ -427,13 +268,13 @@ describe("UserService.setAdminStatus", () => {
               groupWhatsappId: "grupo-A",
               hp: 100,
               inventory: {
-                hand: [],
                 potions: [],
                 drugs: [],
                 fish: [],
                 enchantBooks: [],
                 fishingRod: null,
               },
+              equippedWeaponId: null,
               ownedWeaponIds: [],
               ownedLuxuryIds: [],
               hasAnvil: false,
@@ -455,13 +296,13 @@ describe("UserService.setAdminStatus", () => {
               groupWhatsappId: "grupo-A",
               hp: 100,
               inventory: {
-                hand: [],
                 potions: [],
                 drugs: [],
                 fish: [],
                 enchantBooks: [],
                 fishingRod: null,
               },
+              equippedWeaponId: null,
               ownedWeaponIds: [],
               ownedLuxuryIds: [],
               hasAnvil: false,
@@ -743,13 +584,13 @@ describe("UserService.resetTotalMessagesSent", () => {
             isAdmin: false,
             hp: 100,
             inventory: {
-              hand: [],
               potions: [],
               drugs: [],
               fish: [],
               enchantBooks: [],
               fishingRod: null,
             },
+            equippedWeaponId: null,
             ownedWeaponIds: [],
             ownedLuxuryIds: [],
             hasAnvil: false,
@@ -759,270 +600,6 @@ describe("UserService.resetTotalMessagesSent", () => {
         },
         { upsert: true },
       );
-    });
-  });
-});
-
-const playerFields = {
-  hp: 100,
-  inventory: {
-    hand: [],
-    potions: [],
-    drugs: [],
-    fish: [],
-    enchantBooks: [],
-    fishingRod: null,
-  },
-  ownedWeaponIds: [] as string[],
-  ownedLuxuryIds: [] as string[],
-  hasAnvil: false,
-  rodEnchantments: { luckOfTheSea: 0 as const, lure: 0 as const },
-  fishingXp: 0,
-};
-
-describe("UserService HP regen", () => {
-  beforeEach(() => {
-    findOneAndUpdate.mockReset();
-  });
-
-  test("damageHp al llegar a 0 inicia regeneración hasta el siguiente día", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...playerFields,
-        hp: 1,
-      })
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...playerFields,
-        hp: 0,
-      });
-
-    const service = new UserService();
-    const result = await service.damageHp(
-      "g",
-      "u",
-      1,
-      new Date("2026-12-10T15:00:00-05:00"),
-    );
-
-    expect(result.hp).toBe(0);
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: {
-        hp: 0,
-        hpRegenFrom: new Date("2026-12-10T15:00:00-05:00"),
-        hpRegenUntil: new Date("2026-12-11T00:00:00-05:00"),
-        hpRegenStartHp: 0,
-      },
-    });
-  });
-
-  test("findOrCreatePlayer restaura la vida al pasar el siguiente día", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...playerFields,
-        hp: 20,
-        hpRegenUntil: new Date("2020-01-01T00:00:00-05:00"),
-        hpRegenFrom: new Date("2019-12-31T12:00:00-05:00"),
-        hpRegenStartHp: 0,
-      })
-      .mockResolvedValueOnce({
-        whatsappId: "u",
-        groupWhatsappId: "g",
-        ...playerFields,
-        hp: 100,
-      });
-
-    const service = new UserService();
-    const result = await service.findOrCreatePlayer("g", "u");
-
-    expect(result.hp).toBe(100);
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: { hp: 100 },
-      $unset: { hpRegenUntil: "", hpRegenFrom: "", hpRegenStartHp: "" },
-    });
-  });
-});
-
-describe("UserService luxuries", () => {
-  beforeEach(() => {
-    findOneAndUpdate.mockReset();
-  });
-
-  test("addLuxury no duplica un id", async () => {
-    findOneAndUpdate.mockResolvedValueOnce({
-      ...playerFields,
-      ownedLuxuryIds: ["r1"],
-    });
-
-    const service = new UserService();
-    const result = await service.addLuxury("g", "u", "r1");
-
-    expect(result).toBeNull();
-    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
-  });
-
-  test("addLuxury hace $addToSet si no lo tiene", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce({ ...playerFields })
-      .mockResolvedValueOnce({ ...playerFields, ownedLuxuryIds: ["r1"] });
-
-    const service = new UserService();
-    const result = await service.addLuxury("g", "u", "r1");
-
-    expect(result?.ownedLuxuryIds).toEqual(["r1"]);
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $addToSet: { ownedLuxuryIds: "r1" },
-    });
-  });
-
-  test("removeLuxury hace $pull", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce({ ...playerFields, ownedLuxuryIds: ["r1"] })
-      .mockResolvedValueOnce({ ...playerFields });
-
-    const service = new UserService();
-    await service.removeLuxury("g", "u", "r1");
-
-    expect(findOneAndUpdate.mock.calls[1]![0]).toEqual({
-      whatsappId: "u",
-      groupWhatsappId: "g",
-      ownedLuxuryIds: "r1",
-    });
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $pull: { ownedLuxuryIds: "r1" },
-    });
-  });
-});
-
-describe("UserService enchant books", () => {
-  const books = [{ id: "book-lure-1", qty: 2 }];
-
-  beforeEach(() => {
-    findOneAndUpdate.mockReset();
-    findOneAndUpdate.mockResolvedValueOnce({
-      hp: 100,
-      inventory: {
-        hand: [],
-        potions: [],
-        drugs: [],
-        fish: [],
-        enchantBooks: books,
-        fishingRod: null,
-      },
-      ownedWeaponIds: [],
-      ownedLuxuryIds: [],
-      hasAnvil: true,
-      rodEnchantments: { luckOfTheSea: 0, lure: 0 },
-      fishingXp: 100,
-    });
-  });
-
-  test("aplicar gasta libro y XP y fija el nivel en una sola escritura", async () => {
-    await new UserService().applyEnchantBook("grupo-A", "111", {
-      id: "book-lure-1",
-      kind: "lure",
-      level: 1,
-      xpCost: 20,
-    });
-
-    const [filter, update] = findOneAndUpdate.mock.calls[1]!;
-    expect(filter).toEqual({
-      whatsappId: "111",
-      groupWhatsappId: "grupo-A",
-      fishingXp: { $gte: 20 },
-      "rodEnchantments.lure": { $lt: 1 },
-      "inventory.enchantBooks": books,
-    });
-    expect(update).toEqual({
-      $set: {
-        "inventory.enchantBooks": [{ id: "book-lure-1", qty: 1 }],
-        "rodEnchantments.lure": 1,
-      },
-      $inc: { fishingXp: -20 },
-    });
-  });
-
-  test("combinar cambia dos libros por uno mejor", async () => {
-    await new UserService().combineEnchantBooks("grupo-A", "111", {
-      fromId: "book-lure-1",
-      qty: 2,
-      toId: "book-lure-2",
-      xpCost: 20,
-    });
-
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: { "inventory.enchantBooks": [{ id: "book-lure-2", qty: 1 }] },
-      $inc: { fishingXp: -20 },
-    });
-  });
-
-  test("sin libros suficientes no escribe nada", async () => {
-    const result = await new UserService().combineEnchantBooks(
-      "grupo-A",
-      "111",
-      {
-        fromId: "book-lure-2",
-        qty: 2,
-        toId: "book-lure-3",
-        xpCost: 45,
-      },
-    );
-
-    expect(result).toBeNull();
-    expect(findOneAndUpdate).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("UserService.setFishingRodWithEnchants", () => {
-  beforeEach(() => {
-    findOneAndUpdate.mockReset();
-  });
-
-  test("equipa la caña y guarda luck/lure en la misma escritura", async () => {
-    findOneAndUpdate
-      .mockResolvedValueOnce({
-        hp: 100,
-        inventory: {
-          hand: [],
-          potions: [],
-          drugs: [],
-          fish: [],
-          enchantBooks: [],
-          fishingRod: null,
-        },
-        ownedWeaponIds: [],
-        ownedLuxuryIds: [],
-        hasAnvil: false,
-        rodEnchantments: { luckOfTheSea: 0, lure: 0 },
-        fishingXp: 0,
-      })
-      .mockResolvedValueOnce({
-        inventory: {
-          fishingRod: { id: "rod-netherite", name: "Caña de netherite" },
-        },
-        rodEnchantments: { luckOfTheSea: 3, lure: 2 },
-      });
-
-    await new UserService().setFishingRodWithEnchants(
-      "grupo-A",
-      "111",
-      { id: "rod-netherite", name: "Caña de netherite" },
-      { luckOfTheSea: 3, lure: 2 },
-    );
-
-    expect(findOneAndUpdate.mock.calls[1]![1]).toEqual({
-      $set: {
-        "inventory.fishingRod": {
-          id: "rod-netherite",
-          name: "Caña de netherite",
-        },
-        rodEnchantments: { luckOfTheSea: 3, lure: 2 },
-      },
     });
   });
 });
