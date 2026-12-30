@@ -572,9 +572,8 @@ const SECTIONS: HelpSection[] = [
           },
           {
             source: "/groupconfig",
-            command:
-              "/groupconfig [grupo] /comando enable|disable [admin|public]",
-            description: "configurar un comando del grupo",
+            command: "/groupconfig [grupo]",
+            description: "menú de comandos del grupo (estado y acceso)",
           },
         ],
       },
@@ -583,13 +582,13 @@ const SECTIONS: HelpSection[] = [
         entries: [
           {
             source: "/globaldisable",
-            command: "/globaldisable <command>",
-            description: "desactivar un comando en todos los grupos",
+            command: "/globaldisable [/comando]",
+            description: "apagar en todos los grupos (sin nada: menú)",
           },
           {
             source: "/globalenable",
-            command: "/globalenable <command>",
-            description: "activar un comando en todos los grupos",
+            command: "/globalenable [/comando]",
+            description: "prender en todos los grupos (sin nada: menú)",
           },
           {
             source: "/setsummaryprompt",

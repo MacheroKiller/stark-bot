@@ -399,6 +399,9 @@ export function groupDetailButtons(
         ),
       );
     }
+    buttons.push(
+      commandButton("⚙️ Comandos", `/groupconfig ${group.whatsappId}`),
+    );
   }
 
   buttons.push(commandButton("📋 Lista", groupPageCommand(pageOfGroup(index))));
