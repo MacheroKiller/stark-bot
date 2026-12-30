@@ -5,23 +5,12 @@ import {
   DEFAULT_PLAYER_HP,
   type PlayerProfile,
 } from "../../interfaces/player-profile.interface";
-import type { User } from "../../interfaces/user.interface";
 import { getPlayerProfileCollection } from "../../models/player-profile.model";
-import { getUserCollection } from "../../models/user.model";
 import { insertProfileOnce } from "../profile-insert";
-import {
-  hasLegacyPlayer,
-  isUntouchedProfile,
-  LEGACY_PLAYER_PROJECTION,
-  LEGACY_PLAYER_UNSET,
-  type LegacyPlayerFields,
-  mergePlayerProfiles,
-  newPlayerProfile,
-} from "./player.document";
+import { mergePlayerProfiles, newPlayerProfile } from "./player.document";
 import { CLEAR_HP_REGEN, knockoutUpdate } from "./player.hp";
 
 export type PlayerProfileCollectionProvider = () => Collection<PlayerProfile>;
-export type UserCollectionProvider = () => Collection<User>;
 
 /** Moves a player's profile from one identity to another. */
 export type PlayerRekey = (
@@ -40,27 +29,25 @@ const OPTIONAL_FIELDS = [
 
 /**
  * Owns `player_profiles` (HP, consumables, weapons, luxuries): creating
- * profiles, migrating the ones still stored on the user document and
- * writing to them. Combat and inventory services go through here instead
+ * profiles and writing to them. Combat and inventory services go through here instead
  * of touching the collection themselves.
  */
 @Service()
 export class PlayerService {
   constructor(
     private readonly profiles: PlayerProfileCollectionProvider = getPlayerProfileCollection,
-    private readonly users: UserCollectionProvider = getUserCollection,
   ) {}
 
   /**
-   * Returns the player's profile in a group, creating (or migrating) it
-   * on first use and applying pending HP regeneration.
+   * Returns the player's profile in a group, creating it on first
+   * use and applying pending HP regeneration.
    */
   async findOrCreatePlayer(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<PlayerProfile> {
     const profile =
-      (await this.findOrMigrate(groupWhatsappId, whatsappId)) ??
+      (await this.find(groupWhatsappId, whatsappId)) ??
       (await insertProfileOnce(
         this.profiles(),
         newPlayerProfile(groupWhatsappId, whatsappId),
@@ -71,13 +58,13 @@ export class PlayerService {
 
   /**
    * The stored profile, without creating one; `null` if the player never
-   * played. Migrates legacy data like {@link findOrCreatePlayer}.
+   * played.
    */
   async findPlayer(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<PlayerProfile | null> {
-    return this.findOrMigrate(groupWhatsappId, whatsappId);
+    return this.find(groupWhatsappId, whatsappId);
   }
 
   /** Updates the profile and returns it; throws if it is missing. */
@@ -120,18 +107,17 @@ export class PlayerService {
 
   /**
    * Moves the profile of `from` to `to` (LID → phone JID). If both exist they
-   * are merged into `to`. Runs before the user documents are merged, so
-   * legacy player data on either user document is migrated first.
+   * are merged into `to`.
    */
   async rekeyProfile(
     groupWhatsappId: string,
     from: string,
     to: string,
   ): Promise<void> {
-    const donor = await this.findOrMigrate(groupWhatsappId, from);
+    const donor = await this.find(groupWhatsappId, from);
     if (!donor) return;
 
-    const keep = await this.findOrMigrate(groupWhatsappId, to);
+    const keep = await this.find(groupWhatsappId, to);
     if (!keep) {
       await this.profiles().updateOne(
         { _id: donor._id },
@@ -154,33 +140,11 @@ export class PlayerService {
     await this.profiles().deleteOne({ _id: donor._id });
   }
 
-  /**
-   * The stored profile, or one migrated from the user document's legacy
-   * fields. `null` when there is neither, or when the legacy data was never
-   * played with (it is removed from the user document without a profile).
-   */
-  private async findOrMigrate(
+  private find(
     groupWhatsappId: string,
     whatsappId: string,
   ): Promise<PlayerProfile | null> {
-    const filter = { groupWhatsappId, whatsappId };
-    const existing = await this.profiles().findOne(filter);
-    if (existing) return existing;
-
-    const legacy = (await this.users().findOne(filter, {
-      projection: LEGACY_PLAYER_PROJECTION,
-    })) as LegacyPlayerFields | null;
-    if (!legacy || !hasLegacyPlayer(legacy)) return null;
-
-    const candidate = newPlayerProfile(groupWhatsappId, whatsappId, legacy);
-    const profile = isUntouchedProfile(candidate)
-      ? null
-      : await insertProfileOnce(this.profiles(), candidate, "player profile");
-    await this.users().updateOne(
-      { _id: legacy._id },
-      { $unset: LEGACY_PLAYER_UNSET },
-    );
-    return profile;
+    return this.profiles().findOne({ groupWhatsappId, whatsappId });
   }
 
   /** Brings HP up to date with a knockout regeneration in progress. */

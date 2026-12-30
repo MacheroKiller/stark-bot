@@ -7,20 +7,19 @@ const player = { whatsappId: USER, groupWhatsappId: GROUP, ...playerFields };
 const insertedAs = async (_filter: unknown, update: any) => update.$setOnInsert;
 
 describe("PlayerService.findOrCreatePlayer", () => {
-  test("devuelve el perfil guardado sin mirar el usuario", async () => {
-    const { findOne, findOneAndUpdate, users, players } = fakePlayerStore();
+  test("devuelve el perfil guardado", async () => {
+    const { findOne, findOneAndUpdate, players } = fakePlayerStore();
     findOne.mockResolvedValueOnce({ ...player, hp: 70 });
 
     const result = await players.findOrCreatePlayer(GROUP, USER);
 
     expect(result.hp).toBe(70);
-    expect(users.findOne).not.toHaveBeenCalled();
     expect(findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   test("crea un perfil nuevo con hp 100 y bolsas vacías", async () => {
-    const { findOneAndUpdate, users, players } = fakePlayerStore();
-    users.findOne.mockResolvedValueOnce(null);
+    const { findOne, findOneAndUpdate, players } = fakePlayerStore();
+    findOne.mockResolvedValueOnce(null);
     findOneAndUpdate.mockImplementationOnce(insertedAs);
 
     const result = await players.findOrCreatePlayer(GROUP, USER);
@@ -34,96 +33,6 @@ describe("PlayerService.findOrCreatePlayer", () => {
       upsert: true,
       returnDocument: "after",
     });
-    expect(users.updateOne).not.toHaveBeenCalled();
-  });
-
-  test("migra los campos viejos del usuario y los borra de ahí", async () => {
-    const { findOneAndUpdate, users, players } = fakePlayerStore();
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      hp: 40,
-      inventory: { potions: [{ id: "p1", qty: 2 }], drugs: [] },
-      equippedWeaponId: "w2",
-      ownedWeaponIds: ["w1", "w2"],
-      ownedLuxuryIds: ["r1"],
-    });
-    findOneAndUpdate.mockImplementationOnce(insertedAs);
-
-    const result = await players.findOrCreatePlayer(GROUP, USER);
-
-    expect(result).toEqual({
-      ...player,
-      hp: 40,
-      inventory: { potions: [{ id: "p1", qty: 2 }], drugs: [] },
-      equippedWeaponId: "w2",
-      ownedWeaponIds: ["w1", "w2"],
-      ownedLuxuryIds: ["r1"],
-    });
-    expect(users.updateOne).toHaveBeenCalledWith(
-      { _id: "u1" },
-      {
-        $unset: {
-          hp: "",
-          hpRegenUntil: "",
-          hpRegenFrom: "",
-          hpRegenStartHp: "",
-          inventory: "",
-          equippedWeaponId: "",
-          ownedWeaponIds: "",
-          ownedLuxuryIds: "",
-        },
-      },
-    );
-  });
-
-  test("un arma null del formato viejo no se guarda en el perfil", async () => {
-    const { findOneAndUpdate, users, players } = fakePlayerStore();
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      hp: 100,
-      inventory: { potions: [{ id: "p1", qty: 1 }], drugs: [] },
-      equippedWeaponId: null,
-      ownedWeaponIds: [],
-      ownedLuxuryIds: [],
-    });
-    findOneAndUpdate.mockImplementationOnce(insertedAs);
-
-    const result = await players.findOrCreatePlayer(GROUP, USER);
-
-    expect(result).not.toHaveProperty("equippedWeaponId");
-  });
-
-  test("datos viejos sin jugar solo se borran del usuario", async () => {
-    const { findOneAndUpdate, users, players } = fakePlayerStore();
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      ...playerFields,
-      equippedWeaponId: null,
-    });
-
-    expect(await players.findPlayer(GROUP, USER)).toBeNull();
-    expect(users.updateOne).toHaveBeenCalledTimes(1);
-    expect(findOneAndUpdate).not.toHaveBeenCalled();
-
-    // Playing later creates a fresh profile.
-    users.findOne.mockResolvedValueOnce({ _id: "u1" });
-    findOneAndUpdate.mockImplementationOnce(insertedAs);
-    expect(await players.findOrCreatePlayer(GROUP, USER)).toEqual(player);
-  });
-
-  test("descarta datos viejos inválidos", async () => {
-    const { findOneAndUpdate, users, players } = fakePlayerStore();
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      hp: 250,
-      inventory: { potions: [{ id: "p1", qty: 0 }, { qty: 3 }], drugs: "x" },
-      ownedWeaponIds: ["w1", 7, "w1"],
-    });
-    findOneAndUpdate.mockImplementationOnce(insertedAs);
-
-    const result = await players.findPlayer(GROUP, USER);
-
-    expect(result).toEqual({ ...player, ownedWeaponIds: ["w1"] });
   });
 
   test("restaura la vida al pasar el siguiente día", async () => {
@@ -182,9 +91,8 @@ describe("PlayerService.rekeyProfile", () => {
   const PN = "573000000001@s.whatsapp.net";
 
   test("sin datos bajo el LID no hace nada", async () => {
-    const { findOne, updateOne, users, players } = fakePlayerStore();
+    const { findOne, updateOne, players } = fakePlayerStore();
     findOne.mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce(null);
 
     await players.rekeyProfile(GROUP, LID, PN);
 
@@ -192,11 +100,10 @@ describe("PlayerService.rekeyProfile", () => {
   });
 
   test("si solo existe el LID, lo renombra", async () => {
-    const { findOne, updateOne, users, players } = fakePlayerStore();
+    const { findOne, updateOne, players } = fakePlayerStore();
     findOne
       .mockResolvedValueOnce({ ...player, _id: "lid", whatsappId: LID })
       .mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce(null);
 
     await players.rekeyProfile(GROUP, LID, PN);
 

@@ -110,8 +110,6 @@ async function rekeyLocked(
   walletRekey: WalletRekey,
   profileRekeys: readonly ProfileRekey[],
 ): Promise<void> {
-  // First: they also migrate profile data still kept on either user
-  // document, which the user merge below would otherwise leave behind.
   for (const rekeyProfile of profileRekeys) {
     await rekeyProfile(groupWhatsappId, from, to);
   }

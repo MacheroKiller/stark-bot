@@ -1,7 +1,6 @@
 import { mock } from "bun:test";
 import type { Collection } from "mongodb";
 import type { PlayerProfile } from "../../interfaces/player-profile.interface";
-import type { User } from "../../interfaces/user.interface";
 import { PlayerService } from "./player.service";
 
 /** A complete player profile (without ids) for service tests. */
@@ -16,15 +15,14 @@ export const playerFields = {
 };
 
 /**
- * A PlayerService over in-memory fakes. `findOne` answers profile reads and
- * `findOneAndUpdate` creates and writes; `users` holds legacy user docs.
+ * A PlayerService over an in-memory fake collection. `findOne` answers
+ * reads and `findOneAndUpdate` creates and writes.
  */
 export function fakePlayerStore() {
   const findOne = mock();
   const findOneAndUpdate = mock();
   const updateOne = mock();
   const deleteOne = mock();
-  const users = { findOne: mock(), updateOne: mock() };
   const players = new PlayerService(
     () =>
       ({
@@ -33,7 +31,6 @@ export function fakePlayerStore() {
         updateOne,
         deleteOne,
       }) as unknown as Collection<PlayerProfile>,
-    () => users as unknown as Collection<User>,
   );
-  return { findOne, findOneAndUpdate, updateOne, deleteOne, users, players };
+  return { findOne, findOneAndUpdate, updateOne, deleteOne, players };
 }
