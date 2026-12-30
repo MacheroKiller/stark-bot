@@ -1,18 +1,11 @@
 import { Service } from "../../../framework/container";
-import type {
-  InventoryItem,
-  RodEnchantments,
-  User,
-} from "../../interfaces/user.interface";
+import type { User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import {
-  addToStacks,
-  removeFromStacks,
-} from "../PlayerService/inventory-stacks";
 import { playerInsertDefaults } from "../PlayerService/player.document";
 import { PlayerService } from "../PlayerService/player.service";
-import * as userFishing from "./user.fishing";
-import * as userHp from "./user.hp";
+import { CombatService } from "../CombatService/combat.service";
+import { FishingService } from "../FishingService/fishing.service";
+import { InventoryService } from "../InventoryService/inventory.service";
 
 /**
  * Service responsible for managing users stored in the database.
@@ -24,9 +17,16 @@ import * as userHp from "./user.hp";
  * - Manage administrator status.
  * - Ensure player fields (hp / inventory) exist.
  */
-@Service(PlayerService)
+@Service(PlayerService, CombatService, InventoryService, FishingService)
 export class UserService {
-  constructor(private readonly players: PlayerService = new PlayerService()) {}
+  constructor(
+    private readonly players: PlayerService = new PlayerService(),
+    private readonly combat: CombatService = new CombatService(players),
+    private readonly inventory: InventoryService = new InventoryService(
+      players,
+    ),
+    private readonly fishing: FishingService = new FishingService(players),
+  ) {}
 
   /**
    * Finds a user by WhatsApp and group identifiers.
@@ -338,404 +338,88 @@ export class UserService {
     );
   }
 
-  /**
-   * Replaces the player's hand with a single weapon item
-   * and unlocks it in progressive purchase history.
-   */
-  async setHandWeapon(
-    groupWhatsappId: string,
-    whatsappId: string,
-    item: InventoryItem,
-  ): Promise<User> {
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      {
-        $set: {
-          "inventory.hand": [item],
-        },
-        $addToSet: {
-          ownedWeaponIds: item.id,
-        },
-      },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to setHandWeapon for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
+  // Temporary delegates while callers move to the domain services.
+  setHandWeapon(...args: Parameters<CombatService["setHandWeapon"]>) {
+    return this.combat.setHandWeapon(...args);
   }
 
-  /**
-   * Subtracts HP (1 decimal) and clamps at 0.
-   * Reaching 0 starts regeneration until the next Bogota day.
-   */
-  async damageHp(
-    groupWhatsappId: string,
-    whatsappId: string,
-    amount: number,
-    now: Date = new Date(),
-  ): Promise<User> {
-    return userHp.damageHp(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      amount,
-      now,
-    );
+  damageHp(...args: Parameters<CombatService["damageHp"]>) {
+    return this.combat.damageHp(...args);
   }
 
-  /**
-   * Adds HP (1 decimal) and clamps at max (100).
-   * Full heal ends knockout regeneration.
-   */
-  async healHp(
-    groupWhatsappId: string,
-    whatsappId: string,
-    amount: number,
-    now: Date = new Date(),
-  ): Promise<User> {
-    return userHp.healHp(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      amount,
-      now,
-    );
+  healHp(...args: Parameters<CombatService["healHp"]>) {
+    return this.combat.healHp(...args);
   }
 
-  /** Adds `qty` of a potion id to the player's potion bag. */
-  async addPotion(
-    groupWhatsappId: string,
-    whatsappId: string,
-    potionId: string,
-    qty = 1,
-  ): Promise<User> {
-    if (!Number.isSafeInteger(qty) || qty <= 0) {
-      throw new Error(`Invalid potion qty: ${qty}`);
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const potions = addToStacks(player.inventory.potions ?? [], potionId, qty);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.potions": potions } },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to addPotion for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
+  addPotion(...args: Parameters<InventoryService["addPotion"]>) {
+    return this.inventory.addPotion(...args);
   }
 
-  /**
-   * Consumes 1 potion by id.
-   * @returns Updated user, or `null` if the player does not have it.
-   */
-  async consumePotion(
-    groupWhatsappId: string,
-    whatsappId: string,
-    potionId: string,
-  ): Promise<User | null> {
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const next = removeFromStacks(player.inventory.potions ?? [], potionId, 1);
-    if (!next) return null;
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.potions": next } },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to consumePotion for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
+  consumePotion(...args: Parameters<InventoryService["consumePotion"]>) {
+    return this.inventory.consumePotion(...args);
   }
 
-  /** Adds `qty` of a drug id to the player's drug bag. */
-  async addDrug(
-    groupWhatsappId: string,
-    whatsappId: string,
-    drugId: string,
-    qty = 1,
-  ): Promise<User> {
-    if (!Number.isSafeInteger(qty) || qty <= 0) {
-      throw new Error(`Invalid drug qty: ${qty}`);
-    }
-
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const drugs = addToStacks(player.inventory.drugs ?? [], drugId, qty);
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.drugs": drugs } },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to addDrug for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
+  addDrug(...args: Parameters<InventoryService["addDrug"]>) {
+    return this.inventory.addDrug(...args);
   }
 
-  /**
-   * Consumes 1 drug by id.
-   * @returns Updated user, or `null` if the player does not have it.
-   */
-  async consumeDrug(
-    groupWhatsappId: string,
-    whatsappId: string,
-    drugId: string,
-  ): Promise<User | null> {
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    const next = removeFromStacks(player.inventory.drugs ?? [], drugId, 1);
-    if (!next) return null;
-
-    const user = await getUserCollection().findOneAndUpdate(
-      { whatsappId, groupWhatsappId },
-      { $set: { "inventory.drugs": next } },
-      { returnDocument: "after" },
-    );
-
-    if (!user) {
-      throw new Error(
-        `Failed to consumeDrug for ${whatsappId} in ${groupWhatsappId}`,
-      );
-    }
-
-    return user;
+  consumeDrug(...args: Parameters<InventoryService["consumeDrug"]>) {
+    return this.inventory.consumeDrug(...args);
   }
 
-  /**
-   * Unlocks a luxury id once.
-   * @returns Updated user, or `null` if that id is already owned.
-   */
-  async addLuxury(
-    groupWhatsappId: string,
-    whatsappId: string,
-    luxuryId: string,
-  ): Promise<User | null> {
-    const player = await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-    if ((player.ownedLuxuryIds ?? []).includes(luxuryId)) {
-      return null;
-    }
-
-    return getUserCollection().findOneAndUpdate(
-      {
-        whatsappId,
-        groupWhatsappId,
-        ownedLuxuryIds: { $ne: luxuryId },
-      },
-      { $addToSet: { ownedLuxuryIds: luxuryId } },
-      { returnDocument: "after" },
-    );
+  addLuxury(...args: Parameters<InventoryService["addLuxury"]>) {
+    return this.inventory.addLuxury(...args);
   }
 
-  /**
-   * Removes a luxury id the player owns.
-   * @returns Updated user, or `null` if they do not have it.
-   */
-  async removeLuxury(
-    groupWhatsappId: string,
-    whatsappId: string,
-    luxuryId: string,
-  ): Promise<User | null> {
-    await this.findOrCreatePlayer(groupWhatsappId, whatsappId);
-
-    return getUserCollection().findOneAndUpdate(
-      {
-        whatsappId,
-        groupWhatsappId,
-        ownedLuxuryIds: luxuryId,
-      },
-      { $pull: { ownedLuxuryIds: luxuryId } },
-      { returnDocument: "after" },
-    );
+  removeLuxury(...args: Parameters<InventoryService["removeLuxury"]>) {
+    return this.inventory.removeLuxury(...args);
   }
 
-  /** Equips a fishing rod and clears rod enchantments (new rod = fresh enchants). */
-  async setFishingRod(
-    groupWhatsappId: string,
-    whatsappId: string,
-    item: InventoryItem,
-  ): Promise<User> {
-    return userFishing.setFishingRod(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      item,
-    );
+  setFishingRod(...args: Parameters<FishingService["setFishingRod"]>) {
+    return this.fishing.setFishingRod(...args);
   }
 
-  /** Equips a rod and keeps the given enchantments (used by `/give`). */
-  async setFishingRodWithEnchants(
-    groupWhatsappId: string,
-    whatsappId: string,
-    item: InventoryItem,
-    enchants: RodEnchantments,
-  ): Promise<User> {
-    return userFishing.setFishingRodWithEnchants(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      item,
-      enchants,
-    );
+  setFishingRodWithEnchants(
+    ...args: Parameters<FishingService["setFishingRodWithEnchants"]>
+  ) {
+    return this.fishing.setFishingRodWithEnchants(...args);
   }
 
-  /** Marks the fishing anvil as owned (once). */
-  async setHasAnvil(
-    groupWhatsappId: string,
-    whatsappId: string,
-  ): Promise<User> {
-    return userFishing.setHasAnvil(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-    );
+  setHasAnvil(...args: Parameters<FishingService["setHasAnvil"]>) {
+    return this.fishing.setHasAnvil(...args);
   }
 
-  /**
-   * Consumes a book and its XP and sets that rod enchant to the book's level.
-   * @returns Updated user, or `null` if nothing was applied (nothing spent).
-   */
-  async applyEnchantBook(
-    groupWhatsappId: string,
-    whatsappId: string,
-    book: Parameters<typeof userFishing.applyEnchantBook>[3],
-  ): Promise<User | null> {
-    return userFishing.applyEnchantBook(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      book,
-    );
+  applyEnchantBook(...args: Parameters<FishingService["applyEnchantBook"]>) {
+    return this.fishing.applyEnchantBook(...args);
   }
 
-  /**
-   * Turns several copies of a book into one better book, paying XP.
-   * @returns Updated user, or `null` if nothing was combined (nothing spent).
-   */
-  async combineEnchantBooks(
-    groupWhatsappId: string,
-    whatsappId: string,
-    recipe: Parameters<typeof userFishing.combineEnchantBooks>[3],
-  ): Promise<User | null> {
-    return userFishing.combineEnchantBooks(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      recipe,
-    );
+  combineEnchantBooks(
+    ...args: Parameters<FishingService["combineEnchantBooks"]>
+  ) {
+    return this.fishing.combineEnchantBooks(...args);
   }
 
-  async addFishLoot(
-    groupWhatsappId: string,
-    whatsappId: string,
-    lootId: string,
-    qty = 1,
-  ): Promise<User> {
-    return userFishing.addFishLoot(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      lootId,
-      qty,
-    );
+  addFishLoot(...args: Parameters<FishingService["addFishLoot"]>) {
+    return this.fishing.addFishLoot(...args);
   }
 
-  async addEnchantBook(
-    groupWhatsappId: string,
-    whatsappId: string,
-    bookId: string,
-    qty = 1,
-  ): Promise<User> {
-    return userFishing.addEnchantBook(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      bookId,
-      qty,
-    );
+  addEnchantBook(...args: Parameters<FishingService["addEnchantBook"]>) {
+    return this.fishing.addEnchantBook(...args);
   }
 
-  /**
-   * Removes one enchant book stack unit.
-   * @returns Updated user, or `null` if the player does not have the book.
-   */
-  async removeEnchantBook(
-    groupWhatsappId: string,
-    whatsappId: string,
-    bookId: string,
-    qty = 1,
-  ): Promise<User | null> {
-    return userFishing.removeEnchantBook(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      bookId,
-      qty,
-    );
+  removeEnchantBook(...args: Parameters<FishingService["removeEnchantBook"]>) {
+    return this.fishing.removeEnchantBook(...args);
   }
 
-  /**
-   * Removes up to `qty` of a loot stack.
-   * @returns Updated user, or `null` if not enough qty.
-   */
-  async removeFishLoot(
-    groupWhatsappId: string,
-    whatsappId: string,
-    lootId: string,
-    qty = 1,
-  ): Promise<User | null> {
-    return userFishing.removeFishLoot(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      lootId,
-      qty,
-    );
+  removeFishLoot(...args: Parameters<FishingService["removeFishLoot"]>) {
+    return this.fishing.removeFishLoot(...args);
   }
 
-  /** Adds fishing XP and returns the updated total. */
-  async addFishingXp(
-    groupWhatsappId: string,
-    whatsappId: string,
-    amount: number,
-  ): Promise<{ gained: number; total: number; user: User }> {
-    return userFishing.addFishingXp(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-      amount,
-    );
+  addFishingXp(...args: Parameters<FishingService["addFishingXp"]>) {
+    return this.fishing.addFishingXp(...args);
   }
 
-  async clearFishLoot(
-    groupWhatsappId: string,
-    whatsappId: string,
-  ): Promise<{ removed: { id: string; qty: number }[]; user: User }> {
-    return userFishing.clearFishLoot(
-      (group, user) => this.findOrCreatePlayer(group, user),
-      groupWhatsappId,
-      whatsappId,
-    );
+  clearFishLoot(...args: Parameters<FishingService["clearFishLoot"]>) {
+    return this.fishing.clearFishLoot(...args);
   }
 }
