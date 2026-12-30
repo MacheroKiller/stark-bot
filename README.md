@@ -6,7 +6,7 @@ A lightweight WhatsApp bot built with [Baileys](https://github.com/WhiskeySocket
 
 ## Features
 
-- **WhatsApp connectivity** via Baileys, with automatic reconnection handling and QR-code pairing on first login.
+- **WhatsApp connectivity** via Baileys, with automatic reconnection handling and QR-code pairing on first login, also from an optional password-protected web page (`/qr`).
 - **Persistent storage** in MongoDB: groups are registered on join, and messages sent per user/group are tracked.
 - **Group allowlist**: new groups start `pending` and stay inert until an OWNER approves or rejects them via DM — no group runs commands or gets counted until it's explicitly allowed in.
 - **Owner role**: a fixed list of WhatsApp numbers (set via env, never in the database) that can approve/reject groups, and manage command access globally — the highest privilege level is never database-configurable, so it can't be granted by a bug or unauthorized DB access.
@@ -343,6 +343,13 @@ AI_BASE_URL=                  # only for openai-compatible (Groq, OpenRouter, Ol
 WEEKLY_SUMMARY_ENABLED=true   # false = scheduler off
 ```
 
+Optional, to scan the pairing QR from a browser (see [Pairing from a browser](#pairing-from-a-browser)):
+
+```env
+QR_PAGE_TOKEN=                # long random secret; empty = page off, no port opened
+PORT=3000                     # Railway sets it for you
+```
+
 Legacy `GEMINI_API_KEY` / `GEMINI_MODEL` still work. Test a summary without WhatsApp (dry run, saved to Mongo, nothing sent): `bun run src/scripts/run-weekly-summary.ts [groupJid]`.
 
 ## Running the bot
@@ -368,6 +375,16 @@ This builds and starts the bot container (MongoDB is not included: point `DB_URI
 ```bash
 docker compose logs -f
 ```
+
+### Pairing from a browser
+
+With `QR_PAGE_TOKEN` set, the bot serves the current QR at `GET /qr`, so you can link it from a browser instead of opening `auth/qr.png` or reading the logs:
+
+1. Set `QR_PAGE_TOKEN` to a long random value (e.g. `openssl rand -hex 32`).
+2. Open `http://localhost:3000/qr` (on Railway, the service's public domain + `/qr`). The browser asks for a username and password: any username, and the token as the password.
+3. Scan it from WhatsApp (**Linked Devices → Link a Device**). The page reloads every 5 s with the newest QR and shows ✅ once the bot is linked.
+
+The QR is rendered on the server (no third-party QR service) and only kept in memory. Treat the token like a password: whoever scans the QR links the bot to *their* WhatsApp account. `GET /health` is public and answers `ok`. With Docker Compose, publish the port (`ports: ["3000:3000"]`) to reach it from the host.
 
 ## Code quality and tests
 
