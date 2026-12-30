@@ -11,7 +11,7 @@ import {
   menuTitle,
 } from "../menus/menu-format";
 
-export function buildPlayerHelp(): string {
+export function buildPlayerHelp(casinoEnabled: boolean): string {
   return joinMenu([
     menuTitle("Jugador"),
     [
@@ -27,11 +27,16 @@ export function buildPlayerHelp(): string {
     [
       menuHeading("Bolsa"),
       menuCommand("/drink <1-5>", "beber un licor"),
-      menuCommand("/drug <1-4>", "usar una droga"),
+      ...(casinoEnabled ? [menuCommand("/drug <1-4>", "usar una droga")] : []),
     ],
     [
       menuHeading("Tienda"),
-      menuCommand("/shop", "bebidas, drogas, espadas y lujos"),
+      menuCommand(
+        "/shop",
+        casinoEnabled
+          ? "bebidas, drogas, espadas y lujos"
+          : "bebidas, espadas y lujos",
+      ),
     ],
     menuFooter("Más ayuda: `/help player`", "Volver: `/help`"),
   ]);

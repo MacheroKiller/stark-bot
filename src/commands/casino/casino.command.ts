@@ -2,6 +2,7 @@ import type { proto } from "baileys";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 import { buildCasinoGamesMenu } from "../../core/casino/casino.menu";
 import { RaceService } from "../../core/casino/race/race.service";
+import { drugBuffs } from "../../core/player/drug-buffs";
 import {
   TEXT_SENDER,
   type TextSender,
@@ -146,6 +147,7 @@ export class CasinoCommand extends BaseCommand {
     }
 
     await this.groupService.setCasinoEnabled(groupJid, false);
+    drugBuffs.clearGroup(groupJid);
     const [{ sicBoMachine }, { rouletteMachine }, { blackjackMachine }] =
       await Promise.all([
         import("../../core/casino/sic-bo"),

@@ -1,6 +1,7 @@
 import type { proto } from "baileys";
 import { buildPlayerHelp } from "../../core/player/player.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import { GroupService } from "../../database/services/GroupService/group.service";
 import { Commands } from "../commands.enum";
 import type { CommandHandler } from "../command.interface";
 import { requireGroup } from "../shared/require-group";
@@ -20,7 +21,13 @@ const USAGE = [
 export class PlayerCommand implements CommandHandler {
   command = Commands.PLAYER;
   description = "Menú de jugador: /player help";
-  requiresCasino = true;
+
+  constructor(
+    private readonly groupService: Pick<
+      GroupService,
+      "findByWhatsappId" | "isCasinoEnabled"
+    > = new GroupService(),
+  ) {}
 
   async execute(
     message: string,
@@ -37,7 +44,11 @@ export class PlayerCommand implements CommandHandler {
       .map((p) => p.toLowerCase());
 
     if (parts.length === 1 && parts[0] === "help") {
-      await sendMessageToGroup(groupSender, buildPlayerHelp());
+      const group = await this.groupService.findByWhatsappId(groupSender);
+      await sendMessageToGroup(
+        groupSender,
+        buildPlayerHelp(this.groupService.isCasinoEnabled(group)),
+      );
       return;
     }
 

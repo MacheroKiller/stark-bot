@@ -8,6 +8,7 @@ import {
   buildShopSwordTiersMenu,
 } from "../../core/player/shop.menu";
 import { sendMessageToGroup } from "../../core/whatsapp/send-message";
+import { GroupService } from "../../database/services/GroupService/group.service";
 import { UserService } from "../../database/services/UserService/user.service";
 import { WalletService } from "../../database/services/WalletService/wallet.service";
 import { Commands } from "../commands.enum";
@@ -42,12 +43,15 @@ const USAGE = [
 export class ShopCommand implements CommandHandler {
   command = Commands.SHOP;
   description = "Tienda: /shop · bebidas, drogas, espadas, lujos y pesca";
-  requiresCasino = true;
 
   constructor(
     private readonly walletService: WalletService = new WalletService(),
     private readonly userService: UserService = new UserService(),
     private readonly luxuries: readonly Luxury[] = LUXURIES,
+    private readonly groupService: Pick<
+      GroupService,
+      "findByWhatsappId" | "isCasinoEnabled"
+    > = new GroupService(),
   ) {}
 
   async execute(
@@ -65,7 +69,11 @@ export class ShopCommand implements CommandHandler {
       .map((p) => p.toLowerCase());
 
     if (parts.length === 0) {
-      await sendMessageToGroup(groupSender, buildShopMenu());
+      const group = await this.groupService.findByWhatsappId(groupSender);
+      await sendMessageToGroup(
+        groupSender,
+        buildShopMenu(this.groupService.isCasinoEnabled(group)),
+      );
       return;
     }
 

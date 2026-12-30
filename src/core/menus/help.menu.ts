@@ -138,7 +138,6 @@ const SECTIONS: HelpSection[] = [
     title: "Jugador",
     summary: "vida, ataque y dinero",
     openCommand: "/help player",
-    requiresCasino: true,
     blocks: [
       {
         heading: "Estado",
@@ -278,9 +277,8 @@ const SECTIONS: HelpSection[] = [
   {
     id: "shop",
     title: "Tienda",
-    summary: "bebidas, drogas, espadas y lujos",
+    summary: "bebidas, espadas y lujos",
     openCommand: "/help shop",
-    requiresCasino: true,
     blocks: [
       {
         heading: "Categorías",
@@ -296,7 +294,7 @@ const SECTIONS: HelpSection[] = [
             description: "licores curativos",
           },
           {
-            source: "/shop",
+            source: "/drug",
             command: "/shop drug",
             description: "drogas y efectos",
           },

@@ -35,13 +35,13 @@ import {
   menuTitle,
 } from "../menus/menu-format";
 
-export function buildShopMenu(): string {
+export function buildShopMenu(casinoEnabled: boolean): string {
   return joinMenu([
     menuTitle("Tienda"),
     [
       menuHeading("Categorías"),
       menuCommand("/shop drink", "licores curativos"),
-      menuCommand("/shop drug", "drogas y efectos"),
+      ...(casinoEnabled ? [menuCommand("/shop drug", "drogas y efectos")] : []),
       menuCommand("/shop sword", "niveles de espadas"),
       menuCommand("/shop luxury", "lujos que no se roban"),
       menuCommand("/shop fish", "pesca: cañas, yunque y venta"),
