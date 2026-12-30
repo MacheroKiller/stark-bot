@@ -413,6 +413,17 @@ The raw Baileys event listeners are left untested — they're thin orchestration
 
 CI on GitHub Actions checks ESLint, Prettier formatting, TypeScript and the Bun test suite on pushes and pull requests to `main`.
 
+## Data migrations
+
+The bot moves old data to its new shape when it reads a player, so deploys need no manual step. One-off scripts can migrate everyone at once; they are idempotent and use the same `DB_URI` / `DB_NAME` as the bot:
+
+```bash
+bun run migrate:fishing-profiles --dry-run  # count users that still keep fishing data on their own document
+bun run migrate:fishing-profiles            # move it to fishing_profiles
+```
+
+Run them after deploying the code that introduces them, and take a backup of the affected collections first.
+
 ## Roadmap
 
 - [x] **Dockerfile** for containerized deployment
