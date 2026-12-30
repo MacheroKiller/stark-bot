@@ -384,7 +384,7 @@ ESLint enforces TypeScript correctness rules and type-only imports. Prettier han
 
 Tests are colocated with the code they cover (e.g. `user.service.ts` next to `user.service.test.ts`). Current coverage:
 
-- Database services (`UserService`, `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
+- Database services (`UserService` for membership and ranking; `PlayerService`, `CombatService`, `InventoryService` and `FishingService` for player state; `GroupService`, `GlobalCommandConfigService`, `WalletService`, `CasinoBankService`)
 - Command dispatch (`handle-command.test.ts`), including global config, per-group overrides, and owner/admin resolution
 - Shared utilities (`jid.test.ts`, `owner.test.ts`, `env.test.ts`, `pendingConfirmationStore.test.ts`, retry, currency, text, cache, semaphore)
 - Horse races (simulation, probability calibration, rendering snapshots, atomic effects, concurrent players/groups and interrupted-write recovery)

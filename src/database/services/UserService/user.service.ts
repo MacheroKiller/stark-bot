@@ -2,10 +2,6 @@ import { Service } from "../../../framework/container";
 import type { User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
 import { playerInsertDefaults } from "../PlayerService/player.document";
-import { PlayerService } from "../PlayerService/player.service";
-import { CombatService } from "../CombatService/combat.service";
-import { FishingService } from "../FishingService/fishing.service";
-import { InventoryService } from "../InventoryService/inventory.service";
 
 /**
  * Service responsible for managing users stored in the database.
@@ -15,19 +11,13 @@ import { InventoryService } from "../InventoryService/inventory.service";
  * - Track the total number of messages sent.
  * - Retrieve user rankings.
  * - Manage administrator status.
- * - Ensure player fields (hp / inventory) exist.
+ * - Track who left or came back to the group.
+ *
+ * Player state (HP, inventory, fishing) lives in PlayerService and the
+ * Combat / Inventory / Fishing services.
  */
-@Service(PlayerService, CombatService, InventoryService, FishingService)
+@Service()
 export class UserService {
-  constructor(
-    private readonly players: PlayerService = new PlayerService(),
-    private readonly combat: CombatService = new CombatService(players),
-    private readonly inventory: InventoryService = new InventoryService(
-      players,
-    ),
-    private readonly fishing: FishingService = new FishingService(players),
-  ) {}
-
   /**
    * Finds a user by WhatsApp and group identifiers.
    *
@@ -53,19 +43,6 @@ export class UserService {
         returnDocument: "after",
       },
     );
-  }
-
-  /**
-   * Returns the player document for a user in a group.
-   *
-   * - Creates the user with default HP / empty hand if missing.
-   * - Backfills `hp` and `inventory` for legacy users that lack them.
-   */
-  async findOrCreatePlayer(
-    groupWhatsappId: string,
-    whatsappId: string,
-  ): Promise<User> {
-    return this.players.findOrCreatePlayer(groupWhatsappId, whatsappId);
   }
 
   /**
@@ -336,90 +313,5 @@ export class UserService {
       },
       { upsert: true },
     );
-  }
-
-  // Temporary delegates while callers move to the domain services.
-  setHandWeapon(...args: Parameters<CombatService["setHandWeapon"]>) {
-    return this.combat.setHandWeapon(...args);
-  }
-
-  damageHp(...args: Parameters<CombatService["damageHp"]>) {
-    return this.combat.damageHp(...args);
-  }
-
-  healHp(...args: Parameters<CombatService["healHp"]>) {
-    return this.combat.healHp(...args);
-  }
-
-  addPotion(...args: Parameters<InventoryService["addPotion"]>) {
-    return this.inventory.addPotion(...args);
-  }
-
-  consumePotion(...args: Parameters<InventoryService["consumePotion"]>) {
-    return this.inventory.consumePotion(...args);
-  }
-
-  addDrug(...args: Parameters<InventoryService["addDrug"]>) {
-    return this.inventory.addDrug(...args);
-  }
-
-  consumeDrug(...args: Parameters<InventoryService["consumeDrug"]>) {
-    return this.inventory.consumeDrug(...args);
-  }
-
-  addLuxury(...args: Parameters<InventoryService["addLuxury"]>) {
-    return this.inventory.addLuxury(...args);
-  }
-
-  removeLuxury(...args: Parameters<InventoryService["removeLuxury"]>) {
-    return this.inventory.removeLuxury(...args);
-  }
-
-  setFishingRod(...args: Parameters<FishingService["setFishingRod"]>) {
-    return this.fishing.setFishingRod(...args);
-  }
-
-  setFishingRodWithEnchants(
-    ...args: Parameters<FishingService["setFishingRodWithEnchants"]>
-  ) {
-    return this.fishing.setFishingRodWithEnchants(...args);
-  }
-
-  setHasAnvil(...args: Parameters<FishingService["setHasAnvil"]>) {
-    return this.fishing.setHasAnvil(...args);
-  }
-
-  applyEnchantBook(...args: Parameters<FishingService["applyEnchantBook"]>) {
-    return this.fishing.applyEnchantBook(...args);
-  }
-
-  combineEnchantBooks(
-    ...args: Parameters<FishingService["combineEnchantBooks"]>
-  ) {
-    return this.fishing.combineEnchantBooks(...args);
-  }
-
-  addFishLoot(...args: Parameters<FishingService["addFishLoot"]>) {
-    return this.fishing.addFishLoot(...args);
-  }
-
-  addEnchantBook(...args: Parameters<FishingService["addEnchantBook"]>) {
-    return this.fishing.addEnchantBook(...args);
-  }
-
-  removeEnchantBook(...args: Parameters<FishingService["removeEnchantBook"]>) {
-    return this.fishing.removeEnchantBook(...args);
-  }
-
-  removeFishLoot(...args: Parameters<FishingService["removeFishLoot"]>) {
-    return this.fishing.removeFishLoot(...args);
-  }
-
-  addFishingXp(...args: Parameters<FishingService["addFishingXp"]>) {
-    return this.fishing.addFishingXp(...args);
-  }
-
-  clearFishLoot(...args: Parameters<FishingService["clearFishLoot"]>) {
-    return this.fishing.clearFishLoot(...args);
   }
 }
