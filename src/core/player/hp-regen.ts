@@ -1,4 +1,4 @@
-import { DEFAULT_PLAYER_HP } from "../../database/interfaces/user.interface";
+import { DEFAULT_PLAYER_HP } from "../../database/interfaces/player-profile.interface";
 import { startOfDayInBogota } from "../../database/services/WalletService/wallet.service";
 import { clampHp } from "./body-parts";
 

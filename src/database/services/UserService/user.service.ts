@@ -1,7 +1,6 @@
 import { Service } from "../../../framework/container";
 import type { User } from "../../interfaces/user.interface";
 import { getUserCollection } from "../../models/user.model";
-import { playerInsertDefaults } from "../PlayerService/player.document";
 
 /**
  * Service responsible for managing users stored in the database.
@@ -13,8 +12,9 @@ import { playerInsertDefaults } from "../PlayerService/player.document";
  * - Manage administrator status.
  * - Track who left or came back to the group.
  *
- * Player state (HP, inventory, fishing) lives in PlayerService and the
- * Combat / Inventory / Fishing services.
+ * Player state lives in other collections: `player_profiles`
+ * (PlayerService, Combat / Inventory services) and `fishing_profiles`
+ * (FishingService).
  */
 @Service()
 export class UserService {
@@ -33,7 +33,7 @@ export class UserService {
     return getUserCollection().findOneAndUpdate(
       { whatsappId, groupWhatsappId },
       {
-        $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
+        $setOnInsert: userInsertDefaults(whatsappId, groupWhatsappId),
         $inc: {
           totalMessagesSent: 1,
         },
@@ -188,7 +188,7 @@ export class UserService {
     const ops = updates.map(({ whatsappId, isAdmin }) => {
       // `isAdmin` must not appear in both $setOnInsert and $set: MongoDB
       // rejects the whole update with a path conflict (code 40).
-      const { isAdmin: _ignored, ...insertDefaults } = playerInsertDefaults(
+      const { isAdmin: _ignored, ...insertDefaults } = userInsertDefaults(
         whatsappId,
         groupWhatsappId,
       );
@@ -309,9 +309,14 @@ export class UserService {
       { whatsappId, groupWhatsappId },
       {
         $set: { totalMessagesSent: value },
-        $setOnInsert: playerInsertDefaults(whatsappId, groupWhatsappId),
+        $setOnInsert: userInsertDefaults(whatsappId, groupWhatsappId),
       },
       { upsert: true },
     );
   }
+}
+
+/** Fields every new user document starts with (`$setOnInsert`). */
+function userInsertDefaults(whatsappId: string, groupWhatsappId: string) {
+  return { whatsappId, groupWhatsappId, isAdmin: false };
 }

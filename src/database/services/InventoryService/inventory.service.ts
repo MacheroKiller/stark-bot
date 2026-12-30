@@ -1,5 +1,8 @@
 import { Service } from "../../../framework/container";
-import type { PotionStack, User } from "../../interfaces/user.interface";
+import type {
+  PlayerProfile,
+  PotionStack,
+} from "../../interfaces/player-profile.interface";
 import {
   addToStacks,
   removeFromStacks,
@@ -19,7 +22,7 @@ export class InventoryService {
     whatsappId: string,
     potionId: string,
     qty = 1,
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     return this.addConsumable(
       "potions",
       groupWhatsappId,
@@ -31,13 +34,13 @@ export class InventoryService {
 
   /**
    * Consumes 1 potion by id.
-   * @returns Updated user, or `null` if the player does not have it.
+   * @returns Updated profile, or `null` if the player does not have it.
    */
   async consumePotion(
     groupWhatsappId: string,
     whatsappId: string,
     potionId: string,
-  ): Promise<User | null> {
+  ): Promise<PlayerProfile | null> {
     return this.consume("potions", groupWhatsappId, whatsappId, potionId);
   }
 
@@ -47,7 +50,7 @@ export class InventoryService {
     whatsappId: string,
     drugId: string,
     qty = 1,
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     return this.addConsumable(
       "drugs",
       groupWhatsappId,
@@ -59,25 +62,25 @@ export class InventoryService {
 
   /**
    * Consumes 1 drug by id.
-   * @returns Updated user, or `null` if the player does not have it.
+   * @returns Updated profile, or `null` if the player does not have it.
    */
   async consumeDrug(
     groupWhatsappId: string,
     whatsappId: string,
     drugId: string,
-  ): Promise<User | null> {
+  ): Promise<PlayerProfile | null> {
     return this.consume("drugs", groupWhatsappId, whatsappId, drugId);
   }
 
   /**
    * Unlocks a luxury id once.
-   * @returns Updated user, or `null` if that id is already owned.
+   * @returns Updated profile, or `null` if that id is already owned.
    */
   async addLuxury(
     groupWhatsappId: string,
     whatsappId: string,
     luxuryId: string,
-  ): Promise<User | null> {
+  ): Promise<PlayerProfile | null> {
     const player = await this.players.findOrCreatePlayer(
       groupWhatsappId,
       whatsappId,
@@ -94,13 +97,13 @@ export class InventoryService {
 
   /**
    * Removes a luxury id the player owns.
-   * @returns Updated user, or `null` if they do not have it.
+   * @returns Updated profile, or `null` if they do not have it.
    */
   async removeLuxury(
     groupWhatsappId: string,
     whatsappId: string,
     luxuryId: string,
-  ): Promise<User | null> {
+  ): Promise<PlayerProfile | null> {
     await this.players.findOrCreatePlayer(groupWhatsappId, whatsappId);
 
     return this.players.updateIf(
@@ -117,7 +120,7 @@ export class InventoryService {
     whatsappId: string,
     itemId: string,
     qty: number,
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     if (!Number.isSafeInteger(qty) || qty <= 0) {
       throw new Error(`Invalid ${bag} qty: ${qty}`);
     }
@@ -141,7 +144,7 @@ export class InventoryService {
     groupWhatsappId: string,
     whatsappId: string,
     itemId: string,
-  ): Promise<User | null> {
+  ): Promise<PlayerProfile | null> {
     const player = await this.players.findOrCreatePlayer(
       groupWhatsappId,
       whatsappId,
@@ -158,6 +161,6 @@ export class InventoryService {
   }
 }
 
-function bagOf(player: User, bag: ConsumableBag): PotionStack[] {
+function bagOf(player: PlayerProfile, bag: ConsumableBag): PotionStack[] {
   return player.inventory[bag] ?? [];
 }

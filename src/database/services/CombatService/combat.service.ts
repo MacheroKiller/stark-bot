@@ -4,7 +4,10 @@ import {
   isHpRegenerating,
   nextDayStartInBogota,
 } from "../../../core/player/hp-regen";
-import { DEFAULT_PLAYER_HP, type User } from "../../interfaces/user.interface";
+import {
+  DEFAULT_PLAYER_HP,
+  type PlayerProfile,
+} from "../../interfaces/player-profile.interface";
 import { CLEAR_HP_REGEN, knockoutUpdate } from "../PlayerService/player.hp";
 import { PlayerService } from "../PlayerService/player.service";
 
@@ -21,7 +24,7 @@ export class CombatService {
     groupWhatsappId: string,
     whatsappId: string,
     weaponId: string,
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     await this.players.findOrCreatePlayer(groupWhatsappId, whatsappId);
 
     return this.players.update(
@@ -44,7 +47,7 @@ export class CombatService {
     whatsappId: string,
     amount: number,
     now: Date = new Date(),
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error(`Invalid damage amount: ${amount}`);
     }
@@ -84,7 +87,7 @@ export class CombatService {
     whatsappId: string,
     amount: number,
     now: Date = new Date(),
-  ): Promise<User> {
+  ): Promise<PlayerProfile> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error(`Invalid heal amount: ${amount}`);
     }

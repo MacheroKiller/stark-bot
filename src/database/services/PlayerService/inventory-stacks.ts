@@ -37,3 +37,24 @@ export function removeFromStacks(
     i === idx ? { ...stack, qty: nextQty } : { ...stack },
   );
 }
+
+/** Joins two bags; quantities of the same id add up. */
+export function mergeStacks(
+  a: readonly StackItem[] | undefined,
+  b: readonly StackItem[] | undefined,
+): StackItem[] {
+  let out = [...(a ?? [])].map((stack) => ({ ...stack }));
+  for (const stack of b ?? []) out = addToStacks(out, stack.id, stack.qty);
+  return out;
+}
+
+/** Keeps only well-formed stacks (string id, positive integer qty). */
+export function validStacks(value: unknown): StackItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (stack): stack is StackItem =>
+      typeof stack?.id === "string" &&
+      Number.isInteger(stack?.qty) &&
+      stack.qty > 0,
+  );
+}

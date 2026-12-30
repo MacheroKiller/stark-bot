@@ -1,4 +1,5 @@
 import type { proto } from "baileys";
+import { DEFAULT_PLAYER_HP } from "../../database/interfaces/player-profile.interface";
 import type { User } from "../../database/interfaces/user.interface";
 import { formatCopCurrency } from "../../shared/utils/currency/format-cop";
 
@@ -25,6 +26,8 @@ export interface UserInfo {
   /** 1-based message ranking position, when the user has a record. */
   position?: number;
   balance?: number;
+  /** Current HP; players who never played are at full HP. */
+  hp?: number;
   muted: boolean;
   mimicked: boolean;
 }
@@ -55,7 +58,7 @@ export function formatUserInfo(info: UserInfo): string {
     lines.push(
       `Mensajes: ${info.user.totalMessagesSent ?? 0}` +
         (info.position ? ` (puesto #${info.position})` : ""),
-      `HP: ${info.user.hp ?? "—"}`,
+      `HP: ${info.hp ?? DEFAULT_PLAYER_HP}`,
     );
   }
   if (info.balance !== undefined) {

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Collection } from "mongodb";
 import type { FishingProfile } from "../../interfaces/fishing-profile.interface";
-import type { User } from "../../interfaces/user.interface";
 import { FishingService } from "./fishing.service";
 
 const GROUP = "grupo-A";
@@ -29,39 +28,26 @@ function setup() {
     updateOne: mock(),
     deleteOne: mock(),
   };
-  const users = { findOne: mock(), updateOne: mock() };
   const fishing = new FishingService(
     () => profiles as unknown as Collection<FishingProfile>,
-    () => users as unknown as Collection<User>,
   );
-  return { profiles, users, fishing };
+  return { profiles, fishing };
 }
 
 describe("FishingService.getProfile", () => {
-  test("devuelve el perfil guardado sin tocar el usuario", async () => {
-    const { profiles, users, fishing } = setup();
+  test("devuelve el perfil guardado", async () => {
+    const { profiles, fishing } = setup();
     profiles.findOne.mockResolvedValueOnce(profile({ xp: 7 }));
 
     const result = await fishing.getProfile(GROUP, USER);
 
     expect(result.xp).toBe(7);
-    expect(users.findOne).not.toHaveBeenCalled();
+    expect(profiles.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
-  test("migra los campos viejos del usuario y los borra de ahí", async () => {
-    const { profiles, users, fishing } = setup();
+  test("crea un perfil vacío la primera vez", async () => {
+    const { profiles, fishing } = setup();
     profiles.findOne.mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      inventory: {
-        fish: [{ id: "cod", qty: 3 }],
-        enchantBooks: [{ id: "book-lure-1", qty: 1 }],
-        fishingRod: { id: "rod-gold", name: "Nombre viejo" },
-      },
-      rodEnchantments: { luckOfTheSea: 2, lure: 1 },
-      hasAnvil: true,
-      fishingXp: 40,
-    });
     profiles.findOneAndUpdate.mockImplementationOnce(
       async (_filter, update) => update.$setOnInsert,
     );
@@ -71,66 +57,16 @@ describe("FishingService.getProfile", () => {
     expect(result).toEqual({
       groupWhatsappId: GROUP,
       whatsappId: USER,
-      rodId: "rod-gold",
-      rodEnchantments: { luckOfTheSea: 2, lure: 1 },
-      hasAnvil: true,
-      xp: 40,
-      fish: [{ id: "cod", qty: 3 }],
-      enchantBooks: [{ id: "book-lure-1", qty: 1 }],
+      rodId: null,
+      rodEnchantments: { luckOfTheSea: 0, lure: 0 },
+      hasAnvil: false,
+      xp: 0,
+      fish: [],
+      enchantBooks: [],
     });
     expect(profiles.findOneAndUpdate.mock.calls[0]![2]).toEqual({
       upsert: true,
       returnDocument: "after",
-    });
-    expect(users.updateOne).toHaveBeenCalledWith(
-      { _id: "u1" },
-      {
-        $unset: {
-          "inventory.fish": "",
-          "inventory.enchantBooks": "",
-          "inventory.fishingRod": "",
-          rodEnchantments: "",
-          hasAnvil: "",
-          fishingXp: "",
-        },
-      },
-    );
-  });
-
-  test("un usuario sin pesca vieja recibe un perfil vacío y no se modifica", async () => {
-    const { profiles, users, fishing } = setup();
-    profiles.findOne.mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce({ _id: "u1", inventory: {} });
-    profiles.findOneAndUpdate.mockImplementationOnce(
-      async (_filter, update) => update.$setOnInsert,
-    );
-
-    const result = await fishing.getProfile(GROUP, USER);
-
-    expect(result).toMatchObject({ rodId: null, xp: 0, fish: [] });
-    expect(users.updateOne).not.toHaveBeenCalled();
-  });
-
-  test("descarta datos viejos inválidos", async () => {
-    const { profiles, users, fishing } = setup();
-    profiles.findOne.mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce({
-      _id: "u1",
-      inventory: { fish: [{ id: "cod", qty: 0 }, { qty: 2 }], fishingRod: 5 },
-      rodEnchantments: { luckOfTheSea: 9, lure: -1 },
-      fishingXp: "mucho",
-    });
-    profiles.findOneAndUpdate.mockImplementationOnce(
-      async (_filter, update) => update.$setOnInsert,
-    );
-
-    const result = await fishing.getProfile(GROUP, USER);
-
-    expect(result).toMatchObject({
-      rodId: null,
-      rodEnchantments: { luckOfTheSea: 3, lure: 0 },
-      xp: 0,
-      fish: [],
     });
   });
 });
@@ -277,9 +213,8 @@ describe("FishingService.rekeyProfile", () => {
   const PN = "573000000001@s.whatsapp.net";
 
   test("sin datos bajo el LID no hace nada", async () => {
-    const { profiles, users, fishing } = setup();
+    const { profiles, fishing } = setup();
     profiles.findOne.mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce(null);
 
     await fishing.rekeyProfile(GROUP, LID, PN);
 
@@ -288,11 +223,10 @@ describe("FishingService.rekeyProfile", () => {
   });
 
   test("si solo existe el LID, lo renombra", async () => {
-    const { profiles, users, fishing } = setup();
+    const { profiles, fishing } = setup();
     profiles.findOne
       .mockResolvedValueOnce(profile({ _id: "lid" as never, whatsappId: LID }))
       .mockResolvedValueOnce(null);
-    users.findOne.mockResolvedValueOnce(null);
 
     await fishing.rekeyProfile(GROUP, LID, PN);
 
